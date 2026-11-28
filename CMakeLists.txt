@@ -1,8 +1,12 @@
 cmake_minimum_required(VERSION 3.25)
 project(aegis_engine LANGUAGES CXX)
 
+include(CTest)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 add_subdirectory(libs/entt EXCLUDE_FROM_ALL)
 set(FLATBUFFERS_BUILD_FLATC ON CACHE BOOL "Build the FlatBuffers compiler" FORCE)
+set(FLATBUFFERS_BUILD_TESTS OFF CACHE BOOL "Build FlatBuffers tests" FORCE)
 add_subdirectory(libs/flatbuffers EXCLUDE_FROM_ALL)
 
 set(FLATBUFFERS_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/source/flatbuffers")
@@ -83,3 +87,8 @@ target_link_libraries(aegis_engine PRIVATE
 target_compile_definitions(aegis_engine PRIVATE
     SCENES_BINARY_PATH="${FLATBUFFERS_DATA_DIR}/scenes.bin"
 )
+
+if(BUILD_TESTING)
+    add_subdirectory(libs/googletest EXCLUDE_FROM_ALL)
+    add_subdirectory(source/tests)
+endif()

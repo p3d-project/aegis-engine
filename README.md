@@ -37,6 +37,14 @@ cmake --build --preset debug
 ./out/build/debug/aegis_engine
 ```
 
+### Running Tests
+Configure the debug preset, build the test target, and run the tests with CTest:
+```bash
+cmake --preset debug
+cmake --build out/build/debug --target aegis_engine_test
+ctest --test-dir out/build/debug --output-on-failure
+```
+
 ### Flatbuffers
 See https://flatbuffers.dev/quick_start/
 
