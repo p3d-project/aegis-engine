@@ -51,17 +51,6 @@ struct UIPanel
 using UIWidgetData = etl::variant<UIRoot, UIButton, UILabel, UIPanel>;
 
 /**
- * @brief Helper function to print text indents
- */
-inline void printIndent(int spaces)
-{
-    for (int i = 0; i < spaces; i++)
-    {
-        printf(" ");
-    }
-}
-
-/**
  * @brief Base UI widget class
  */
 class UIWidget
@@ -76,29 +65,13 @@ class UIWidget
      * @brief Attaches a child UIWidget object
      * @param child UIWidget child
      */
-    UIWidget& addChild(UIWidget& child)
-    {
-        children_.push_back(&child);
-        return *this;
-    }
+    UIWidget& addChild(UIWidget& child);
 
     /**
      * @brief Draws the UIWidget and any children
      * @param registry EnTT registry
      */
-    void draw(entt::registry& registry)
-    {
-        // Draws the appropriate UIWidgetData
-        etl::visit([this, &registry](auto& widget) { onDraw(registry, widget); }, data_);
-
-        for (UIWidget* child : children_)
-        {
-            if (child != nullptr)
-            {
-                child->draw(registry);
-            }
-        }
-    }
+    void draw(entt::registry& registry);
 
   private:
     int x_, y_;
@@ -110,7 +83,7 @@ class UIWidget
      * @param registry EnTT registry
      * @param widget UIRoot widget data
      */
-    void onDraw(entt::registry& registry, UIRoot& widget)
+    void onDraw(entt::registry& /*registry*/, UIRoot& /*widget*/)
     {
     }
 
@@ -119,46 +92,21 @@ class UIWidget
      * @param registry EnTT registry
      * @param widget UIButton widget data
      */
-    void onDraw(entt::registry& registry, UIButton& widget)
-    {
-        printIndent(x_);
-        printf("[Button: %s]", widget.label_.c_str());
-        printf("\n");
-
-        auto view = registry.view<Components::Input>();
-        for (auto [entity, input] : view.each())
-        {
-            (void)entity;
-            if (input.key() == 1)
-            {
-                widget.onClick_();
-            }
-        }
-    }
+    void onDraw(entt::registry& registry, UIButton& widget);
 
     /**
      * @brief Draw the UIButton
      * @param registry EnTT registry
      * @param widget UILabel widget data
      */
-    void onDraw(entt::registry& registry, UILabel& widget)
-    {
-        (void)registry;
-        printIndent(x_);
-        printf("[Label: %s]\n", widget.text_.c_str());
-    }
+    void onDraw(entt::registry& registry, UILabel& widget);
 
     /**
      * @brief Draw the UIButton
      * @param registry EnTT registry
      * @param widget UIPanel widget data
      */
-    void onDraw(entt::registry& registry, UIPanel& widget)
-    {
-        (void)registry;
-        printIndent(x_);
-        printf("[Panel: %s]\n", widget.title_.c_str());
-    }
+    void onDraw(entt::registry& registry, UIPanel& widget);
 };
 
 /**
