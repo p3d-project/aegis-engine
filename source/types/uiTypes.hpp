@@ -6,6 +6,7 @@
 
 #pragma once
 #include <etl/delegate.h>
+#include <etl/string_view.h>
 #include <etl/vector.h>
 #include <etl/visitor.h>
 #include <memory>
@@ -44,10 +45,10 @@ struct UIRoot
  */
 struct UIButton
 {
-    int length_;
-    int width_;
-    std::string label_;
-    etl::delegate<void()> onClick_;
+    int length;
+    int width;
+    etl::string_view label;
+    etl::delegate<void()> onClick;
 };
 
 /**
@@ -55,7 +56,7 @@ struct UIButton
  */
 struct UILabel
 {
-    std::string text_;
+    etl::string_view text;
 };
 
 /**
@@ -63,5 +64,5 @@ struct UILabel
  */
 struct UIPanel
 {
-    std::string title_;
+    etl::string_view title;
 };

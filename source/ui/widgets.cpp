@@ -33,7 +33,7 @@ void UIWidget::onDraw(entt::registry& registry, UIRoot& widget)
 void UIWidget::onDraw(entt::registry& registry, UIButton& widget)
 {
     printIndent(x_);
-    printf("[Button: %s]", widget.label_.c_str());
+    printf("[Button: %s]", widget.label.data());
     printf("\n");
 
     auto view = registry.view<Components::Input>();
@@ -42,7 +42,7 @@ void UIWidget::onDraw(entt::registry& registry, UIButton& widget)
         (void)entity;
         if (input.key() == 1)
         {
-            widget.onClick_();
+            widget.onClick();
         }
     }
 }
@@ -51,12 +51,12 @@ void UIWidget::onDraw(entt::registry& registry, UILabel& widget)
 {
     (void)registry;
     printIndent(x_);
-    printf("[Label: %s]\n", widget.text_.c_str());
+    printf("[Label: %s]\n", widget.text.data());
 }
 
 void UIWidget::onDraw(entt::registry& registry, UIPanel& widget)
 {
     (void)registry;
     printIndent(x_);
-    printf("[Panel: %s]\n", widget.title_.c_str());
+    printf("[Panel: %s]\n", widget.title.data());
 }
