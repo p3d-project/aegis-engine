@@ -6,13 +6,69 @@
 
 #include "scene.hpp"
 #include "components_generated.h"
-#include "tags_generated.h"
 #include <cstdint>
 #include <fstream>
 #include <iterator>
+#include <string>
+#include <utility>
 #include <vector>
 
-void loadScene(entt::registry& registry, const Scenes::SceneDef* sceneDef)
+namespace
+{
+struct SceneBuffer
+{
+    // TODO: use etl::vector
+    std::vector<std::uint8_t> bytes;
+};
+
+struct SceneEntityTag
+{
+};
+
+void populateScene(entt::registry& registry, Scenes::SceneDef* sceneDef)
+{
+    if (const auto* sceneData = sceneDef->scene_data())
+    {
+        registry.ctx().emplace<const Scenes::SceneData*>(sceneData);
+    }
+    if (const auto* graphicsData = sceneDef->graphics_data())
+    {
+        registry.ctx().emplace<const Scenes::GraphicsData*>(graphicsData);
+    }
+
+    // add entities
+    if (auto* entities = sceneDef->mutable_entities())
+    {
+        for (flatbuffers::uoffset_t index = 0; index < entities->size(); ++index)
+        {
+            auto* sceneEntity = entities->GetMutableObject(index);
+            if (!sceneEntity)
+            {
+                continue;
+            }
+
+            const entt::entity entity = registry.create();
+            registry.emplace<SceneEntityTag>(entity);
+
+            // add components
+            if (auto* position = sceneEntity->mutable_position())
+            {
+                registry.emplace<Components::Position*>(entity, position);
+            }
+            if (auto* velocity = sceneEntity->mutable_velocity())
+            {
+                registry.emplace<Components::Velocity*>(entity, velocity);
+            }
+            if (auto* input = sceneEntity->mutable_input())
+            {
+                registry.emplace<Components::Input*>(entity, input);
+            }
+        }
+    }
+}
+} // namespace
+
+void loadScene(entt::registry& registry, Scenes::SceneDef* sceneDef)
 {
     if (nullptr == sceneDef)
     {
@@ -20,56 +76,14 @@ void loadScene(entt::registry& registry, const Scenes::SceneDef* sceneDef)
     }
 
     unloadScene(registry);
-
-    // set data
-    if (const auto* sceneData = sceneDef->scene_data())
-    {
-        auto unpackedSceneData = std::make_unique<Scenes::SceneDataT>();
-        sceneData->UnPackTo(unpackedSceneData.get());
-        registry.ctx().emplace<Scenes::SceneDataT>(std::move(*unpackedSceneData));
-    }
-    if (const auto* graphicsData = sceneDef->graphics_data())
-    {
-        auto unpackedGraphicsData = std::make_unique<Scenes::GraphicsDataT>();
-        graphicsData->UnPackTo(unpackedGraphicsData.get());
-        registry.ctx().emplace<Scenes::GraphicsDataT>(std::move(*unpackedGraphicsData));
-    }
-
-    // add entities
-    if (const auto* entities = sceneDef->entities())
-    {
-        for (const auto* sceneEntity : *entities)
-        {
-            if (!sceneEntity)
-            {
-                continue;
-            }
-
-            const entt::entity entity = registry.create();
-            registry.emplace<Tags::SceneEntityTagT>(entity);
-
-            // add components
-            if (const auto* position = sceneEntity->position())
-            {
-                registry.emplace<Components::Position>(entity, *position);
-            }
-            if (const auto* velocity = sceneEntity->velocity())
-            {
-                registry.emplace<Components::Velocity>(entity, *velocity);
-            }
-            if (const auto* input = sceneEntity->input())
-            {
-                registry.emplace<Components::Input>(entity, *input);
-            }
-        }
-    }
+    populateScene(registry, sceneDef);
 }
 
 void loadScene(entt::registry& registry, etl::string_view binaryPath)
 {
     std::ifstream file(std::string(binaryPath.data(), binaryPath.size()), std::ios::binary);
-    // TODO: replace std::vector with etl::vector
-    const std::vector<std::uint8_t> buffer{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+    // TODO: use etl::vector
+    std::vector<std::uint8_t> buffer{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
 
     flatbuffers::Verifier verifier(buffer.data(), buffer.size());
     if (!file || !Scenes::VerifySceneDefBuffer(verifier))
@@ -77,13 +91,16 @@ void loadScene(entt::registry& registry, etl::string_view binaryPath)
         return;
     }
 
-    loadScene(registry, Scenes::GetSceneDef(buffer.data()));
+    unloadScene(registry);
+    auto& sceneBuffer = registry.ctx().emplace<SceneBuffer>(SceneBuffer{std::move(buffer)});
+    populateScene(registry, Scenes::GetMutableSceneDef(sceneBuffer.bytes.data()));
 }
 
 void unloadScene(entt::registry& registry)
 {
-    auto view = registry.view<Tags::SceneEntityTagT>();
+    auto view = registry.view<SceneEntityTag>();
     registry.destroy(view.begin(), view.end());
-    registry.ctx().erase<Scenes::SceneDataT>();
-    registry.ctx().erase<Scenes::GraphicsDataT>();
+    registry.ctx().erase<const Scenes::SceneData*>();
+    registry.ctx().erase<const Scenes::GraphicsData*>();
+    registry.ctx().erase<SceneBuffer>();
 }

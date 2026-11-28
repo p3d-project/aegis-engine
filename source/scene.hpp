@@ -10,9 +10,13 @@
 #include <etl/string_view.h>
 
 /**
- * @brief Load scene into ECS
+ * @brief Load a mutable FlatBuffers scene into ECS.
+ * The writable backing buffer must outlive the loaded scene.
  */
-void loadScene(entt::registry& registry, const Scenes::SceneDef* sceneDef);
+void loadScene(entt::registry& registry, Scenes::SceneDef* sceneDef);
+/**
+ * @brief Load a scene from a file and retain its FlatBuffers buffer in the registry.
+ */
 void loadScene(entt::registry& registry, etl::string_view binaryPath);
 
 /**

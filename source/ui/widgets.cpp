@@ -36,11 +36,11 @@ void UIWidget::onDraw(entt::registry& registry, UIButton& widget)
     printf("[Button: %s]", widget.label.data());
     printf("\n");
 
-    auto view = registry.view<Components::Input>();
+    auto view = registry.view<Components::Input*>();
     for (auto [entity, input] : view.each())
     {
         (void)entity;
-        if (input.key() == 1)
+        if ((nullptr != input) && (input->key() == 1))
         {
             widget.onClick();
         }

@@ -7,19 +7,28 @@
 
 #include "systems.hpp"
 #include "components_generated.h"
-#include "scenes_generated.h"
+
+namespace
+{
+template <typename Component>
+[[nodiscard]] Component* tryGetPointerComponent(entt::registry& registry, entt::entity entity)
+{
+    const auto* component = registry.try_get<Component*>(entity);
+    return component != nullptr ? *component : nullptr;
+}
+} // namespace
 
 void exampleSystem(entt::registry& registry)
 {
     for (auto entity : registry.view<entt::entity>())
     {
-        if (const auto* pos = registry.try_get<const Components::Position>(entity))
+        if (auto* pos = tryGetPointerComponent<Components::Position>(registry, entity))
         {
             printf("pos:x - %f\n", pos->x());
             printf("pos:y - %f\n", pos->y());
         }
 
-        if (const auto* vel = registry.try_get<const Components::Velocity>(entity))
+        if (auto* vel = tryGetPointerComponent<Components::Velocity>(registry, entity))
         {
             printf("vel:dx - %f\n", vel->dx());
             printf("vel:dy - %f\n", vel->dy());
@@ -32,7 +41,7 @@ void exampleSystem(entt::registry& registry)
 // TODO: implement
 void renderSystem(entt::registry& registry)
 {
-    // GraphicsDataT is stored as registry context data
+    // GraphicsData is stored as a pointer into the scene buffer.
     // ...
     printf("renderSystem: running\n\n");
 }

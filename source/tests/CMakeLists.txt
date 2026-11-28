@@ -1,5 +1,6 @@
 add_executable(aegis_engine_test
     exampleTest.cpp
+    ../scene.cpp
 )
 
 target_link_libraries(aegis_engine_test PRIVATE

@@ -25,7 +25,7 @@ flatbuffers_generate_headers(
     TARGET aegis_flatbuffers
     SCHEMAS ${FLATBUFFERS_SCHEMAS}
     INCLUDE ${FLATBUFFERS_SOURCE_DIR}
-    FLAGS --gen-object-api
+    FLAGS --gen-mutable
 )
 
 set(FLATBUFFERS_BINARY_TARGETS)
