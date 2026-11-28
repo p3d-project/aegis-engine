@@ -67,7 +67,7 @@ void loadScene(entt::registry& registry, const Scenes::SceneDef* sceneDef)
 
 void loadScene(entt::registry& registry, etl::string_view binaryPath)
 {
-    std::ifstream file(binaryPath.data(), std::ios::binary);
+    std::ifstream file(std::string(binaryPath.data(), binaryPath.size()), std::ios::binary);
     // TODO: replace std::vector with etl::vector
     const std::vector<std::uint8_t> buffer{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
 

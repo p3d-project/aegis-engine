@@ -12,7 +12,7 @@
 /**
  * @brief Load scene into ECS
  */
-void loadScene(entt::registry& registry, const Scenes::SceneDefT& sceneDef);
+void loadScene(entt::registry& registry, const Scenes::SceneDef* sceneDef);
 void loadScene(entt::registry& registry, etl::string_view binaryPath);
 
 /**

@@ -17,8 +17,6 @@ int main()
 
     entt::registry registry;
 
-    const entt::entity entity = registry.create();
-
     // load initial scene
     loadScene(registry, SCENES_BINARY_PATH);
 
