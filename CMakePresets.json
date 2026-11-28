@@ -48,7 +48,8 @@
         {
             "name": "default",
             "displayName": "Default (Debug)",
-            "inherits": "debug"
+            "inherits": "debug",
+            "configurePreset": "default"
         }
     ]
 }
