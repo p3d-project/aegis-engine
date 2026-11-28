@@ -12,38 +12,55 @@
 #include <iterator>
 #include <vector>
 
-void loadScene(entt::registry& registry, const Scenes::SceneDefT& sceneDef)
+void loadScene(entt::registry& registry, const Scenes::SceneDef* sceneDef)
 {
+    if (nullptr == sceneDef)
+    {
+        return;
+    }
+
     unloadScene(registry);
 
     // set data
-    if (sceneDef.scene_data)
+    if (const auto* sceneData = sceneDef->scene_data())
     {
-        registry.ctx().emplace<Scenes::SceneDataT>(*sceneDef.scene_data);
+        auto unpackedSceneData = std::make_unique<Scenes::SceneDataT>();
+        sceneData->UnPackTo(unpackedSceneData.get());
+        registry.ctx().emplace<Scenes::SceneDataT>(std::move(*unpackedSceneData));
     }
-    if (sceneDef.graphics_data)
+    if (const auto* graphicsData = sceneDef->graphics_data())
     {
-        registry.ctx().emplace<Scenes::GraphicsDataT>(*sceneDef.graphics_data);
+        auto unpackedGraphicsData = std::make_unique<Scenes::GraphicsDataT>();
+        graphicsData->UnPackTo(unpackedGraphicsData.get());
+        registry.ctx().emplace<Scenes::GraphicsDataT>(std::move(*unpackedGraphicsData));
     }
 
     // add entities
-    for (const auto& sceneEntity : sceneDef.entities)
+    if (const auto* entities = sceneDef->entities())
     {
-        const entt::entity entity = registry.create();
-        registry.emplace<Tags::SceneEntityTagT>(entity);
+        for (const auto* sceneEntity : *entities)
+        {
+            if (!sceneEntity)
+            {
+                continue;
+            }
 
-        // add components
-        if (sceneEntity->position)
-        {
-            registry.emplace<Components::Position>(entity, *sceneEntity->position);
-        }
-        if (sceneEntity->velocity)
-        {
-            registry.emplace<Components::Velocity>(entity, *sceneEntity->velocity);
-        }
-        if (sceneEntity->input)
-        {
-            registry.emplace<Components::Input>(entity, *sceneEntity->input);
+            const entt::entity entity = registry.create();
+            registry.emplace<Tags::SceneEntityTagT>(entity);
+
+            // add components
+            if (const auto* position = sceneEntity->position())
+            {
+                registry.emplace<Components::Position>(entity, *position);
+            }
+            if (const auto* velocity = sceneEntity->velocity())
+            {
+                registry.emplace<Components::Velocity>(entity, *velocity);
+            }
+            if (const auto* input = sceneEntity->input())
+            {
+                registry.emplace<Components::Input>(entity, *input);
+            }
         }
     }
 }
@@ -60,8 +77,7 @@ void loadScene(entt::registry& registry, etl::string_view binaryPath)
         return;
     }
 
-    std::unique_ptr<Scenes::SceneDefT> sceneDef(Scenes::UnPackSceneDef(buffer.data()));
-    loadScene(registry, *sceneDef);
+    loadScene(registry, Scenes::GetSceneDef(buffer.data()));
 }
 
 void unloadScene(entt::registry& registry)
