@@ -5,49 +5,13 @@
 **/
 
 #pragma once
-#include "components_generated.h"
+#include "types/uiTypes.hpp"
 #include <entt/entt.hpp>
-#include <etl/delegate.h>
 #include <etl/variant.h>
 #include <etl/vector.h>
-#include <etl/visitor.h>
-#include <string>
 
 constexpr int maxUIWidgetChildren = 5;
 
-/**
- * @brief UI root
- */
-struct UIRoot
-{
-};
-
-/**
- * @brief UI button with click action
- */
-struct UIButton
-{
-    int length_;
-    int width_;
-    std::string label_;
-    etl::delegate<void()> onClick_;
-};
-
-/**
- * @brief UI label
- */
-struct UILabel
-{
-    std::string text_;
-};
-
-/**
- * @brief UI panel (grouping)
- */
-struct UIPanel
-{
-    std::string title_;
-};
 using UIWidgetData = etl::variant<UIRoot, UIButton, UILabel, UIPanel>;
 
 /**
@@ -83,9 +47,7 @@ class UIWidget
      * @param registry EnTT registry
      * @param widget UIRoot widget data
      */
-    void onDraw(entt::registry& /*registry*/, UIRoot& /*widget*/)
-    {
-    }
+    void onDraw(entt::registry& registry, UIRoot& widget);
 
     /**
      * @brief Draw the UIButton
@@ -110,7 +72,18 @@ class UIWidget
 };
 
 /**
- * @brief Draws the UI root
- * @param registry EnTT registry
+ * @brief Loads the specified UI into memory without making it visible
  */
-void ui(entt::registry& registry);
+void loadUI(UIId id);
+
+/**
+ * @brief Unloads the specified UI from memory
+ */
+void unloadUI(UIId id);
+
+/**
+ * @brief Draws the specified loaded UI
+ * @param registry EnTT registry
+ * @param id UI to render
+ */
+void renderUI(entt::registry& registry, UIId id);

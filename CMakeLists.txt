@@ -58,6 +58,7 @@ add_library(aegis::engine ALIAS aegis_engine_lib)
 
 target_compile_features(aegis_engine_lib INTERFACE cxx_std_23)
 target_include_directories(aegis_engine_lib INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/source
     libs/etl/include
     libs/fpm/include
 )
@@ -70,8 +71,10 @@ target_link_libraries(aegis_engine_lib INTERFACE
 add_executable(aegis_engine
     source/main.cpp
     source/scene.cpp
-    source/ui.cpp
     source/systems/systems.cpp
+    source/ui/mainMenu.cpp
+    source/ui/ui.cpp
+    source/ui/widgets.cpp
 )
 target_link_libraries(aegis_engine PRIVATE
     aegis::engine

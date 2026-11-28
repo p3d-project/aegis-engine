@@ -7,7 +7,7 @@
 
 #include "scene.hpp"
 #include "systems/systems.hpp"
-#include "ui.hpp"
+#include "ui/ui.hpp"
 #include <entt/entt.hpp>
 
 // main program execution
@@ -22,6 +22,9 @@ int main()
     // load initial scene
     loadScene(registry, SCENES_BINARY_PATH);
 
+    // load initial UI
+    loadUI(UIId::MainMenu);
+
     // update loop
     for (int i = 0; i < 3; i++)
     {
@@ -31,9 +34,11 @@ int main()
         renderSystem(registry);
 
         // renders UI
-        // TODO: to switch the UI being rendered, we need to switch the ui root to another "root"
-        ui(registry);
+        renderUI(registry, UIId::MainMenu);
     }
+
+    unloadUI(UIId::MainMenu);
+    unloadScene(registry);
 
     printf("done!\n\n");
 }
