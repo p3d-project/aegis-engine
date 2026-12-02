@@ -7,33 +7,32 @@
 #include "ui.hpp"
 #include "uiDetail.hpp"
 #include <etl/map.h>
-#include <stdexcept>
+#include <utility>
 
 namespace ui_detail
 {
-etl::map<UIId, LoadedUI, maxLoadedUIs> loadedUIs;
+etl::map<UIScreenId, UIWidgetTree, maxLoadedUIs> loadedUIs;
 
-LoadedUI createUI(UIId id)
+bool createUI(UIScreenId id, UIWidgetTree& ui)
 {
     switch (id)
     {
-    case UIId::MainMenu:
+    case UIScreenId::MainMenu:
     {
-        return createMainMenuUI();
+        createMainMenuUI(ui);
+        return true;
     }
     default:
     {
         printf("Unknown UI identifier");
-        break;
+        return false;
     }
     }
-    return LoadedUI{};
 }
 
-UIWidget& addWidget(LoadedUI& ui, int x, int y, UIWidgetData data)
+UIWidget& addWidget(UIWidgetTree& ui, int x, int y, UIWidgetData data)
 {
-    ui.widgets_.push_back(std::make_unique<UIWidget>(x, y, std::move(data)));
-    return *ui.widgets_.back();
+    return ui.widgets_.emplace_back(x, y, std::move(data));
 }
 } // namespace ui_detail
 
@@ -57,23 +56,27 @@ void UIWidget::draw(entt::registry& registry)
     }
 }
 
-void loadUI(UIId id)
+void loadUI(UIScreenId id)
 {
-    if (!ui_detail::loadedUIs.contains(id))
+    if (!ui_detail::loadedUIs.contains(id) && !ui_detail::loadedUIs.full())
     {
-        ui_detail::loadedUIs.emplace(id, ui_detail::createUI(id));
+        auto [it, inserted] = ui_detail::loadedUIs.emplace(id, UIWidgetTree{});
+        if (inserted && !ui_detail::createUI(id, it->second))
+        {
+            ui_detail::loadedUIs.erase(it);
+        }
     }
 }
 
-void unloadUI(UIId id)
+void unloadUI(UIScreenId id)
 {
     ui_detail::loadedUIs.erase(id);
 }
 
-void renderUI(entt::registry& registry, UIId id)
+void renderUI(entt::registry& registry, UIScreenId id)
 {
     const auto loadedUI = ui_detail::loadedUIs.find(id);
-    if (loadedUI == ui_detail::loadedUIs.end())
+    if (loadedUI == ui_detail::loadedUIs.end() || loadedUI->second.root_ == nullptr)
     {
         printf("Cannot render a UI that has not been loaded");
         return;

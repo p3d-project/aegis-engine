@@ -7,7 +7,7 @@
 
 #include "components_generated.h"
 #include "scene.hpp"
-#include "types.hpp"
+#include "types/types.hpp"
 
 TEST(EnTTSubmoduleTest, RegistryStoresComponent)
 {
@@ -48,8 +48,8 @@ TEST(FlatBuffersSubmoduleTest, BuilderStoresString)
 TEST(SceneLoadTest, EnTTMutatesFlatBufferComponentsInPlace)
 {
     flatbuffers::FlatBufferBuilder builder;
-    const Components::Position position{3.0F, 4.0F};
-    const Components::Velocity velocity{1.0F, 2.0F};
+    const Components::Position position{ae::q20_12_t(3).raw_value(), ae::q20_12_t(4).raw_value()};
+    const Components::Velocity velocity{ae::q20_12_t(1).raw_value(), ae::q20_12_t(2).raw_value()};
     const Components::Input input{1};
     const auto sceneData = Scenes::CreateSceneDataDirect(builder, "test");
     const auto entity = Scenes::CreateEntity(builder, 0, &position, &velocity, &input);

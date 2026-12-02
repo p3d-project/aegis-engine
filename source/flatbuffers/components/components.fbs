@@ -1,16 +1,15 @@
 namespace Components;
-// TODO: add fpm support
 
 struct Position {
-  x:float;
-  y:float;
+  x:int32;
+  y:int32;
 }
 
 struct Velocity {
-  dx:float;
-  dy:float;
+  dx:int32;
+  dy:int32;
 }
 
 struct Input {
-  key:int;
+  key:int32;
 }

@@ -13,7 +13,7 @@ namespace ui_detail
 inline constexpr std::size_t maxLoadedUIs = 8;
 
 // Holds the loaded UIs
-extern etl::map<UIId, LoadedUI, maxLoadedUIs> loadedUIs;
+extern etl::map<UIScreenId, UIWidgetTree, maxLoadedUIs> loadedUIs;
 
 /**
  * @brief Creates and stores a widget in a loaded UI.
@@ -23,17 +23,19 @@ extern etl::map<UIId, LoadedUI, maxLoadedUIs> loadedUIs;
  * @param data Widget type and associated data.
  * @return Reference to the newly created widget.
  */
-UIWidget& addWidget(LoadedUI& ui, int x, int y, UIWidgetData data);
+UIWidget& addWidget(UIWidgetTree& ui, int x, int y, UIWidgetData data);
 
 /**
- * @brief Creates UI
+ * @brief Populates a UI instance in-place.
  * @param id The UI to create
+ * @param ui Target UIWidgetTree owned by loadedUIs
+ * @return true if the UI was recognized and populated, false otherwise
  */
-LoadedUI createUI(UIId id);
+bool createUI(UIScreenId id, UIWidgetTree& ui);
 
 /**
- * @brief Helper that constructs the main menu UI.
- * @return The UI instance containing the main menu widget tree.
+ * @brief Helper that constructs the main menu UI in-place.
+ * @param ui Target UIWidgetTree instance to populate.
  */
-LoadedUI createMainMenuUI();
+void createMainMenuUI(UIWidgetTree& ui);
 } // namespace ui_detail

@@ -8,6 +8,7 @@
 
 #pragma once
 #include <fpm/fixed.hpp>
+#define AE_ITCM_CODE __attribute__((section(".itcm"), long_call))
 
 namespace aegis
 {
@@ -25,7 +26,7 @@ using q20_12_t = fpm::fixed<std::int32_t, std::int64_t, 12>;
 // =============================================================================
 namespace EngineLimits
 {
-// ...
+constexpr int maxUIWidgetChildren = 5;
 } // namespace EngineLimits
 } // namespace aegis
 

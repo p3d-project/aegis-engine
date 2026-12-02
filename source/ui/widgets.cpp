@@ -8,6 +8,7 @@
 #include "types/uiTypes.hpp"
 #include "ui.hpp"
 #include "uiDetail.hpp"
+#include <nds.h>
 
 namespace
 {
@@ -17,14 +18,14 @@ namespace
  */
 void printIndent(int spaces)
 {
-    for (int i = 0; i < spaces; i++)
+    if (spaces > 0)
     {
-        printf(" ");
+        printf("%*s", spaces, "");
     }
 }
 } // namespace
 
-void UIWidget::onDraw(entt::registry& registry, UIRoot& widget)
+void UIWidget::onDraw(entt::registry& registry, UIEmpty& widget)
 {
     (void)registry;
     (void)widget;
@@ -36,11 +37,10 @@ void UIWidget::onDraw(entt::registry& registry, UIButton& widget)
     printf("[Button: %s]", widget.label.data());
     printf("\n");
 
-    auto view = registry.view<Components::Input*>();
-    for (auto [entity, input] : view.each())
+    for (auto [entity, input] : registry.view<Components::Input*>().each())
     {
         (void)entity;
-        if ((nullptr != input) && (input->key() == 1))
+        if (input != nullptr && (input->key() & KEY_A) != 0)
         {
             widget.onClick();
         }
