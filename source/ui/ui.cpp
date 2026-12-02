@@ -23,9 +23,11 @@ LoadedUI createUI(UIId id)
     }
     default:
     {
-        throw std::invalid_argument("Unknown UI identifier");
+        printf("Unknown UI identifier");
+        break;
     }
     }
+    return LoadedUI{};
 }
 
 UIWidget& addWidget(LoadedUI& ui, int x, int y, UIWidgetData data)
@@ -73,7 +75,8 @@ void renderUI(entt::registry& registry, UIId id)
     const auto loadedUI = ui_detail::loadedUIs.find(id);
     if (loadedUI == ui_detail::loadedUIs.end())
     {
-        throw std::invalid_argument("Cannot render a UI that has not been loaded");
+        printf("Cannot render a UI that has not been loaded");
+        return;
     }
 
     loadedUI->second.root_->draw(registry);

@@ -1,0 +1,31 @@
+# Build outputs
+*.nds
+*.elf
+*.lst
+*.map
+build/
+out/
+sdcard.img
+sdcard.img.idx
+sdcard.img.gz
+
+# Python
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+.venv/
+
+# Version control
+.git
+.gitattributes
+.gitmodules
+
+# Editor/OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# CI
+.github/

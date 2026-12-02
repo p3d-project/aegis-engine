@@ -1,0 +1,33 @@
+{
+    "name": "Aegis Engine Dev Container",
+    "build": {
+        "dockerfile": "../Dockerfile",
+        "target": "devcontainer",
+        "context": ".."
+    },
+    "runArgs": [
+        // gdb-multiarch should be able to connect to native melonDS gdbstub on Host
+        "--add-host=host.docker.internal:host-gateway"
+    ],
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ms-vscode.cpptools",
+                "ms-python.python",
+                "ms-vscode.cmake-tools",
+                "cschlosser.doxdocgen",
+                "matepek.vscode-catch2-test-adapter",
+                "eamodio.gitlens"
+            ]
+        }
+    },
+    // Move ENV to the remote session so it isn't present at build time
+    "remoteEnv": {
+        "PATH": "/home/aigis/.venv/bin:${containerEnv:PATH}",
+        "ARM_GCC": "/opt/wonderful/toolchain/gcc-arm-none-eabi",
+        "BLOCKSDSLIBS": "${containerEnv:BLOCKSDS}/libs"
+    },
+    // Mount to /work (BlocksDS Docker image automatically mounts to /work)
+    "workspaceMount": "source=${localWorkspaceFolder},target=/work,type=bind,consistency=cached",
+    "workspaceFolder": "/work"
+}

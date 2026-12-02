@@ -9,6 +9,9 @@
 #include "systems/systems.hpp"
 #include "ui/ui.hpp"
 #include <entt/entt.hpp>
+#include <etl/string_view.h>
+
+constexpr etl::string_view scenesPath = "nitro:/scenes.bin";
 
 // main program execution
 int main()
@@ -18,7 +21,7 @@ int main()
     entt::registry registry;
 
     // load initial scene
-    loadScene(registry, SCENES_BINARY_PATH);
+    loadScene(registry, scenesPath.data());
 
     // load initial UI
     loadUI(UIId::MainMenu);

@@ -1,20 +1,131 @@
 {
+    "version": "2.0.0",
     "tasks": [
         {
+            "label": "CMake: Configure (NDS Debug)",
             "type": "shell",
-            "label": "CMake: Build default preset",
-            "command": "cmake --preset default && cmake --build --preset default",
+            "command": "cmake --preset debug",
             "options": {
                 "cwd": "${workspaceFolder}"
             },
-            "problemMatcher": [
-                "$gcc"
-            ],
+            "problemMatcher": [],
             "group": {
                 "kind": "build",
                 "isDefault": true
             }
+        },
+        {
+            "label": "CMake: Configure (NDS Release)",
+            "type": "shell",
+            "command": "cmake --preset release",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Configure (Host Tests)",
+            "type": "shell",
+            "command": "cmake --preset host-test",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Build (NDS Debug)",
+            "type": "shell",
+            "command": "cmake --build --preset debug --parallel",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": [
+                "CMake: Configure (NDS Debug)"
+            ],
+            "problemMatcher": [
+                "$gcc"
+            ]
+        },
+        {
+            "label": "CMake: Build (NDS Release)",
+            "type": "shell",
+            "command": "cmake --build --preset release --parallel",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": [
+                "CMake: Configure (NDS Release)"
+            ],
+            "problemMatcher": [
+                "$gcc"
+            ]
+        },
+        {
+            "label": "CMake: Build (Host Tests)",
+            "type": "shell",
+            "command": "cmake --build --preset host-test --parallel",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": [
+                "CMake: Configure (Host Tests)"
+            ],
+            "problemMatcher": [
+                "$gcc"
+            ]
+        },
+        {
+            "label": "Test: Run Host Tests",
+            "type": "shell",
+            "command": "ctest --preset host-test",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": [
+                "CMake: Build (Host Tests)"
+            ],
+            "problemMatcher": [],
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            }
+        },
+        {
+            "label": "CMake: Clean (NDS Debug)",
+            "type": "shell",
+            "command": "if [ -d out/build/debug ]; then cmake --build out/build/debug --target clean; else echo 'Skipping NDS Debug clean'; fi",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Clean (NDS Release)",
+            "type": "shell",
+            "command": "if [ -d out/build/release ]; then cmake --build out/build/release --target clean; else echo 'Skipping NDS Release clean'; fi",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Clean (Host Tests)",
+            "type": "shell",
+            "command": "if [ -d out/build/host-test ]; then cmake --build out/build/host-test --target clean; else echo 'Skipping Host Tests clean'; fi",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "CMake: Clean (All)",
+            "dependsOrder": "sequence",
+            "dependsOn": [
+                "CMake: Clean (NDS Debug)",
+                "CMake: Clean (NDS Release)",
+                "CMake: Clean (Host Tests)"
+            ],
+            "problemMatcher": []
         }
-    ],
-    "version": "2.0.0"
+    ]
 }

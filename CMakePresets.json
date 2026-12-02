@@ -2,54 +2,79 @@
     "version": 6,
     "configurePresets": [
         {
-            "name": "base",
+            "name": "nds-base",
             "hidden": true,
-            "binaryDir": "${sourceDir}/out/build/${presetName}"
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/out/build/${presetName}",
+            "toolchainFile": "$env{BLOCKSDS}/cmake/BlocksDS.cmake",
+            "cacheVariables": {
+                "AE_BUILD_NDS": "ON",
+                "AE_BUILD_TESTS": "OFF"
+            }
         },
         {
             "name": "debug",
-            "displayName": "Aegis Engine (Debug)",
-            "inherits": "base",
+            "displayName": "Debug (NDS)",
+            "inherits": "nds-base",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug"
             }
         },
         {
             "name": "release",
-            "displayName": "Aegis Engine (Release)",
-            "inherits": "base",
+            "displayName": "Release (NDS)",
+            "inherits": "nds-base",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release"
             }
         },
         {
             "name": "default",
-            "displayName": "Default (Debug)",
+            "displayName": "Default (NDS Debug)",
             "inherits": "debug"
+        },
+        {
+            "name": "host-test",
+            "displayName": "Host tests",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/out/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "AE_BUILD_NDS": "OFF",
+                "AE_BUILD_TESTS": "ON"
+            }
         }
     ],
     "buildPresets": [
         {
             "name": "debug",
-            "displayName": "Build Aegis Engine (Debug)",
-            "configurePreset": "debug",
-            "targets": [
-                "aegis_engine"
-            ]
+            "displayName": "Debug (NDS Debug)",
+            "configurePreset": "debug"
         },
         {
             "name": "release",
-            "displayName": "Build Aegis Engine (Release)",
-            "configurePreset": "release",
-            "targets": [
-                "aegis_engine"
-            ]
+            "displayName": "Release (NDS Release)",
+            "configurePreset": "release"
         },
         {
             "name": "default",
-            "displayName": "Default (Debug)",
-            "inherits": "debug",
+            "displayName": "Default (NDS Debug)",
             "configurePreset": "default"
+        },
+        {
+            "name": "host-test",
+            "displayName": "Host tests",
+            "configurePreset": "host-test"
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "host-test",
+            "displayName": "Host tests",
+            "configurePreset": "host-test",
+            "output": {
+                "outputOnFailure": true
+            }
         }
     ]
 }

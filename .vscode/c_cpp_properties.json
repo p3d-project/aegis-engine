@@ -2,24 +2,32 @@
     "version": 4,
     "configurations": [
         {
-            "name": "Host",
-            "compilerPath": "/usr/bin/clang++",
+            "name": "NDS (BlocksDS ARM9)",
+            "compileCommands": [
+                "${workspaceFolder}/out/build/debug/compile_commands.json"
+            ],
             "intelliSenseMode": "${default}",
             "forcedInclude": [
                 "${workspaceFolder}/include/vscode_fix.hpp"
             ],
-            "compileCommands": [
-                "${workspaceFolder}/out/build/debug/compile_commands.json"
-            ],
             "includePath": [
                 "${workspaceFolder}/include/**",
                 "${workspaceFolder}/source/**",
-                "${workspaceFolder}/out/build/debug/aegis_flatbuffers",
                 "${workspaceFolder}/libs/entt/src",
                 "${workspaceFolder}/libs/flatbuffers/include",
                 "${workspaceFolder}/libs/etl/include",
                 "${workspaceFolder}/libs/fpm/include",
-                "${workspaceFolder}/libs/googletest/googletest/include"
+                "${workspaceFolder}/out/build/debug/aegis_flatbuffers",
+                "${env:ARM_GCC}/arm-none-eabi/include/**",
+                "${env:BLOCKSDSLIBS}/dswifi/include/**",
+                "${env:BLOCKSDSLIBS}/libnds/include/**",
+                "${env:BLOCKSDSLIBS}/libteak/include/**",
+                "${env:BLOCKSDSLIBS}/libxm7/include/**",
+                "${env:BLOCKSDSLIBS}/maxmod/include/**",
+            ],
+            "defines": [
+                "ARM9",
+                "__NDS__"
             ],
             "cStandard": "c11",
             "cppStandard": "c++23"
