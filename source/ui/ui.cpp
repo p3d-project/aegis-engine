@@ -6,6 +6,7 @@
 
 #include "ui.hpp"
 #include "uiDetail.hpp"
+#include <cstdio>
 #include <etl/map.h>
 #include <utility>
 

@@ -33,7 +33,6 @@ int main()
     // Run ECS
     while (true)
     {
-        swiWaitForVBlank();
         inputSystem(registry);
         renderSystem(registry);
         exampleSystem(registry);

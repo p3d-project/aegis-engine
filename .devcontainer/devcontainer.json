@@ -23,7 +23,7 @@
     },
     // Move ENV to the remote session so it isn't present at build time
     "remoteEnv": {
-        "PATH": "/home/aigis/.venv/bin:${containerEnv:PATH}",
+        "PATH": "/home/igor/.venv/bin:${containerEnv:PATH}",
         "ARM_GCC": "/opt/wonderful/toolchain/gcc-arm-none-eabi",
         "BLOCKSDSLIBS": "${containerEnv:BLOCKSDS}/libs"
     },
