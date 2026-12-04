@@ -2,14 +2,21 @@ include "types/geometryTypes.fbs";
 
 namespace Types;
 
-enum TileType : uint8 {
+enum TileType : uint16 {
   NO_COLLISION = 0,
   COLLISION = 1,
-  TRANSITION_1 = 2,
-  TRANSITION_2 = 3,
-  TRANSITION_3 = 4,
-  TRANSITION_4 = 5,
-  INTERACT = 6
+  SAVE = 2,
+  INTERACT = 3,
+  SCENE_0 = 400,
+  SCENE_1 = 401,
+  SCENE_2 = 402,
+  SCENE_3 = 403,
+  SCENE_4 = 404,
+  SCENE_5 = 405,
+  SCENE_6 = 406,
+  SCENE_7 = 407,
+  SCENE_8 = 408,
+  SCENE_9 = 409
 }
 
 struct CharacterPosition {

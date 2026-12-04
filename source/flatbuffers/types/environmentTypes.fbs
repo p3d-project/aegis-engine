@@ -22,6 +22,10 @@ table EnvironmentTexture {
 table EnvironmentConfig {
   name:string;
   binary_file:string;
+  world_offset_x:int32 = 0; // Q20.12
+  world_offset_z:int32 = 0; // Q20.12
+  world_width:int32 = 0;    // Q20.12
+  world_depth:int32 = 0;    // Q20.12
   textures:[EnvironmentTexture];
   billboards:[BillboardData];
 }

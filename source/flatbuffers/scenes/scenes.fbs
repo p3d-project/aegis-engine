@@ -13,8 +13,8 @@ include "types/uiTypes.fbs";
 namespace Scenes;
 
 struct BrightnessConfig {
-  screen:int32; // -1 = unset, 1 = main, 2 = sub, 3 = both
-  level:int32;  // -16..16
+  screen:Nds.ScreenTarget;
+  level:int32; // -16..16
 }
 
 table BgInitConfig {

@@ -1,6 +1,7 @@
 namespace Types;
 
 enum TextColor : uint8 {
+  Transparent = 0,
   Black = 235,
   White = 236,
   DualGreen = 237,

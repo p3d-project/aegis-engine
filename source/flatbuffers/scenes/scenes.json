@@ -15,7 +15,7 @@
     "bg_ext_palette_enable": false,
     "bg_ext_palette_enable_sub": false,
     "set_brightness": {
-      "screen": 3,
+      "screen": "Both",
       "level": 0
     },
     "bg_init": [

@@ -1,25 +1,26 @@
 namespace Types;
 
 struct ColorRGBA {
-  red:int32;
-  green:int32;
-  blue:int32;
-  alpha:int32;
+  red:int8;
+  green:int8;
+  blue:int8;
+  alpha:int8;
 }
 
 table View3DConfig {
   settings:uint32 = 0;
-  poly_params:uint32 = 0;
+  poly_params:uint32 = 2031744; // POLY_ALPHA(31) | POLY_CULL_BACK
   clear_color:ColorRGBA;
-  clear_poly_id:uint8 = 63;
-  clear_depth:uint16 = 32767;
-  fov:int32 = 286720;         // Q20.12 (70 deg)
-  aspect:int32 = 5461;        // Q20.12 (256/192 ~= 1.3333)
-  near_plane:int32 = 410;     // Q20.12 (~0.1)
-  far_plane:float = 100.0;
+  clear_poly_id:uint8 = 0;
+  clear_depth:uint16 = 32767;   // 0x7FFF
+  fov:int32 = 55;               // integer degrees
+  aspect:int32 = 5461;          // Q20.12 (256/192 ~= 1.3333)
+  near_plane:int32 = 410;       // Q20.12 (~0.1)
+  far_plane:int32 = 40;
   outline_color:int32 = -1;
+  fog_enabled:bool = false;
   fog_color:ColorRGBA;
-  fog_shift:int32 = 0;
-  fog_depth:int32 = 0;
-  fog_mass:int32 = 0;
+  fog_shift:uint8 = 1;
+  fog_depth:uint16 = 24576;     // 0x6000
+  fog_mass:uint8 = 1;
 }
