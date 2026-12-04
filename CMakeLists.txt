@@ -88,6 +88,8 @@ target_link_libraries(aegis_engine_lib INTERFACE EnTT::EnTT)
 
 # ---- NDS ROM ----
 if(AE_BUILD_NDS)
+    add_subdirectory(libs/p3d-qoa EXCLUDE_FROM_ALL)
+
     # DS-only flags
     target_compile_options(aegis_engine_lib INTERFACE
         $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>
@@ -101,7 +103,7 @@ if(AE_BUILD_NDS)
         source/ui/ui.cpp
         source/ui/widgets.cpp
     )
-    target_link_libraries(aegis_engine PRIVATE aegis::engine nds9 mm9)
+    target_link_libraries(aegis_engine PRIVATE aegis::engine p3d::qoa nds9 mm9)
 
     nds_create_rom(aegis_engine
         NAME "Aegis Engine"
