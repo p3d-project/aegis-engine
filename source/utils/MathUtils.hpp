@@ -12,6 +12,8 @@
 #ifdef __NDS__
 #include <nds/arm9/math.h>
 #include <nds/arm9/trig_lut.h>
+#else
+#include <fpm/math.hpp>
 #endif
 
 namespace aegis::math
@@ -62,7 +64,14 @@ inline ae::q20_12_t div(ae::q20_12_t num, ae::q20_12_t den)
      * @param v Value to root.
      * @return The square root in Q20.12.
      */
+#ifdef __NDS__
 ae::q20_12_t sqrt(ae::q20_12_t v);
+#else
+inline ae::q20_12_t sqrt(ae::q20_12_t v)
+{
+    return (v <= ae::q20_12_t{0}) ? ae::q20_12_t{0} : fpm::sqrt(v);
+}
+#endif
 
 /**
      * @brief Computes the modulo of two Q20.12 values.
