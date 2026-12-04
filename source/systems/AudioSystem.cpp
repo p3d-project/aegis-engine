@@ -205,19 +205,21 @@ void init(entt::registry& registry, mm_addr soundbankBin)
     auto& ctx = getAudioContext(registry);
     activeAudioContext = &ctx;
 
-    // initialize maxmod (for audio)
-    mm_ds_system sys;
-    sys.mod_count = 0;
-    sys.samp_count = 0;
-    sys.mem_bank = 0;
-    mmInit(&sys);
-    ctx.isAudioRegistered = false;
-
-    // initialize maxmod (for sfx)
+    // initialize maxmod (for sfx or audio streaming)
     if (soundbankBin != nullptr)
     {
         mmInitDefaultMem(soundbankBin);
     }
+    else
+    {
+        mm_ds_system sys{};
+        sys.mod_count = 0;
+        sys.samp_count = 0;
+        sys.mem_bank = 0;
+        sys.fifo_channel = FIFO_MAXMOD;
+        mmInit(&sys);
+    }
+    ctx.isAudioRegistered = false;
 }
 
 void shutdown(entt::registry& registry)

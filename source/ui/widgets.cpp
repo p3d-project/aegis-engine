@@ -16,6 +16,7 @@
 #include "components/TextComponent.hpp"
 #include "core/keyboard.hpp"
 #include "utils/RenderUtils.hpp"
+#include "utils/TextUtils.hpp"
 #include <nds.h>
 #endif
 
@@ -128,11 +129,14 @@ void UIWidget::onDraw(entt::registry& registry, UIImage& widget)
         dmaCopy(asset.tiles, bgGetGfxPtr(bgId), asset.tilesLen);
         if (asset.map != nullptr && asset.mapLen > 0)
         {
+            dmaFillHalfWords(0, bgGetMapPtr(bgId), 2048);
             dmaCopy(asset.map, bgGetMapPtr(bgId), asset.mapLen);
         }
         if (asset.pal != nullptr && asset.palLen > 0)
         {
             dmaCopy(asset.pal, widget.subScreen ? BG_PALETTE_SUB : BG_PALETTE, asset.palLen);
+            // Preserve the default text palette (slots 235..255) so sub/main text stays visible
+            aegis::text::loadDefaultPalette();
         }
         aegis::render::showBg(bgId);
         ctx->graphics->unloadGraphic(asset);
