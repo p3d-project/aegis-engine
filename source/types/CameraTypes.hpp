@@ -46,3 +46,33 @@ struct CameraPath
 {
     etl::vector<CameraKeyframe, 100> keyframes;
 };
+
+/**
+ * @brief Output of CameraSystem::update(), consumed by gluLookAt().
+ */
+struct CameraPosition
+{
+    Vec3<ae::q20_12_t> eye;    ///< Camera eye position.
+    Vec3<ae::q20_12_t> target; ///< Look-at point.
+    Vec3<ae::q20_12_t> up;     ///< Up vector (default 0,1,0).
+};
+
+/**
+ * @brief All parameters needed to configure a CameraSystem in one call.
+ */
+struct CameraConfig
+{
+    CameraMode mode = CameraMode::Follow;
+
+    // Static / CCTV — fixed eye position
+    Vec3<ae::q20_12_t> eye = {};
+    Vec3<ae::q20_12_t> target = {}; ///< Look-at point. Used by Static only.
+
+    // Follow / Free
+    ae::q20_12_t initialAngle{0};      ///< Starting orbit angle in radians.
+    ae::q20_12_t distance{1.5};        ///< Distance from character to camera eye.
+    ae::q20_12_t height{0.6};          ///< Eye height above the character origin.
+    ae::q20_12_t lookAhead{0.5};       ///< Distance ahead of the character for the look-at point.
+    ae::q20_12_t angleIncrement{0.05}; ///< Radians rotated per frame on L/R input.
+    bool isRotationLocked = false;     ///< Disable camera angle rotation on L/R input.
+};
