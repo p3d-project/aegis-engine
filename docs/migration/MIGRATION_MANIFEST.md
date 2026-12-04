@@ -30,7 +30,7 @@
 | :---: | :--- | :---: | :--- | :---: | :--- | :--- |
 | 0 | `p3d-qoa` submodule | Done | `libs/p3d-qoa`, `.gitmodules`, `CMakeLists.txt` | (Batch 0) | NDS PASS (0 warn), Host 5/5 PASS | Linked as `p3d::qoa` under `AE_BUILD_NDS` |
 | 1 | `core/geometry.hpp` | Done | `source/core/geometry.hpp` | (Batch 1) | Header-only (verbatim) | Zero edits |
-| 1 | `core/timer.{hpp,cpp}` | Pending | — | — | — | |
+| 1 | `core/timer.{hpp,cpp}` | Done | `source/core/timer.{hpp,cpp}`, `CMakeLists.txt` | (Batch 2) | NDS PASS (0 warn) | Decoupled `frame` via `setTimerFrameSource()`; uses `ae::math::div` |
 | 1 | `core/keyboard.{hpp,cpp}` | Done | `source/core/keyboard.{hpp,cpp}` | (Batch 1) | NDS PASS (0 warn) | Zero edits to source |
 | 1 | Generic `types/*.hpp` (7 files) | Done | `source/types/{Animation,Camera,Environment,Model,Movement,Render,Text}Types.hpp` | (Batch 1) | ARM9 syntax-check PASS | Only include paths updated (`<aegis/*>` -> `"types/*"`) |
 | 1 | `systems/TextLayout.hpp` + host test | Done | `source/systems/TextLayout.hpp`, `source/tests/test_text_layout.cpp`, `source/tests/CMakeLists.txt` | (Batch 1) | Host 18/18 PASS (0 warn) | Zero edits to source |
@@ -56,6 +56,7 @@
 
 1. **`core/logger.{hpp,cpp}`:** Removed `#include "core/globals.hpp"` and added `setLogBasePath()` / `setLogFrameSource()` (defaults `"fat:/data/"` and frame `0`) so logger has zero game-state coupling. Added `#ifdef DEBUG / #undef DEBUG` before `enum class LogSeverity` because `BlocksDS.cmake` passes `-DDEBUG` in Debug builds, which otherwise macro-expands `LogSeverity::DEBUG`.
 2. **`utils/MathUtils.{hpp,cpp}` (from `managers/MathManager.{hpp,cpp}`):** Stripped `ae::Manager`/`ae::Singleton` class wrapper and exposed functions verbatim in `namespace aegis::math` per approved compile-time HAL pattern.
+3. **`core/timer.{hpp,cpp}`:** Replaced `extern volatile int32_t frame;` with `setTimerFrameSource(const volatile int32_t*)` so engine links standalone without a game-defined global `frame`; updated `MathManager::getInstance().div` -> `ae::math::div`.
 
 ---
 
