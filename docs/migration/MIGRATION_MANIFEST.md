@@ -46,7 +46,7 @@
 | 3 | `ui/` widget extensions + animation support | Done | `source/types/uiTypes.hpp`, `source/ui/{ui.hpp,ui.cpp,widgets.cpp}` | (Batch 3) | NDS PASS (0 warn) | Added `UIImage`, `UISprite`, `UITextBox`, `UIList`, `UIProgressBar`, `UITouchArea`, `UIMenuContainer`, and `UIAnimator` (`updateUI`) |
 | 4 | `controllers/AnimationController.{hpp,cpp}` | Done | `source/controllers/AnimationController.{hpp,cpp}`, `CMakeLists.txt` | (Batch 4) | NDS PASS (0 warn) | Only include paths updated + `#include <string>` |
 | 4 | `controllers/VideoController.{hpp,cpp}` | Done | `source/controllers/VideoController.{hpp,cpp}`, `CMakeLists.txt` | (Batch 4) | NDS PASS (0 warn) | Replaced P3D `ViewState` with `VideoPlaybackState`; uses `aegis::io::getBasePath()` + `aegis::audio::stopAudio()` |
-| 4 | `environment/Environment.{hpp,cpp}` | Pending | — | — | — | |
+| 4 | `environment/Environment.{hpp,cpp}` | Done | `source/environment/Environment.{hpp,cpp}`, `CMakeLists.txt` | (Batch 4) | NDS PASS (0 warn) | Uses `types/EnvironmentTypes.hpp`, `aegis::render`, `aegis::io::getBasePath()` |
 | 5 | `systems/TextSystem.{hpp,cpp}` | Pending | — | — | — | |
 | 5 | `systems/CameraSystem.{hpp,cpp}` | Pending | — | — | — | |
 | 6 | Generic `components/*` (7 components) | Pending | — | — | — | |
@@ -64,6 +64,7 @@
 7. **`utils/TextUtils.{hpp,cpp}` (from `managers/TextManager.{hpp,cpp}`):** Stripped `ae::Manager`/`ae::Singleton` wrapper and exposed functions in `namespace aegis::text` using `aegis::io::openFileBuffer`.
 8. **`types/GraphicsTypes.hpp`:** Removed `#include "data/spriteDb.hpp"` and replaced `SpriteType` with generic `int spriteType = 0`.
 9. **`controllers/VideoController.{hpp,cpp}`:** Replaced P3D `ViewState` return type with `enum class VideoPlaybackState { Playing, Finished }`; replaced `fatBasePath` with `aegis::io::getBasePath()`; replaced `AudioManager::getInstance().stopAudio()` with optional `entt::registry*` parameter calling `aegis::audio::stopAudio()`.
+10. **`environment/Environment.{hpp,cpp}`:** Replaced `#include "data/environmentDb.hpp"` with `#include "types/EnvironmentTypes.hpp"`, `RenderManager` calls with `aegis::render::*`, `fatBasePath` with `aegis::io::getBasePath()`, and `Globals::enableDebugPrint` with `#ifndef NDEBUG`.
 
 ---
 
