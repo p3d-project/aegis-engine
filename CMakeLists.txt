@@ -104,6 +104,7 @@ if(AE_BUILD_NDS)
         source/utils/IOUtils.cpp
         source/utils/MathUtils.cpp
         source/utils/RenderUtils.cpp
+        source/utils/TextUtils.cpp
         source/systems/AudioSystem.cpp
         source/systems/systems.cpp
         source/ui/mainMenu.cpp
