@@ -110,6 +110,7 @@ if(AE_BUILD_NDS)
         source/environment/Environment.cpp
         source/components/ModelComponent.cpp
         source/components/SFXComponent.cpp
+        source/components/TextComponent.cpp
         source/components/UIAnimationComponent.cpp
         source/systems/AudioSystem.cpp
         source/systems/CameraSystem.cpp
