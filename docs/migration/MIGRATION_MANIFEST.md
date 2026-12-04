@@ -38,9 +38,9 @@
 | 2 | `utils/MathUtils.{hpp,cpp}` (from `MathManager`) | Done | `source/utils/MathUtils.{hpp,cpp}`, `CMakeLists.txt` | (Batch 2) | NDS PASS (0 warn) | Converted stateless manager to `namespace aegis::math` |
 | 2 | `utils/IOUtils.{hpp,cpp}` (from `IOManager`) | Done | `source/utils/IOUtils.{hpp,cpp}`, `CMakeLists.txt` | (Batch 2) | NDS PASS (0 warn) | Converted stateless manager to `namespace aegis::io` with `setBasePath()` |
 | 2 | `types/AudioTypes.hpp` + `systems/AudioSystem.{hpp,cpp}` (from `AudioManager`) | Done | `source/types/AudioTypes.hpp`, `source/systems/AudioSystem.{hpp,cpp}`, `CMakeLists.txt` | (Batch 2) | NDS PASS (0 warn) | State in `registry.ctx()` (`AudioContext`), `audioSystem(entt::registry&)` + `aegis::audio`, `SFXId` replaces P3D `soundbank.h` |
-| 3 | `managers/RenderManager.{hpp,cpp}` | Pending | — | — | — | |
+| 3 | `utils/RenderUtils.{hpp,cpp}` (from `RenderManager` + `UIManager`) | Done | `source/utils/RenderUtils.{hpp,cpp}`, `CMakeLists.txt` | (Batch 3) | NDS PASS (0 warn) | Converted to `namespace aegis::render`; folded `showBg`/`hideBg` |
 | 3 | `managers/TextManager.{hpp,cpp}` | Pending | — | — | — | |
-| 3 | `managers/UIManager.{hpp,cpp}` | Pending | — | — | — | |
+| 3 | `managers/UIManager.{hpp,cpp}` | Skipped (folded) | — | — | — | `showBg`/`hideBg` folded into `utils/RenderUtils`; no UIManager class |
 | 3 | `uiAnimation/*.hpp` (10 files) | Pending | — | — | — | |
 | 3 | `types/GraphicsTypes.hpp` | Pending | — | — | — | |
 | 4 | `controllers/AnimationController.{hpp,cpp}` | Pending | — | — | — | |
@@ -59,6 +59,7 @@
 3. **`core/timer.{hpp,cpp}`:** Replaced `extern volatile int32_t frame;` with `setTimerFrameSource(const volatile int32_t*)` so engine links standalone without a game-defined global `frame`; updated `MathManager::getInstance().div` -> `ae::math::div`.
 4. **`utils/IOUtils.{hpp,cpp}` (from `managers/IOManager.{hpp,cpp}`):** Kept `FileBuffer` verbatim; stripped `ae::Manager`/`ae::Singleton` wrapper and exposed functions in `namespace aegis::io` with `setBasePath()`/`getBasePath()` replacing `extern std::string fatBasePath`.
 5. **`types/AudioTypes.hpp` + `systems/AudioSystem.{hpp,cpp}` (from `managers/AudioManager.{hpp,cpp}`):** Replaced P3D `soundbank.h` / `enum class SFX` with generic `using SFXId = int;` and optional `mm_addr soundbankBin` parameter in `aegis::audio::init()`. Moved stream state into `AudioContext` in `registry.ctx()` with `audioSystem(entt::registry&)` + `namespace aegis::audio`; all QOA decode/loop/stream bodies preserved verbatim.
+6. **`utils/RenderUtils.{hpp,cpp}` (from `managers/RenderManager.{hpp,cpp}` + `UIManager`):** Stripped `ae::Manager`/`ae::Singleton` wrapper and exposed functions in `namespace aegis::render`; folded `UIManager`'s `showBg`/`hideBg` helpers here (no `UIManager` class).
 
 ---
 
