@@ -31,7 +31,7 @@
 | 0 | `p3d-qoa` submodule | Done | `libs/p3d-qoa`, `.gitmodules`, `CMakeLists.txt` | (Batch 0) | NDS PASS (0 warn), Host 5/5 PASS | Linked as `p3d::qoa` under `AE_BUILD_NDS` |
 | 1 | `core/geometry.hpp` | Done | `source/core/geometry.hpp` | (Batch 1) | Header-only (verbatim) | Zero edits |
 | 1 | `core/timer.{hpp,cpp}` | Pending | — | — | — | |
-| 1 | `core/keyboard.{hpp,cpp}` | Pending | — | — | — | |
+| 1 | `core/keyboard.{hpp,cpp}` | Done | `source/core/keyboard.{hpp,cpp}` | (Batch 1) | NDS PASS (0 warn) | Zero edits to source |
 | 1 | Generic `types/*.hpp` (7 files) | Pending | — | — | — | |
 | 1 | `systems/TextLayout.hpp` + host test | Pending | — | — | — | |
 | 2 | `core/logger.{hpp,cpp}` | Pending | — | — | — | |

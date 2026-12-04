@@ -98,6 +98,7 @@ if(AE_BUILD_NDS)
     add_executable(aegis_engine
         source/main.cpp
         source/scene.cpp
+        source/core/keyboard.cpp
         source/systems/systems.cpp
         source/ui/mainMenu.cpp
         source/ui/ui.cpp
