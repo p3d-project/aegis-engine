@@ -36,7 +36,7 @@
 | 1 | `systems/TextLayout.hpp` + host test | Done | `source/systems/TextLayout.hpp`, `source/tests/test_text_layout.cpp`, `source/tests/CMakeLists.txt` | (Batch 1) | Host 18/18 PASS (0 warn) | Zero edits to source |
 | 2 | `core/logger.{hpp,cpp}` | Done | `source/core/logger.{hpp,cpp}`, `CMakeLists.txt` | (Batch 2) | NDS PASS (0 warn) | Decoupled from `globals.hpp`; `#undef DEBUG` for `BlocksDS.cmake` |
 | 2 | `utils/MathUtils.{hpp,cpp}` (from `MathManager`) | Done | `source/utils/MathUtils.{hpp,cpp}`, `CMakeLists.txt` | (Batch 2) | NDS PASS (0 warn) | Converted stateless manager to `namespace aegis::math` |
-| 2 | `managers/IOManager.{hpp,cpp}` | Pending | — | — | — | |
+| 2 | `utils/IOUtils.{hpp,cpp}` (from `IOManager`) | Done | `source/utils/IOUtils.{hpp,cpp}`, `CMakeLists.txt` | (Batch 2) | NDS PASS (0 warn) | Converted stateless manager to `namespace aegis::io` with `setBasePath()` |
 | 2 | `types/AudioTypes.hpp` + `managers/AudioManager.{hpp,cpp}` | Pending | — | — | — | |
 | 3 | `managers/RenderManager.{hpp,cpp}` | Pending | — | — | — | |
 | 3 | `managers/TextManager.{hpp,cpp}` | Pending | — | — | — | |
@@ -57,6 +57,7 @@
 1. **`core/logger.{hpp,cpp}`:** Removed `#include "core/globals.hpp"` and added `setLogBasePath()` / `setLogFrameSource()` (defaults `"fat:/data/"` and frame `0`) so logger has zero game-state coupling. Added `#ifdef DEBUG / #undef DEBUG` before `enum class LogSeverity` because `BlocksDS.cmake` passes `-DDEBUG` in Debug builds, which otherwise macro-expands `LogSeverity::DEBUG`.
 2. **`utils/MathUtils.{hpp,cpp}` (from `managers/MathManager.{hpp,cpp}`):** Stripped `ae::Manager`/`ae::Singleton` class wrapper and exposed functions verbatim in `namespace aegis::math` per approved compile-time HAL pattern.
 3. **`core/timer.{hpp,cpp}`:** Replaced `extern volatile int32_t frame;` with `setTimerFrameSource(const volatile int32_t*)` so engine links standalone without a game-defined global `frame`; updated `MathManager::getInstance().div` -> `ae::math::div`.
+4. **`utils/IOUtils.{hpp,cpp}` (from `managers/IOManager.{hpp,cpp}`):** Kept `FileBuffer` verbatim; stripped `ae::Manager`/`ae::Singleton` wrapper and exposed functions in `namespace aegis::io` with `setBasePath()`/`getBasePath()` replacing `extern std::string fatBasePath`.
 
 ---
 

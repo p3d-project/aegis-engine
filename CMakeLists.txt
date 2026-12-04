@@ -101,6 +101,7 @@ if(AE_BUILD_NDS)
         source/core/keyboard.cpp
         source/core/logger.cpp
         source/core/timer.cpp
+        source/utils/IOUtils.cpp
         source/utils/MathUtils.cpp
         source/systems/systems.cpp
         source/ui/mainMenu.cpp
