@@ -20,7 +20,7 @@ table EnvironmentTexture {
 }
 
 table EnvironmentConfig {
-  name:string;
+  name:string (key);
   binary_file:string;
   world_offset_x:int32 = 0; // Q20.12
   world_offset_z:int32 = 0; // Q20.12

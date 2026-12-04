@@ -1,5 +1,6 @@
 #include "controllers/AnimationController.hpp"
 #include "core/logger.hpp"
+#include <memory>
 #include <stdio.h>
 #include <string.h>
 #include <string>
@@ -253,6 +254,39 @@ bool AnimationController::loadTextures(
     }
 
     return true;
+}
+
+bool AnimationController::loadTexturesFromMeta(const Types::ModelMeta* meta, const unsigned int** bitmaps)
+{
+    if (!meta || !meta->textures())
+    {
+        return false;
+    }
+
+    const int count = static_cast<int>(meta->textures()->size());
+    std::vector<int> widths(count);
+    std::vector<int> heights(count);
+    auto rgbaFlags = std::make_unique<bool[]>(static_cast<size_t>(count));
+    for (int i = 0; i < count; ++i)
+    {
+        const auto* slot = meta->textures()->Get(static_cast<flatbuffers::uoffset_t>(i));
+        widths[i] = slot ? slot->width() : 0;
+        heights[i] = slot ? slot->height() : 0;
+        rgbaFlags[i] = slot ? slot->is_rgba() : false;
+    }
+
+    return loadTextures(count, bitmaps, widths.data(), heights.data(), rgbaFlags.get());
+}
+
+int AnimationController::getClipIndex(const Types::ModelMeta* meta, const char* clipName)
+{
+    if (!meta || !meta->clips() || !clipName)
+    {
+        return -1;
+    }
+
+    const auto* clip = meta->clips()->LookupByKey(clipName);
+    return clip ? clip->index() : -1;
 }
 
 void AnimationController::unloadTextures()

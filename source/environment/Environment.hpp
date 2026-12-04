@@ -2,6 +2,7 @@
 #include <array>
 #include <nds.h>
 
+#include "environmentTypes_generated.h"
 #include "types/EnvironmentTypes.hpp"
 #include "utils/MathUtils.hpp"
 #include "utils/RenderUtils.hpp"
@@ -55,6 +56,13 @@ class Environment
     bool load(const EnvironmentDbEntry* entry, std::array<const unsigned int*, MAX_ENVIRONMENT_TEXTURES> bitmaps);
 
     /**
+     * @brief Loads environment geometry (display lists) and textures from a
+     *        FlatBuffers Types::EnvironmentConfig entry.
+     */
+    bool load(const Types::EnvironmentConfig* config,
+              std::array<const unsigned int*, MAX_ENVIRONMENT_TEXTURES> bitmaps);
+
+    /**
      * @brief Renders every loaded texture/display-list pair for the currently
      *        loaded environment.
      *
@@ -105,6 +113,7 @@ class Environment
 
   private:
     const EnvironmentDbEntry* dbEntry;
+    const Types::EnvironmentConfig* fbConfig;
 
     u32* displayLists[MAX_ENVIRONMENT_TEXTURES];
     u32 dlSizes[MAX_ENVIRONMENT_TEXTURES];

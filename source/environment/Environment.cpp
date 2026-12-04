@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string>
 
-Environment::Environment() : dbEntry(nullptr)
+Environment::Environment() : dbEntry(nullptr), fbConfig(nullptr)
 {
     for (int i = 0; i < MAX_ENVIRONMENT_TEXTURES; i++)
     {
@@ -141,14 +141,133 @@ bool Environment::load(const EnvironmentDbEntry* entry,
     return true;
 }
 
+bool Environment::load(const Types::EnvironmentConfig* config,
+                       std::array<const unsigned int*, MAX_ENVIRONMENT_TEXTURES> bitmaps)
+{
+    cleanup();
+
+    if (!config || !config->name() || !config->binary_file() || !config->textures())
+    {
+        logMessage(LogSeverity::ERROR, "EnvironmentConfig is null or missing required fields");
+        return false;
+    }
+
+    const int textureCount = static_cast<int>(config->textures()->size());
+    if (textureCount > MAX_ENVIRONMENT_TEXTURES)
+    {
+        logMessage(LogSeverity::ERROR, "EnvironmentConfig textures exceeds MAX_ENVIRONMENT_TEXTURES");
+        return false;
+    }
+
+    fbConfig = config;
+
+    const std::string fullBinaryPath =
+        aegis::io::getBasePath() + "environments/" + config->name()->str() + "/" + config->binary_file()->str();
+
+#ifndef NDEBUG
+    logMessage(LogSeverity::DEBUG, "Opening '" + fullBinaryPath + "'");
+#endif
+
+    FILE* file = fopen(fullBinaryPath.c_str(), "rb");
+    if (!file)
+    {
+        logMessage(LogSeverity::ERROR, "Failed to open environment file: " + fullBinaryPath);
+        cleanup();
+        return false;
+    }
+
+    char magic[4];
+    if (fread(magic, 1, 4, file) != 4 || magic[0] != 'E' || magic[1] != 'N' || magic[2] != 'V' || magic[3] != '1')
+    {
+        logMessage(LogSeverity::ERROR, "Invalid environment magic header in: " + fullBinaryPath);
+        fclose(file);
+        cleanup();
+        return false;
+    }
+
+    u32 groupCount = 0;
+    if (fread(&groupCount, sizeof(u32), 1, file) != 1 || groupCount > static_cast<u32>(textureCount))
+    {
+        logMessage(LogSeverity::ERROR, "Invalid groupCount in: " + fullBinaryPath);
+        fclose(file);
+        cleanup();
+        return false;
+    }
+
+    for (u32 i = 0; i < groupCount; i++)
+    {
+        if (fread(&dlSizes[i], sizeof(u32), 1, file) != 1)
+        {
+            logMessage(LogSeverity::ERROR, "Failed to read display list size in: " + fullBinaryPath);
+            fclose(file);
+            cleanup();
+            return false;
+        }
+
+        displayLists[i] = nullptr;
+
+        if (dlSizes[i] > 0)
+        {
+            displayLists[i] = (u32*)malloc((dlSizes[i] + 1) * sizeof(u32));
+            if (!displayLists[i])
+            {
+                logMessage(LogSeverity::ERROR, "Failed to allocate memory for environment display list");
+                fclose(file);
+                cleanup();
+                return false;
+            }
+
+            displayLists[i][0] = dlSizes[i];
+            if (fread(&displayLists[i][1], sizeof(u32), dlSizes[i], file) != dlSizes[i])
+            {
+                fclose(file);
+                cleanup();
+                return false;
+            }
+        }
+    }
+
+    fclose(file);
+
+    for (int i = 0; i < textureCount; i++)
+    {
+        textureIDs[i] = 0;
+
+        if (bitmaps.empty() || !bitmaps[i])
+        {
+            continue;
+        }
+
+        const auto* tex = config->textures()->Get(static_cast<flatbuffers::uoffset_t>(i));
+        aegis::render::uploadTexture(textureIDs[i],
+                                     GL_RGBA,
+                                     tex->width(),
+                                     tex->height(),
+                                     TEXGEN_TEXCOORD | GL_TEXTURE_WRAP_S | GL_TEXTURE_WRAP_T,
+                                     bitmaps[i]);
+    }
+
+    logMessage(LogSeverity::DEBUG, "Environment loaded successfully: " + config->name()->str());
+    return true;
+}
+
 void Environment::draw()
 {
-    if (!dbEntry)
+    int textureCount = 0;
+    if (fbConfig && fbConfig->textures())
+    {
+        textureCount = static_cast<int>(fbConfig->textures()->size());
+    }
+    else if (dbEntry)
+    {
+        textureCount = dbEntry->textureCount;
+    }
+    else
     {
         return;
     }
 
-    for (int i = 0; i < dbEntry->textureCount; i++)
+    for (int i = 0; i < textureCount; i++)
     {
         if (!textureIDs[i])
         {
@@ -161,6 +280,41 @@ void Environment::draw()
 
 void Environment::drawBillboards(bool faceCamera, ae::q20_12_t camX, ae::q20_12_t camY, ae::q20_12_t camZ)
 {
+    if (fbConfig)
+    {
+        const auto* bbs = fbConfig->billboards();
+        const int textureCount = fbConfig->textures() ? static_cast<int>(fbConfig->textures()->size()) : 0;
+        if (!bbs || bbs->size() == 0)
+        {
+            return;
+        }
+
+        for (flatbuffers::uoffset_t i = 0; i < bbs->size(); i++)
+        {
+            const auto* fbb = bbs->Get(i);
+            if (!fbb || fbb->tex_slot() < 0 || fbb->tex_slot() >= textureCount || !textureIDs[fbb->tex_slot()])
+            {
+                continue;
+            }
+
+            BillboardData bb{};
+            bb.name = "";
+            bb.x = ae::q4_12_t::from_raw_value(fbb->x());
+            bb.y = ae::q4_12_t::from_raw_value(fbb->y());
+            bb.z = ae::q4_12_t::from_raw_value(fbb->z());
+            bb.halfWidth = ae::q4_12_t::from_raw_value(fbb->half_width());
+            bb.halfHeight = ae::q4_12_t::from_raw_value(fbb->half_height());
+            bb.texSlot = fbb->tex_slot();
+            bb.u0 = ae::q12_4_t::from_raw_value(fbb->u0());
+            bb.v0 = ae::q12_4_t::from_raw_value(fbb->v0());
+            bb.u1 = ae::q12_4_t::from_raw_value(fbb->u1());
+            bb.v1 = ae::q12_4_t::from_raw_value(fbb->v1());
+
+            aegis::render::renderTexturedBillboard(bb, textureIDs[bb.texSlot], faceCamera, camX, camY, camZ);
+        }
+        return;
+    }
+
     if (!dbEntry || dbEntry->billboardCount == 0)
     {
         return;
@@ -206,4 +360,5 @@ void Environment::cleanup()
     }
 
     dbEntry = nullptr;
+    fbConfig = nullptr;
 }

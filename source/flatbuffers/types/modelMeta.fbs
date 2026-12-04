@@ -1,0 +1,22 @@
+namespace Types;
+
+table ModelTextureSlot {
+  name:string;
+  width:int32;
+  height:int32;
+  is_rgba:bool = false;
+}
+
+table ModelClip {
+  name:string (key);
+  index:int32;
+}
+
+table ModelMeta {
+  name:string;
+  binary_file:string;
+  textures:[ModelTextureSlot];
+  clips:[ModelClip];
+}
+
+root_type ModelMeta;

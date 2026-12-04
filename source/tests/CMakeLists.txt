@@ -2,6 +2,7 @@ add_executable(aegis_engine_test
     exampleTest.cpp
     migrationSmokeTest.cpp
     test_text_layout.cpp
+    test_data_schemas.cpp
 )
 
 target_compile_definitions(aegis_engine_test PRIVATE

@@ -1,4 +1,5 @@
 #pragma once
+#include "modelMeta_generated.h"
 #include "types/AnimationTypes.hpp"
 #include "types/ndsTypes.hpp"
 
@@ -42,6 +43,17 @@ class AnimationController
          */
     bool loadTextures(
         int count, const unsigned int** bitmaps, const int* widths, const int* heights, const bool* isRGBA);
+
+    /**
+     * @brief Uploads model textures to VRAM using a FlatBuffers Types::ModelMeta descriptor.
+     */
+    bool loadTexturesFromMeta(const Types::ModelMeta* meta, const unsigned int** bitmaps);
+
+    /**
+     * @brief Looks up an animation clip index by name in Types::ModelMeta (O(log N) binary search).
+     * @return Clip index, or -1 if not found.
+     */
+    static int getClipIndex(const Types::ModelMeta* meta, const char* clipName);
 
     /** @brief Deletes all model texture objects from VRAM. */
     void unloadTextures();
