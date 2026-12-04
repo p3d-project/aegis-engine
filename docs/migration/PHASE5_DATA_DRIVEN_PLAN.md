@@ -2,7 +2,7 @@
 
 > **Game repo:** `persona-3-dual` (`features/aegis-engine-2-migration`)  
 > **Engine repo:** `aegis-engine` (`features/aegis-engine-code-port`)  
-> **Status:** Approved — Executing Workstream A (review gate after each workstream)
+> **Status:** Completed — All Workstreams (A, B, C1, C2+D, E) implemented and verified ✅
 
 ---
 
