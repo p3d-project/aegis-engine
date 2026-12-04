@@ -1,4 +1,5 @@
 #include "dialogueTypes_generated.h"
+#include "mapTypes_generated.h"
 #include "modelMeta_generated.h"
 #include "utils/FlatBufferLoader.hpp"
 
@@ -89,4 +90,24 @@ TEST(DataSchemasTest, DialogueGraphKeyLookupRoundTrip)
     EXPECT_STREQ(node0->speaker()->c_str(), "Yukari");
     ASSERT_EQ(node0->choices()->size(), 1u);
     EXPECT_EQ(node0->choices()->Get(0)->next_node(), 1);
+}
+
+TEST(DataSchemasTest, CollisionMapZeroCopyTilesRoundTrip)
+{
+    flatbuffers::FlatBufferBuilder fbb;
+    const std::vector<std::uint16_t> tiles = {0, 1, 400, 1, 0, 603};
+    auto map = Types::CreateCollisionMapDirect(fbb, "test_room", 3, 2, &tiles);
+    fbb.Finish(map);
+
+    flatbuffers::Verifier verifier(fbb.GetBufferPointer(), fbb.GetSize());
+    ASSERT_TRUE(Types::VerifyCollisionMapBuffer(verifier));
+
+    const auto* loaded = Types::GetCollisionMap(fbb.GetBufferPointer());
+    ASSERT_NE(loaded, nullptr);
+    EXPECT_STREQ(loaded->name()->c_str(), "test_room");
+    EXPECT_EQ(loaded->width(), 3u);
+    EXPECT_EQ(loaded->height(), 2u);
+    ASSERT_EQ(loaded->tiles()->size(), 6u);
+    EXPECT_EQ(loaded->tiles()->data()[2], 400u);
+    EXPECT_EQ(loaded->tiles()->data()[5], 603u);
 }

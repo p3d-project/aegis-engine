@@ -64,7 +64,7 @@ struct MovementConfig
     // 3D environment
     int mapWidth;
     int mapHeight;
-    uint16_t* collisionMap;
+    const uint16_t* collisionMap;
 
     // world
     ae::q20_12_t tileSize;
@@ -82,7 +82,7 @@ struct MovementConfig
 
     MovementConfig(int iMapWidth,
                    int iMapHeight,
-                   uint16_t* iCollisionMap,
+                   const uint16_t* iCollisionMap,
                    ae::q20_12_t iTileSize,
                    ae::q20_12_t iWorldOffsetX,
                    ae::q20_12_t iWorldOffsetZ,

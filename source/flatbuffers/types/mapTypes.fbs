@@ -1,0 +1,10 @@
+namespace Types;
+
+table CollisionMap {
+  name:string;
+  width:uint16;
+  height:uint16;
+  tiles:[uint16]; // row-major: tiles[z * width + x]
+}
+
+root_type CollisionMap;
