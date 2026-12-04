@@ -34,7 +34,7 @@
 | 1 | `core/keyboard.{hpp,cpp}` | Done | `source/core/keyboard.{hpp,cpp}` | (Batch 1) | NDS PASS (0 warn) | Zero edits to source |
 | 1 | Generic `types/*.hpp` (7 files) | Done | `source/types/{Animation,Camera,Environment,Model,Movement,Render,Text}Types.hpp` | (Batch 1) | ARM9 syntax-check PASS | Only include paths updated (`<aegis/*>` -> `"types/*"`) |
 | 1 | `systems/TextLayout.hpp` + host test | Done | `source/systems/TextLayout.hpp`, `source/tests/test_text_layout.cpp`, `source/tests/CMakeLists.txt` | (Batch 1) | Host 18/18 PASS (0 warn) | Zero edits to source |
-| 2 | `core/logger.{hpp,cpp}` | Pending | — | — | — | |
+| 2 | `core/logger.{hpp,cpp}` | Done | `source/core/logger.{hpp,cpp}`, `CMakeLists.txt` | (Batch 2) | NDS PASS (0 warn) | Decoupled from `globals.hpp`; `#undef DEBUG` for `BlocksDS.cmake` |
 | 2 | `managers/MathManager.{hpp,cpp}` | Pending | — | — | — | |
 | 2 | `managers/IOManager.{hpp,cpp}` | Pending | — | — | — | |
 | 2 | `types/AudioTypes.hpp` + `managers/AudioManager.{hpp,cpp}` | Pending | — | — | — | |
@@ -54,7 +54,7 @@
 
 ## Deviations
 
-*(None yet — will record any thin adapters, wrappers, or unavoidable architectural changes made during Phases 2–4.)*
+1. **`core/logger.{hpp,cpp}`:** Removed `#include "core/globals.hpp"` and added `setLogBasePath()` / `setLogFrameSource()` (defaults `"fat:/data/"` and frame `0`) so logger has zero game-state coupling. Added `#ifdef DEBUG / #undef DEBUG` before `enum class LogSeverity` because `BlocksDS.cmake` passes `-DDEBUG` in Debug builds, which otherwise macro-expands `LogSeverity::DEBUG`.
 
 ---
 
