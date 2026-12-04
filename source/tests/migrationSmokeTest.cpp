@@ -85,7 +85,6 @@ TEST(MigrationSmokeTest, UIWidgetStructsAndListSelection)
 TEST(MigrationSmokeTest, FlatBuffersScenePopulatesTypedEntitiesAndContext)
 {
     flatbuffers::FlatBufferBuilder fbb;
-    fbb.ForceDefaults(true);
 
     const auto sceneData = Scenes::CreateSceneDataDirect(fbb, "FlatBuffers Smoke Scene");
     const auto view3d = Types::CreateView3DConfig(fbb);
@@ -111,13 +110,16 @@ TEST(MigrationSmokeTest, FlatBuffersScenePopulatesTypedEntitiesAndContext)
 
     ASSERT_TRUE(registry.ctx().contains<const Types::View3DConfig*>());
     ASSERT_TRUE(registry.ctx().contains<const Types::EnvironmentConfig*>());
-    ASSERT_TRUE(registry.ctx().contains<Types::CameraConfig*>());
+    ASSERT_TRUE(registry.ctx().contains<const Types::CameraConfig*>());
     ASSERT_TRUE(registry.ctx().contains<const Types::MusicConfig*>());
-    EXPECT_EQ(registry.ctx().get<Types::CameraConfig*>()->mode(), Types::CameraMode_CCTV);
+    EXPECT_EQ(registry.ctx().get<const Types::CameraConfig*>()->mode(), Types::CameraMode_CCTV);
     EXPECT_STREQ(registry.ctx().get<const Types::EnvironmentConfig*>()->name()->c_str(), "dorm");
     EXPECT_STREQ(registry.ctx().get<const Types::MusicConfig*>()->filename()->c_str(), "bgm_test");
 
-    auto view = registry.view<Types::ModelConfig*, Types::MovementConfig*, Types::TextConfig*, Types::SpriteConfig*>();
+    auto view = registry.view<const Types::ModelConfig*,
+                              const Types::MovementConfig*,
+                              const Types::TextConfig*,
+                              const Types::SpriteConfig*>();
     int count = 0;
     for (auto [e, model, move, text, sprite] : view.each())
     {
@@ -125,8 +127,6 @@ TEST(MigrationSmokeTest, FlatBuffersScenePopulatesTypedEntitiesAndContext)
         ++count;
         EXPECT_STREQ(model->mesh_file_path()->c_str(), "models/hero.mdl3");
         EXPECT_EQ(move->tile_size(), 4096);
-        EXPECT_TRUE(move->mutate_tile_size(8192));
-        EXPECT_EQ(move->tile_size(), 8192);
         EXPECT_EQ(text->font_size(), 12);
         EXPECT_EQ(sprite->sprite_type(), 1);
     }
@@ -134,7 +134,7 @@ TEST(MigrationSmokeTest, FlatBuffersScenePopulatesTypedEntitiesAndContext)
 
     unloadScene(registry);
     EXPECT_FALSE(registry.ctx().contains<const Types::View3DConfig*>());
-    EXPECT_FALSE(registry.ctx().contains<Types::CameraConfig*>());
+    EXPECT_FALSE(registry.ctx().contains<const Types::CameraConfig*>());
 }
 
 TEST(MigrationSmokeTest, CompiledScenesJsonBinaryParsesBlocksDSEnums)
@@ -161,8 +161,8 @@ TEST(MigrationSmokeTest, CompiledScenesJsonBinaryParsesBlocksDSEnums)
     EXPECT_EQ(gfx->bg_init()->Get(0)->type(), Nds::BgType_Bmp8);
     EXPECT_EQ(gfx->bg_init()->Get(0)->size(), Nds::BgSize_B8_256x256);
 
-    ASSERT_TRUE(registry.ctx().contains<Types::CameraConfig*>());
-    EXPECT_EQ(registry.ctx().get<Types::CameraConfig*>()->mode(), Types::CameraMode_Follow);
+    ASSERT_TRUE(registry.ctx().contains<const Types::CameraConfig*>());
+    EXPECT_EQ(registry.ctx().get<const Types::CameraConfig*>()->mode(), Types::CameraMode_Follow);
 
     unloadScene(registry);
 }
