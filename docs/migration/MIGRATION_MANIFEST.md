@@ -37,7 +37,7 @@
 | 2 | `core/logger.{hpp,cpp}` | Done | `source/core/logger.{hpp,cpp}`, `CMakeLists.txt` | (Batch 2) | NDS PASS (0 warn) | Decoupled from `globals.hpp`; `#undef DEBUG` for `BlocksDS.cmake` |
 | 2 | `utils/MathUtils.{hpp,cpp}` (from `MathManager`) | Done | `source/utils/MathUtils.{hpp,cpp}`, `CMakeLists.txt` | (Batch 2) | NDS PASS (0 warn) | Converted stateless manager to `namespace aegis::math` |
 | 2 | `utils/IOUtils.{hpp,cpp}` (from `IOManager`) | Done | `source/utils/IOUtils.{hpp,cpp}`, `CMakeLists.txt` | (Batch 2) | NDS PASS (0 warn) | Converted stateless manager to `namespace aegis::io` with `setBasePath()` |
-| 2 | `types/AudioTypes.hpp` + `managers/AudioManager.{hpp,cpp}` | Pending | — | — | — | |
+| 2 | `types/AudioTypes.hpp` + `systems/AudioSystem.{hpp,cpp}` (from `AudioManager`) | Done | `source/types/AudioTypes.hpp`, `source/systems/AudioSystem.{hpp,cpp}`, `CMakeLists.txt` | (Batch 2) | NDS PASS (0 warn) | State in `registry.ctx()` (`AudioContext`), `audioSystem(entt::registry&)` + `aegis::audio`, `SFXId` replaces P3D `soundbank.h` |
 | 3 | `managers/RenderManager.{hpp,cpp}` | Pending | — | — | — | |
 | 3 | `managers/TextManager.{hpp,cpp}` | Pending | — | — | — | |
 | 3 | `managers/UIManager.{hpp,cpp}` | Pending | — | — | — | |
@@ -58,6 +58,7 @@
 2. **`utils/MathUtils.{hpp,cpp}` (from `managers/MathManager.{hpp,cpp}`):** Stripped `ae::Manager`/`ae::Singleton` class wrapper and exposed functions verbatim in `namespace aegis::math` per approved compile-time HAL pattern.
 3. **`core/timer.{hpp,cpp}`:** Replaced `extern volatile int32_t frame;` with `setTimerFrameSource(const volatile int32_t*)` so engine links standalone without a game-defined global `frame`; updated `MathManager::getInstance().div` -> `ae::math::div`.
 4. **`utils/IOUtils.{hpp,cpp}` (from `managers/IOManager.{hpp,cpp}`):** Kept `FileBuffer` verbatim; stripped `ae::Manager`/`ae::Singleton` wrapper and exposed functions in `namespace aegis::io` with `setBasePath()`/`getBasePath()` replacing `extern std::string fatBasePath`.
+5. **`types/AudioTypes.hpp` + `systems/AudioSystem.{hpp,cpp}` (from `managers/AudioManager.{hpp,cpp}`):** Replaced P3D `soundbank.h` / `enum class SFX` with generic `using SFXId = int;` and optional `mm_addr soundbankBin` parameter in `aegis::audio::init()`. Moved stream state into `AudioContext` in `registry.ctx()` with `audioSystem(entt::registry&)` + `namespace aegis::audio`; all QOA decode/loop/stream bodies preserved verbatim.
 
 ---
 

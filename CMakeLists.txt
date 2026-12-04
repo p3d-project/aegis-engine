@@ -103,6 +103,7 @@ if(AE_BUILD_NDS)
         source/core/timer.cpp
         source/utils/IOUtils.cpp
         source/utils/MathUtils.cpp
+        source/systems/AudioSystem.cpp
         source/systems/systems.cpp
         source/ui/mainMenu.cpp
         source/ui/ui.cpp
