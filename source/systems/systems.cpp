@@ -33,15 +33,24 @@ static_assert(static_cast<int32_t>(Nds::BgType_Bmp16) == static_cast<int32_t>(Bg
 static_assert(static_cast<int32_t>(Nds::BgSize_T_256x256) == static_cast<int32_t>(BgSize_T_256x256));
 static_assert(static_cast<int32_t>(Nds::BgSize_B8_256x256) == static_cast<int32_t>(BgSize_B8_256x256));
 static_assert(static_cast<int32_t>(Nds::BgSize_B16_256x256) == static_cast<int32_t>(BgSize_B16_256x256));
+static_assert(2031744u == ((31u << 16) | static_cast<uint32_t>(POLY_CULL_BACK)));
 
 struct RenderContext
 {
     const Scenes::GraphicsData* appliedGraphics = nullptr;
     bool consoleInitialized = false;
+    bool useDebugConsole = true;
+    int bgHandles[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
 };
 
 void applyGraphicsData(const Scenes::GraphicsData* gfx, RenderContext& ctx)
 {
+    bool subBgConfigured = false;
+    for (int& handle : ctx.bgHandles)
+    {
+        handle = -1;
+    }
+
     if (gfx != nullptr)
     {
         if (gfx->video_set_mode() != Nds::VideoMode_None)
@@ -72,13 +81,72 @@ void applyGraphicsData(const Scenes::GraphicsData* gfx, RenderContext& ctx)
         if (gfx->vram_set_bank_i() != Nds::VramBankI_None)
             vramSetBankI(static_cast<VRAM_I_TYPE>(gfx->vram_set_bank_i()));
 
-        if (const auto* brightness = gfx->set_brightness(); brightness != nullptr && brightness->screen() >= 0)
+        if (gfx->bg_ext_palette_enable())
         {
-            setBrightness(brightness->screen(), brightness->level());
+            bgExtPaletteEnable();
+        }
+        if (gfx->bg_ext_palette_enable_sub())
+        {
+            bgExtPaletteEnableSub();
+        }
+
+        if (const auto* bgInits = gfx->bg_init())
+        {
+            for (const auto* bgCfg : *bgInits)
+            {
+                if (bgCfg != nullptr && bgCfg->layer() >= 0 && bgCfg->layer() < 4 &&
+                    bgCfg->type() != Nds::BgType_None && bgCfg->size() != Nds::BgSize_None)
+                {
+                    ctx.bgHandles[bgCfg->layer()] = bgInit(bgCfg->layer(),
+                                                           static_cast<BgType>(bgCfg->type()),
+                                                           static_cast<BgSize>(bgCfg->size()),
+                                                           bgCfg->map_base(),
+                                                           bgCfg->tile_base());
+                }
+            }
+        }
+
+        if (const auto* bgInitsSub = gfx->bg_init_sub())
+        {
+            for (const auto* bgCfg : *bgInitsSub)
+            {
+                if (bgCfg != nullptr && bgCfg->layer() >= 0 && bgCfg->layer() < 4 &&
+                    bgCfg->type() != Nds::BgType_None && bgCfg->size() != Nds::BgSize_None)
+                {
+                    subBgConfigured = true;
+                    ctx.bgHandles[4 + bgCfg->layer()] = bgInitSub(bgCfg->layer(),
+                                                                  static_cast<BgType>(bgCfg->type()),
+                                                                  static_cast<BgSize>(bgCfg->size()),
+                                                                  bgCfg->map_base(),
+                                                                  bgCfg->tile_base());
+                }
+            }
+        }
+
+        if (const auto* bgPriorities = gfx->bg_set_priority())
+        {
+            for (const auto* prio : *bgPriorities)
+            {
+                if (prio != nullptr && prio->bg_id() >= 0 && prio->bg_id() < 8)
+                {
+                    const int handle = ctx.bgHandles[prio->bg_id()];
+                    if (handle >= 0)
+                    {
+                        bgSetPriority(handle, static_cast<unsigned int>(prio->priority()));
+                    }
+                }
+            }
+        }
+
+        if (const auto* brightness = gfx->set_brightness();
+            brightness != nullptr && brightness->screen() != Nds::ScreenTarget_None)
+        {
+            setBrightness(static_cast<int>(brightness->screen()), brightness->level());
         }
     }
 
-    if (!ctx.consoleInitialized)
+    ctx.useDebugConsole = !subBgConfigured;
+    if (ctx.useDebugConsole && !ctx.consoleInitialized)
     {
         consoleDemoInit();
         ctx.consoleInitialized = true;
@@ -127,8 +195,11 @@ void renderSystem(entt::registry& registry)
     }
 
     swiWaitForVBlank();
-    consoleClear();
-    printf("renderSystem: running\n\n");
+    if (ctx.useDebugConsole)
+    {
+        consoleClear();
+        printf("renderSystem: running\n\n");
+    }
 }
 
 void inputSystem(entt::registry& registry)
