@@ -58,7 +58,8 @@
 | 6 | `components/MusicComponent.{hpp,cpp}` | Done | `source/components/MusicComponent.{hpp,cpp}`, `CMakeLists.txt` | `0fa0d98` | NDS PASS (0 warn) | Decoupled from `audioDb`/`globals`; accepts filename + loop points + `entt::registry&` |
 | 6 | `components/GraphicsComponent.{hpp,cpp}` | Done | `source/components/GraphicsComponent.{hpp,cpp}`, `CMakeLists.txt` | `f077231` | NDS PASS (0 warn) | Decoupled from `spriteDb`/`globals`; uses `aegis::io` |
 | 6 | `components/MovementComponent.{hpp,cpp}` | Done | `source/components/MovementComponent.{hpp,cpp}`, `CMakeLists.txt` | `58527e5` | NDS PASS (0 warn) | Decoupled from `models/makoto.hpp`, `globals.hpp`, and Aegis 1 events |
-| 6+ | FlatBuffers type schemas (`source/flatbuffers/types/*.fbs`) & `scenes.fbs`/`scene.cpp` | Done | 12 `.fbs` schemas (incl. `ndsTypes.fbs` BlocksDS enums), `scenes.fbs`, `scenes.json`, `scene.cpp`, `systems.cpp`, `migrationSmokeTest.cpp` | (Phase 3) | Host 23/23 PASS, NDS debug & release PASS (0 warn) | Data-driven JSON/scene definitions + compile-time `static_assert`-verified BlocksDS enums |
+| 6+ | FlatBuffers type schemas (`source/flatbuffers/types/*.fbs`) & `scenes.fbs`/`scene.cpp` | Done | 12 `.fbs` schemas (incl. `ndsTypes.fbs` BlocksDS enums), `scenes.fbs`, `scenes.json`, `scene.cpp`, `systems.cpp`, `migrationSmokeTest.cpp` | `c26a08f` | Host 24/24 PASS, NDS debug & release PASS (0 warn) | Data-driven JSON/scene definitions, immutable `const Types::*Config*` tables, full `applyGraphicsData` + compile-time `static_assert`-verified BlocksDS enums |
+| CMake | Reusable `STATIC` `aegis::engine` library & FlatBuffers deps | Done | `CMakeLists.txt`, `source/tests/CMakeLists.txt`, `source/tests/migrationSmokeTest.cpp` | (CMake) | Host 24/24 PASS, NDS debug & release PASS (0 warn) | `aegis_engine_lib` (`STATIC`), `AE_BUILD_DEMO_ROM`, `${FB_SCHEMAS}` dep tracking, `AE_SCENES_BIN_PATH` |
 
 ---
 
