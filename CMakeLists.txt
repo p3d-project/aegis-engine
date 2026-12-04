@@ -108,6 +108,7 @@ if(AE_BUILD_NDS)
         source/controllers/AnimationController.cpp
         source/controllers/VideoController.cpp
         source/environment/Environment.cpp
+        source/components/GraphicsComponent.cpp
         source/components/ModelComponent.cpp
         source/components/MusicComponent.cpp
         source/components/SFXComponent.cpp
