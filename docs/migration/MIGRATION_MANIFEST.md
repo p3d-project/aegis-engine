@@ -41,7 +41,7 @@
 | 3 | `utils/RenderUtils.{hpp,cpp}` (from `RenderManager` + `UIManager`) | Done | `source/utils/RenderUtils.{hpp,cpp}`, `CMakeLists.txt` | (Batch 3) | NDS PASS (0 warn) | Converted to `namespace aegis::render`; folded `showBg`/`hideBg` |
 | 3 | `utils/TextUtils.{hpp,cpp}` (from `TextManager`) | Done | `source/utils/TextUtils.{hpp,cpp}`, `CMakeLists.txt` | (Batch 3) | NDS PASS (0 warn) | Converted to `namespace aegis::text` using `aegis::io` |
 | 3 | `managers/UIManager.{hpp,cpp}` | Skipped (folded) | — | — | — | `showBg`/`hideBg` folded into `utils/RenderUtils`; no UIManager class |
-| 3 | `uiAnimation/*.hpp` (10 files) | Pending | — | — | — | |
+| 3 | `uiAnimation/*.hpp` (10 files) | Done | `source/uiAnimation/*.hpp` | (Batch 3) | ARM9 syntax-check PASS | Updated `MathManager` calls -> `ae::math::*` and `<aegis/types.hpp>` -> `"types/types.hpp"` |
 | 3 | `types/GraphicsTypes.hpp` | Done | `source/types/GraphicsTypes.hpp` | (Batch 3) | ARM9 syntax-check PASS | Decoupled `SpriteType` (`data/spriteDb.hpp`) to generic `int spriteType` |
 | 4 | `controllers/AnimationController.{hpp,cpp}` | Pending | — | — | — | |
 | 4 | `controllers/VideoController.{hpp,cpp}` | Pending | — | — | — | |
