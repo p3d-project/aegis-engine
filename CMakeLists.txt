@@ -100,6 +100,7 @@ if(AE_BUILD_NDS)
         source/scene.cpp
         source/core/keyboard.cpp
         source/core/logger.cpp
+        source/utils/MathUtils.cpp
         source/systems/systems.cpp
         source/ui/mainMenu.cpp
         source/ui/ui.cpp
