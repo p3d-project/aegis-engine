@@ -44,7 +44,7 @@
 | 3 | `uiAnimation/*.hpp` (10 files) | Done | `source/uiAnimation/*.hpp` | (Batch 3) | ARM9 syntax-check PASS | Updated `MathManager` calls -> `ae::math::*` and `<aegis/types.hpp>` -> `"types/types.hpp"` |
 | 3 | `types/GraphicsTypes.hpp` | Done | `source/types/GraphicsTypes.hpp` | (Batch 3) | ARM9 syntax-check PASS | Decoupled `SpriteType` (`data/spriteDb.hpp`) to generic `int spriteType` |
 | 3 | `ui/` widget extensions + animation support | Done | `source/types/uiTypes.hpp`, `source/ui/{ui.hpp,ui.cpp,widgets.cpp}` | (Batch 3) | NDS PASS (0 warn) | Added `UIImage`, `UISprite`, `UITextBox`, `UIList`, `UIProgressBar`, `UITouchArea`, `UIMenuContainer`, and `UIAnimator` (`updateUI`) |
-| 4 | `controllers/AnimationController.{hpp,cpp}` | Pending | — | — | — | |
+| 4 | `controllers/AnimationController.{hpp,cpp}` | Done | `source/controllers/AnimationController.{hpp,cpp}`, `CMakeLists.txt` | (Batch 4) | NDS PASS (0 warn) | Only include paths updated + `#include <string>` |
 | 4 | `controllers/VideoController.{hpp,cpp}` | Pending | — | — | — | |
 | 4 | `environment/Environment.{hpp,cpp}` | Pending | — | — | — | |
 | 5 | `systems/TextSystem.{hpp,cpp}` | Pending | — | — | — | |
