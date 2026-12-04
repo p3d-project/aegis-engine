@@ -7,12 +7,13 @@
 #pragma once
 #include <cstddef>
 #include <etl/delegate.h>
+#include <etl/string.h>
 #include <etl/string_view.h>
 #include <etl/vector.h>
 #include <etl/visitor.h>
 
-inline constexpr std::size_t maxUIWidgets = 16;
-inline constexpr std::size_t maxUIListItems = 12;
+inline constexpr std::size_t maxUIWidgets = 64;
+inline constexpr std::size_t maxUIListItems = 16;
 
 /**
  * @brief Identifies a UI that can be loaded and rendered
@@ -46,6 +47,9 @@ struct UIButton
 struct UILabel
 {
     etl::string_view text;
+    int color = 236;
+    bool subScreen = true;
+    bool dirty = true;
 };
 
 /**
@@ -65,6 +69,8 @@ struct UIImage
     int width = 0;
     int height = 0;
     bool subScreen = false;
+    int bgLayer = -1;
+    bool loaded = false;
 };
 
 /**
@@ -75,9 +81,14 @@ struct UISprite
     etl::string_view assetPath;
     int spriteType = 0;
     int spriteVariant = 0;
+    int spriteSize = 64;
+    int colorFormat = 16;
     int priority = 1;
+    bool subScreen = true;
     bool hflip = false;
     bool vflip = false;
+    int oamIndex = -1;
+    bool loaded = false;
 };
 
 /**
@@ -96,16 +107,46 @@ struct UITextBox
     int spaceWidth = 4;
     bool typewriter = false;
     bool hyphenate = false;
+    bool subScreen = true;
+    bool useAltFont = false;
+    bool clearBeforeDraw = true;
+    bool dirty = true;
 };
 
 /**
- * @brief Selectable menu / item list widget with cursor navigation
+ * @brief Selectable menu / item list widget with scrolling cursor navigation
  */
 struct UIList
 {
     etl::vector<etl::string_view, maxUIListItems> items;
     int selectedIndex = 0;
+    int visibleCount = 6;
+    int scrollOffset = 0;
+    int lineSpacing = 16;
+    int color = 236;
+    int selectedColor = 237;
+    bool subScreen = true;
+    bool active = true;
+    bool dirty = true;
+    etl::string_view alertText;
+    int alertFrames = 0;
     etl::delegate<void(int)> onSelect;
+    etl::delegate<void(int)> onMove;
+    etl::delegate<void()> onCancel;
+};
+
+/**
+ * @brief On-screen keyboard widget wrapping Aegis 2 OnScreenKeyboard
+ */
+struct UIKeyboard
+{
+    etl::string_view bgPath;
+    etl::string_view shiftBgPath;
+    etl::string_view capsBgPath;
+    int maxLength = 12;
+    etl::string<32> buffer;
+    bool active = true;
+    etl::delegate<void(etl::string_view)> onSubmit;
     etl::delegate<void()> onCancel;
 };
 

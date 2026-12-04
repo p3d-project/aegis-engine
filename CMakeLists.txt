@@ -72,6 +72,9 @@ add_custom_target(aegis_flatbuffers_gen DEPENDS ${FB_OUTPUTS})
 # ---- Engine static library (shared by standalone ROM, host tests, and game subprojects) ----
 add_library(aegis_engine_lib STATIC
     source/scene.cpp
+    source/ui/mainMenu.cpp
+    source/ui/ui.cpp
+    source/ui/widgets.cpp
 )
 add_library(aegis::engine ALIAS aegis_engine_lib)
 add_dependencies(aegis_engine_lib aegis_flatbuffers_gen)
@@ -121,9 +124,6 @@ if(AE_BUILD_NDS)
         source/systems/CameraSystem.cpp
         source/systems/TextSystem.cpp
         source/systems/systems.cpp
-        source/ui/mainMenu.cpp
-        source/ui/ui.cpp
-        source/ui/widgets.cpp
     )
     target_link_libraries(aegis_engine_lib PUBLIC p3d::qoa nds9 mm9)
 

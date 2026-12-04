@@ -9,8 +9,10 @@
 #include "types/ndsTypes.hpp"
 #include "types/types.hpp"
 #include <math.h>
+#ifdef __NDS__
 #include <nds/arm9/math.h>
 #include <nds/arm9/trig_lut.h>
+#endif
 
 namespace aegis::math
 {
@@ -45,7 +47,14 @@ ae::q20_12_t atan(ae::q20_12_t y);
      * @param den Denominator.
      * @return The quotient in Q20.12.
      */
+#ifdef __NDS__
 ae::q20_12_t div(ae::q20_12_t num, ae::q20_12_t den);
+#else
+inline ae::q20_12_t div(ae::q20_12_t num, ae::q20_12_t den)
+{
+    return (den == ae::q20_12_t{0}) ? ae::q20_12_t{0} : (num / den);
+}
+#endif
 
 /**
      * @brief Computes the square root of a Q20.12 value.
@@ -195,7 +204,7 @@ void normalize(ae::q20_12_t& x, ae::q20_12_t& y, ae::q20_12_t& z);
      * @param sampleRate Samples per second.
      * @return The equivalent sample count.
      */
-u32 secondsToSamples(ae::q20_12_t seconds, u32 sampleRate);
+std::uint32_t secondsToSamples(ae::q20_12_t seconds, std::uint32_t sampleRate);
 
 /**
      * @brief Returns a uniformly distributed random fraction from 0 to 1.

@@ -12,6 +12,8 @@ table UIButtonDef {
 
 table UILabelDef {
   text:string;
+  color:int32 = 236;
+  sub_screen:bool = true;
 }
 
 table UIPanelDef {
@@ -23,6 +25,7 @@ table UIImageDef {
   width:int32 = 0;
   height:int32 = 0;
   sub_screen:bool = false;
+  bg_layer:int32 = -1;
 }
 
 table UISpriteDef {
@@ -32,6 +35,9 @@ table UISpriteDef {
   priority:int32 = 1;
   hflip:bool = false;
   vflip:bool = false;
+  sprite_size:int32 = 64;
+  color_format:int32 = 16;
+  sub_screen:bool = true;
 }
 
 table UITextBoxDef {
@@ -46,11 +52,25 @@ table UITextBoxDef {
   space_width:int32 = 4;
   typewriter:bool = false;
   hyphenate:bool = false;
+  sub_screen:bool = true;
+  use_alt_font:bool = false;
 }
 
 table UIListDef {
   items:[string];
   selected_index:int32 = 0;
+  visible_count:int32 = 6;
+  line_spacing:int32 = 16;
+  color:int32 = 236;
+  selected_color:int32 = 237;
+  sub_screen:bool = true;
+}
+
+table UIKeyboardDef {
+  bg_path:string;
+  shift_bg_path:string;
+  caps_bg_path:string;
+  max_length:int32 = 12;
 }
 
 table UIProgressBarDef {
@@ -84,7 +104,8 @@ union UIWidgetKind {
   UIListDef,
   UIProgressBarDef,
   UITouchAreaDef,
-  UIMenuContainerDef
+  UIMenuContainerDef,
+  UIKeyboardDef
 }
 
 table UIWidgetDef {
@@ -101,3 +122,5 @@ table UIScreenDef {
   name:string;
   root:UIWidgetDef;
 }
+
+root_type UIScreenDef;

@@ -26,7 +26,7 @@ using q20_12_t = fpm::fixed<std::int32_t, std::int64_t, 12>;
 // =============================================================================
 namespace EngineLimits
 {
-constexpr int maxUIWidgetChildren = 5;
+constexpr int maxUIWidgetChildren = 40;
 } // namespace EngineLimits
 } // namespace aegis
 

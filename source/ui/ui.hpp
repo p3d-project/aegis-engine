@@ -1,16 +1,28 @@
 /**
  * @file    ui.hpp
- * @brief   Defines UIWidget
+ * @brief   Defines UIWidget, UIWidgetTree, UIContext, and data-driven UI lifecycle
  * @author  Taha Rashid (TheBossT910 / thebosst)
-**/
+ **/
 
 #pragma once
 #include "types/types.hpp"
 #include "types/uiTypes.hpp"
 #include "uiAnimation/UIAnimator.hpp"
+#include "uiTypes_generated.h"
+#include <array>
+#include <cstdint>
 #include <entt/entt.hpp>
 #include <etl/variant.h>
 #include <etl/vector.h>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#ifdef __NDS__
+#include <nds.h>
+class GraphicsComponent;
+class TextComponent;
+#endif
 
 using UIWidgetData = etl::variant<UIEmpty,
                                   UIButton,
@@ -22,7 +34,8 @@ using UIWidgetData = etl::variant<UIEmpty,
                                   UIList,
                                   UIProgressBar,
                                   UITouchArea,
-                                  UIMenuContainer>;
+                                  UIMenuContainer,
+                                  UIKeyboard>;
 
 /**
  * @brief Base UI widget class
@@ -30,26 +43,14 @@ using UIWidgetData = etl::variant<UIEmpty,
 class UIWidget
 {
   public:
-    // Leaf constructor
-    UIWidget(int x, int y, UIWidgetData data) : x_(x), y_(y), data_(data)
+    UIWidget(int x, int y, UIWidgetData data, std::string id = "")
+        : x_(x), y_(y), id_(std::move(id)), data_(std::move(data))
     {
     }
 
-    /**
-     * @brief Attaches a child UIWidget object
-     * @param child UIWidget child
-     */
     UIWidget& addChild(UIWidget& child);
-
-    /**
-     * @brief Draws the UIWidget and any children
-     * @param registry EnTT registry
-     */
     void draw(entt::registry& registry);
 
-    /**
-     * @brief Accessors for UIAnimator property tweening
-     */
     int x() const
     {
         return x_;
@@ -85,7 +86,17 @@ class UIWidget
         visible_ = visible;
     }
 
+    const std::string& id() const
+    {
+        return id_;
+    }
+
     UIWidgetData& data()
+    {
+        return data_;
+    }
+
+    const UIWidgetData& data() const
     {
         return data_;
     }
@@ -94,35 +105,13 @@ class UIWidget
     int x_, y_;
     int alpha_ = 31;
     bool visible_ = true;
+    std::string id_;
     UIWidgetData data_;
     etl::vector<UIWidget*, ae::EngineLimits::maxUIWidgetChildren> children_;
 
-    /**
-     * @brief Draw the UIWidget
-     * @param registry EnTT registry
-     * @param widget UIEmpty widget data
-     */
     void onDraw(entt::registry& registry, UIEmpty& widget);
-
-    /**
-     * @brief Draw the UIButton
-     * @param registry EnTT registry
-     * @param widget UIButton widget data
-     */
     void onDraw(entt::registry& registry, UIButton& widget);
-
-    /**
-     * @brief Draw the UIButton
-     * @param registry EnTT registry
-     * @param widget UILabel widget data
-     */
     void onDraw(entt::registry& registry, UILabel& widget);
-
-    /**
-     * @brief Draw the UIButton
-     * @param registry EnTT registry
-     * @param widget UIPanel widget data
-     */
     void onDraw(entt::registry& registry, UIPanel& widget);
     void onDraw(entt::registry& registry, UIImage& widget);
     void onDraw(entt::registry& registry, UISprite& widget);
@@ -131,6 +120,7 @@ class UIWidget
     void onDraw(entt::registry& registry, UIProgressBar& widget);
     void onDraw(entt::registry& registry, UITouchArea& widget);
     void onDraw(entt::registry& registry, UIMenuContainer& widget);
+    void onDraw(entt::registry& registry, UIKeyboard& widget);
 };
 
 /**
@@ -141,28 +131,67 @@ struct UIWidgetTree
     etl::vector<UIWidget, maxUIWidgets> widgets_;
     UIWidget* root_ = nullptr;
     UIAnimator animator_;
+
+    UIWidget* findById(const std::string& widgetId);
 };
 
 /**
- * @brief Loads the specified UI into memory without making it visible
+ * @brief A single data-driven UI screen loaded into UIContext.
  */
+struct LoadedUIScreen
+{
+    std::vector<std::uint8_t> buffer;
+    UIWidgetTree tree;
+    bool visible = false;
+    bool active = false;
+};
+
+/**
+ * @brief ECS context (stored in registry.ctx()) owning hardware UI bindings and data-driven screens.
+ */
+struct UIContext
+{
+    std::unordered_map<std::string, LoadedUIScreen> screens;
+    std::vector<std::string> pendingShow;
+    std::vector<std::string> pendingHide;
+
+    std::uint32_t keysDown = 0;
+    std::uint32_t keysHeld = 0;
+    ae::q20_12_t dt = ae::q20_12_t{0};
+
+    std::array<int, 2> bgMain = {-1, -1};
+    std::array<int, 3> bgSub = {-1, -1, -1};
+
+#ifdef __NDS__
+    OamState* oamMainPtr = nullptr;
+    OamState* oamSubPtr = nullptr;
+    GraphicsComponent* graphics = nullptr;
+    TextComponent* textMain = nullptr;
+    TextComponent* textSub = nullptr;
+    TextComponent* textSubAlt = nullptr;
+    int nextOamIndexMain = 0;
+    int nextOamIndexSub = 0;
+#endif
+};
+
+// Legacy enum-keyed UI helpers (retained for standalone demo compatibility)
 void loadUI(UIScreenId id);
-
-/**
- * @brief Unloads the specified UI from memory
- */
 void unloadUI(UIScreenId id);
-
-/**
- * @brief Draws the specified loaded UI
- * @param registry EnTT registry
- * @param id UI to render
- */
 void renderUI(entt::registry& registry, UIScreenId id);
+void updateUI(UIScreenId id, ae::q20_12_t dt);
+
+// Data-driven FlatBuffers UI screen lifecycle (ECS pattern: state in registry.ctx())
+UIContext& getOrCreateUIContext(entt::registry& registry);
+bool loadUIScreenFromDef(entt::registry& registry, const std::string& screenName, const Types::UIScreenDef* def);
+bool loadUIScreen(entt::registry& registry, const std::string& screenName, const std::string& binPath);
+void unloadUIScreen(entt::registry& registry, const std::string& screenName);
+void unloadAllUIScreens(entt::registry& registry);
+void showUIScreen(entt::registry& registry, const std::string& screenName, bool deferred = false);
+void hideUIScreen(entt::registry& registry, const std::string& screenName, bool deferred = false);
+UIWidget* findUIWidget(entt::registry& registry, const std::string& screenName, const std::string& widgetId);
+UIWidgetTree* getUIScreenTree(entt::registry& registry, const std::string& screenName);
 
 /**
- * @brief Advances active UI animations for the specified loaded UI
- * @param id UI to update
- * @param dt Delta time in seconds (Q20.12)
+ * @brief ECS UI system: applies deferred VBlank screen switches, ticks UIAnimators, and draws visible screens.
  */
-void updateUI(UIScreenId id, ae::q20_12_t dt);
+void uiSystem(entt::registry& registry);
