@@ -32,7 +32,7 @@
 | 1 | `core/geometry.hpp` | Done | `source/core/geometry.hpp` | (Batch 1) | Header-only (verbatim) | Zero edits |
 | 1 | `core/timer.{hpp,cpp}` | Pending | — | — | — | |
 | 1 | `core/keyboard.{hpp,cpp}` | Done | `source/core/keyboard.{hpp,cpp}` | (Batch 1) | NDS PASS (0 warn) | Zero edits to source |
-| 1 | Generic `types/*.hpp` (7 files) | Pending | — | — | — | |
+| 1 | Generic `types/*.hpp` (7 files) | Done | `source/types/{Animation,Camera,Environment,Model,Movement,Render,Text}Types.hpp` | (Batch 1) | ARM9 syntax-check PASS | Only include paths updated (`<aegis/*>` -> `"types/*"`) |
 | 1 | `systems/TextLayout.hpp` + host test | Pending | — | — | — | |
 | 2 | `core/logger.{hpp,cpp}` | Pending | — | — | — | |
 | 2 | `managers/MathManager.{hpp,cpp}` | Pending | — | — | — | |
