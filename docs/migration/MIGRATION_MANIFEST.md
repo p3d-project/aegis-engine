@@ -42,7 +42,7 @@
 | 3 | `utils/TextUtils.{hpp,cpp}` (from `TextManager`) | Done | `source/utils/TextUtils.{hpp,cpp}`, `CMakeLists.txt` | (Batch 3) | NDS PASS (0 warn) | Converted to `namespace aegis::text` using `aegis::io` |
 | 3 | `managers/UIManager.{hpp,cpp}` | Skipped (folded) | — | — | — | `showBg`/`hideBg` folded into `utils/RenderUtils`; no UIManager class |
 | 3 | `uiAnimation/*.hpp` (10 files) | Pending | — | — | — | |
-| 3 | `types/GraphicsTypes.hpp` | Pending | — | — | — | |
+| 3 | `types/GraphicsTypes.hpp` | Done | `source/types/GraphicsTypes.hpp` | (Batch 3) | ARM9 syntax-check PASS | Decoupled `SpriteType` (`data/spriteDb.hpp`) to generic `int spriteType` |
 | 4 | `controllers/AnimationController.{hpp,cpp}` | Pending | — | — | — | |
 | 4 | `controllers/VideoController.{hpp,cpp}` | Pending | — | — | — | |
 | 4 | `environment/Environment.{hpp,cpp}` | Pending | — | — | — | |
@@ -61,6 +61,7 @@
 5. **`types/AudioTypes.hpp` + `systems/AudioSystem.{hpp,cpp}` (from `managers/AudioManager.{hpp,cpp}`):** Replaced P3D `soundbank.h` / `enum class SFX` with generic `using SFXId = int;` and optional `mm_addr soundbankBin` parameter in `aegis::audio::init()`. Moved stream state into `AudioContext` in `registry.ctx()` with `audioSystem(entt::registry&)` + `namespace aegis::audio`; all QOA decode/loop/stream bodies preserved verbatim.
 6. **`utils/RenderUtils.{hpp,cpp}` (from `managers/RenderManager.{hpp,cpp}` + `UIManager`):** Stripped `ae::Manager`/`ae::Singleton` wrapper and exposed functions in `namespace aegis::render`; folded `UIManager`'s `showBg`/`hideBg` helpers here (no `UIManager` class).
 7. **`utils/TextUtils.{hpp,cpp}` (from `managers/TextManager.{hpp,cpp}`):** Stripped `ae::Manager`/`ae::Singleton` wrapper and exposed functions in `namespace aegis::text` using `aegis::io::openFileBuffer`.
+8. **`types/GraphicsTypes.hpp`:** Removed `#include "data/spriteDb.hpp"` and replaced `SpriteType` with generic `int spriteType = 0`.
 
 ---
 
