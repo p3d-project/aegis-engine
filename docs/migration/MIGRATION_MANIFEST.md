@@ -50,6 +50,7 @@
 | 4 | Asset tools (`tools/`) | Done | `tools/{build_asset.py,requirements.txt,tile_map.json,converters/*,plugins/blender/*}` | (Batch 4) | `py_compile` PASS | Verbatim copy; no CMake changes |
 | 5 | `systems/TextSystem.{hpp,cpp}` | Done | `source/systems/TextSystem.{hpp,cpp}`, `CMakeLists.txt` | (Batch 5) | NDS PASS (0 warn) | Stripped Aegis 1 `ae::System`/`Singleton` in `.hpp`; `.cpp` 100% verbatim |
 | 5 | `systems/CameraSystem.{hpp,cpp}` | Done | `source/types/CameraTypes.hpp`, `source/systems/CameraSystem.{hpp,cpp}`, `CMakeLists.txt` | (Batch 5) | NDS PASS (0 warn) | Stripped Aegis 1 router; added `CameraPosition`/`CameraConfig`, `keysHeld` param, and `cameraSystem(entt::registry&)` |
+| 5 | `types/SaveTypes.hpp` + `systems/SaveSystem.hpp` | Done | `source/types/SaveTypes.hpp`, `source/systems/SaveSystem.hpp` | (Batch 5) | ARM9 syntax-check PASS | Generic `GameVersion`/`SaveHeader` + templated `aegis::save::{readSave,writeSave,migrateSaveVersion}` |
 | 6 | Generic `components/*` (7 components) | Pending | — | — | — | |
 
 ---
@@ -67,6 +68,7 @@
 9. **`controllers/VideoController.{hpp,cpp}`:** Replaced P3D `ViewState` return type with `enum class VideoPlaybackState { Playing, Finished }`; replaced `fatBasePath` with `aegis::io::getBasePath()`; replaced `AudioManager::getInstance().stopAudio()` with optional `entt::registry*` parameter calling `aegis::audio::stopAudio()`.
 10. **`environment/Environment.{hpp,cpp}`:** Replaced `#include "data/environmentDb.hpp"` with `#include "types/EnvironmentTypes.hpp"`, `RenderManager` calls with `aegis::render::*`, `fatBasePath` with `aegis::io::getBasePath()`, and `Globals::enableDebugPrint` with `#ifndef NDEBUG`.
 11. **`systems/CameraSystem.{hpp,cpp}`:** Stripped Aegis 1 `ae::SystemRouter`/`Singleton`; moved `CameraPosition` & `CameraConfig` into `types/CameraTypes.hpp`; replaced `systemKeysHeld` global with `u32 keysHeld` parameter; replaced `MathManager` calls with `ae::math::*`; added `cameraSystem(entt::registry&)` ECS wrapper. All Static/CCTV/Follow/Free/Path camera logic preserved verbatim.
+12. **`types/SaveTypes.hpp` + `systems/SaveSystem.hpp`:** Migrated generic `GameVersion` and `SaveHeader` (leaving P3D's `Save` struct in `persona-3-dual`) and templated `SaveSystem` as `aegis::save::{readSave<SaveT>, writeSave<SaveT>, migrateSaveVersion<SaveT>}` using `aegis::io`.
 
 ---
 
