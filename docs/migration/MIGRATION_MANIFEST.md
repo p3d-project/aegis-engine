@@ -98,4 +98,19 @@
 
 **Known issues / notes before Phase 4:**
 - NDS hardware-dependent subsystems (`RenderUtils`, `AudioSystem`, `VideoController`, `Environment`, `AnimationController`, `CameraSystem`, `TextSystem`, `MovementComponent`) are compile- and link-verified in both `debug` and `release` ARM9 ROM builds, but have not yet been executed on NDS hardware/emulator inside `aegis-engine`'s minimal `main.cpp`.
-- CMake restructuring (exposing `aegis::engine` as a linkable static library for `persona-3-dual` and wiring `tools/` asset pipeline) was intentionally deferred per Gate 1 instructions ("separate plan after this migration").
+
+### Phase 4 — Persona 3 Dual Refactor (`features/aegis-engine-2-migration` @ `a687dcee`)
+- **Engine Pin:** `persona-3-dual/libs/aegis_engine` pinned to `a8a715d` (`features/aegis-engine-code-port`).
+- **Commits (7):**
+  - `45894533` — Pin `libs/aegis_engine` to `a8a715d` and wire `aegis::engine` in CMake
+  - `ad374d8e` — Remove 62 migrated engine files (-9,520 LOC); add `P3DAudioTypes.hpp` & `P3DSaveTypes.hpp`
+  - `ba777cc4` — Migrate `globals.hpp`, `main.cpp` (EnTT `registry`, `player`, `aegis::*` HAL init & loop), `P3DTileTypes.hpp`, `DialogueTypes.hpp`, `demo_dialogue.hpp`, and `NDS.cmake` link order
+  - `c46faecb` — Migrate `BattleSystem`, `BattleEvents`, and `battleActions`
+  - `36ae28a0` — Migrate `UISystem`, `UIEvents`, `DialogueComponent`, `menus/`, and `screens/`
+  - `bfac24d6` — Migrate `data/` and all `views/`
+  - `a687dcee` — Fix EnTT swap-and-pop stale `GraphicsComponent*` pointers in screen `unload()` (caught by Phase 4 Diff Reviewer)
+- **Diff Reviewer Verdict:** Passed minimal-diff compliance; 1 critical runtime bug caught and fixed (`a687dcee`); zero leftover Aegis 1 references in `source/`.
+- **Verification:**
+  - `persona-3-dual` NDS ROM (`nds-debug-sdcard` -> `p3d_nds_rom`): **PASS — 0 warnings** (`persona-3-dual.nds`, 862 KB).
+  - `persona-3-dual` Host Tests (`host-debug` -> `p3d_tests`): **PASS — 18/18** (0 warnings).
+  - **Note on runtime launch:** NDS ROM emulation/hardware launch was not executed in this headless container environment; please smoke-test `persona-3-dual.nds` in your DS emulator (e.g., melonDS) to verify live flows (Title -> Sign Contract -> Dorm -> Streets -> Battle).
