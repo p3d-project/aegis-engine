@@ -291,6 +291,10 @@ void showBg(int bgId)
 
 void hideBg(int bgId)
 {
+    // set bg color to black
+    setBackdropColor(RGB15(0, 0, 0));
+    setBackdropColorSub(RGB15(0, 0, 0));
+
     bgHide(bgId);
 }
 } // namespace aegis::render
