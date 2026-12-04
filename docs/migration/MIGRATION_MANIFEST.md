@@ -1,0 +1,63 @@
+# Aegis Engine 2 Migration Manifest
+
+> **Game repo:** `persona-3-dual` (`features/aegis-engine-2-migration`)  
+> **Engine repo:** `aegis-engine` (`features/aegis-engine-code-port`)  
+> **Last updated:** Phase 1 (awaiting plan sign-off)
+
+---
+
+## Baseline Build & Test Status (Phase 0)
+
+### DevContainer Environments
+- **`aegis-engine`:** container `b80c5db68f9c` (`optimistic_nash`), user `igor`, `/work`
+- **`persona-3-dual`:** container `4e62db054617` (`reverent_yalow`), user `aigis`, `/work`
+- **Toolchain:** BlocksDS `v1.23.0` (`arm-none-eabi-g++`, C++23, `-fno-exceptions -fno-rtti`), Ninja, CMake, `flatc`.
+
+### Baseline Results
+| Repo | Target / Preset | Command | Status | Warnings | Notes |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| `aegis-engine` | Host tests (`host-test`) | `cmake --preset host-test && cmake --build --preset host-test --parallel && ctest --preset host-test --output-on-failure` | **PASS** (5/5) | 0 | Clean |
+| `aegis-engine` | NDS ROM (`debug`) | `cmake --preset debug && cmake --build --preset debug --parallel` | **PASS** | 0 | `aegis_engine.nds` (243 KB) |
+| `persona-3-dual` | Game host tests (`host-debug`) | `cmake --build --preset build-host-tests --parallel && ctest --preset test-host --output-on-failure` | **PASS** (18/18) | 0 | Re-running `cmake --preset host-debug` fails due to pre-existing Makefiles cache in `out/build/host-debug/` |
+| `persona-3-dual` | Bundled Aegis 1 host tests (`aegis-engine-host-debug`) | `cmake --build --preset build-aegis-engine-tests` | **FAIL** | — | Stale submodule test (`libs/aegis_engine/tests/entity_test.cpp`: `'fixed_t' is not a member of 'ae'`) |
+| `persona-3-dual` | NDS ROM (`nds-debug-sdcard`) | `cmake --preset nds-debug-sdcard && cmake --build out/build/nds-debug-sdcard --parallel && cmake --build out/build/nds-debug-sdcard --target p3d_nds_rom` | **PASS** | 0 | `persona-3-dual.nds` (842 KB) |
+
+---
+
+## System Migration Log
+
+| Batch | System | Status | Files Moved / Added | Commit | Build / Test Result | Notes |
+| :---: | :--- | :---: | :--- | :---: | :--- | :--- |
+| 0 | `p3d-qoa` submodule | Done | `libs/p3d-qoa`, `.gitmodules`, `CMakeLists.txt` | (Batch 0) | NDS PASS (0 warn), Host 5/5 PASS | Linked as `p3d::qoa` under `AE_BUILD_NDS` |
+| 1 | `core/geometry.hpp` | Pending | — | — | — | |
+| 1 | `core/timer.{hpp,cpp}` | Pending | — | — | — | |
+| 1 | `core/keyboard.{hpp,cpp}` | Pending | — | — | — | |
+| 1 | Generic `types/*.hpp` (7 files) | Pending | — | — | — | |
+| 1 | `systems/TextLayout.hpp` + host test | Pending | — | — | — | |
+| 2 | `core/logger.{hpp,cpp}` | Pending | — | — | — | |
+| 2 | `managers/MathManager.{hpp,cpp}` | Pending | — | — | — | |
+| 2 | `managers/IOManager.{hpp,cpp}` | Pending | — | — | — | |
+| 2 | `types/AudioTypes.hpp` + `managers/AudioManager.{hpp,cpp}` | Pending | — | — | — | |
+| 3 | `managers/RenderManager.{hpp,cpp}` | Pending | — | — | — | |
+| 3 | `managers/TextManager.{hpp,cpp}` | Pending | — | — | — | |
+| 3 | `managers/UIManager.{hpp,cpp}` | Pending | — | — | — | |
+| 3 | `uiAnimation/*.hpp` (10 files) | Pending | — | — | — | |
+| 3 | `types/GraphicsTypes.hpp` | Pending | — | — | — | |
+| 4 | `controllers/AnimationController.{hpp,cpp}` | Pending | — | — | — | |
+| 4 | `controllers/VideoController.{hpp,cpp}` | Pending | — | — | — | |
+| 4 | `environment/Environment.{hpp,cpp}` | Pending | — | — | — | |
+| 5 | `systems/TextSystem.{hpp,cpp}` | Pending | — | — | — | |
+| 5 | `systems/CameraSystem.{hpp,cpp}` | Pending | — | — | — | |
+| 6 | Generic `components/*` (7 components) | Pending | — | — | — | |
+
+---
+
+## Deviations
+
+*(None yet — will record any thin adapters, wrappers, or unavoidable architectural changes made during Phases 2–4.)*
+
+---
+
+## Verification & Reviewer Log
+
+*(Populated in Phases 2, 3, and 4.)*
