@@ -4,21 +4,37 @@
     "name": "Example Scene"
   },
   "graphics_data": {
-    "video_set_mode": "None",
+    "video_set_mode": "MODE_0_3D",
+    "video_display_flags": "BG0_ACTIVE BG3_ACTIVE",
+    "video_set_mode_sub": "MODE_0_2D",
+    "video_display_flags_sub": "BG0_ACTIVE",
+    "vram_set_bank_a": "TEXTURE",
+    "vram_set_bank_b": "MAIN_BG",
+    "vram_set_bank_c": "SUB_BG",
+    "vram_set_bank_d": "SUB_SPRITE",
     "bg_ext_palette_enable": false,
+    "bg_ext_palette_enable_sub": false,
     "set_brightness": {
-      "screen": -1,
+      "screen": 3,
       "level": 0
     },
     "bg_init": [
-      {"layer": -1, "type": "None", "size": "None", "map_base": 0, "tile_base": 0}
+      {"layer": 3, "type": "Bmp8", "size": "B8_256x256", "map_base": 0, "tile_base": 0}
     ],
     "bg_init_sub": [
-      {"layer": -1, "type": "None", "size": "None", "map_base": 0, "tile_base": 0}
+      {"layer": 0, "type": "Text4bpp", "size": "T_256x256", "map_base": 0, "tile_base": 1}
     ],
     "bg_set_priority": [
-      {"bg_id": -1, "priority": 0}
+      {"bg_id": 0, "priority": 1},
+      {"bg_id": 3, "priority": 0}
     ]
+  },
+  "camera": {
+    "mode": "Follow",
+    "distance": 6144,
+    "height": 2458,
+    "look_ahead": 2048,
+    "is_rotation_locked": false
   },
   "entities": [
     {
