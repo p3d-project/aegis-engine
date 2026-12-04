@@ -45,7 +45,7 @@
 | 3 | `types/GraphicsTypes.hpp` | Done | `source/types/GraphicsTypes.hpp` | (Batch 3) | ARM9 syntax-check PASS | Decoupled `SpriteType` (`data/spriteDb.hpp`) to generic `int spriteType` |
 | 3 | `ui/` widget extensions + animation support | Done | `source/types/uiTypes.hpp`, `source/ui/{ui.hpp,ui.cpp,widgets.cpp}` | (Batch 3) | NDS PASS (0 warn) | Added `UIImage`, `UISprite`, `UITextBox`, `UIList`, `UIProgressBar`, `UITouchArea`, `UIMenuContainer`, and `UIAnimator` (`updateUI`) |
 | 4 | `controllers/AnimationController.{hpp,cpp}` | Done | `source/controllers/AnimationController.{hpp,cpp}`, `CMakeLists.txt` | (Batch 4) | NDS PASS (0 warn) | Only include paths updated + `#include <string>` |
-| 4 | `controllers/VideoController.{hpp,cpp}` | Pending | — | — | — | |
+| 4 | `controllers/VideoController.{hpp,cpp}` | Done | `source/controllers/VideoController.{hpp,cpp}`, `CMakeLists.txt` | (Batch 4) | NDS PASS (0 warn) | Replaced P3D `ViewState` with `VideoPlaybackState`; uses `aegis::io::getBasePath()` + `aegis::audio::stopAudio()` |
 | 4 | `environment/Environment.{hpp,cpp}` | Pending | — | — | — | |
 | 5 | `systems/TextSystem.{hpp,cpp}` | Pending | — | — | — | |
 | 5 | `systems/CameraSystem.{hpp,cpp}` | Pending | — | — | — | |
@@ -63,6 +63,7 @@
 6. **`utils/RenderUtils.{hpp,cpp}` (from `managers/RenderManager.{hpp,cpp}` + `UIManager`):** Stripped `ae::Manager`/`ae::Singleton` wrapper and exposed functions in `namespace aegis::render`; folded `UIManager`'s `showBg`/`hideBg` helpers here (no `UIManager` class).
 7. **`utils/TextUtils.{hpp,cpp}` (from `managers/TextManager.{hpp,cpp}`):** Stripped `ae::Manager`/`ae::Singleton` wrapper and exposed functions in `namespace aegis::text` using `aegis::io::openFileBuffer`.
 8. **`types/GraphicsTypes.hpp`:** Removed `#include "data/spriteDb.hpp"` and replaced `SpriteType` with generic `int spriteType = 0`.
+9. **`controllers/VideoController.{hpp,cpp}`:** Replaced P3D `ViewState` return type with `enum class VideoPlaybackState { Playing, Finished }`; replaced `fatBasePath` with `aegis::io::getBasePath()`; replaced `AudioManager::getInstance().stopAudio()` with optional `entt::registry*` parameter calling `aegis::audio::stopAudio()`.
 
 ---
 
