@@ -33,7 +33,7 @@
 | 1 | `core/timer.{hpp,cpp}` | Pending | — | — | — | |
 | 1 | `core/keyboard.{hpp,cpp}` | Done | `source/core/keyboard.{hpp,cpp}` | (Batch 1) | NDS PASS (0 warn) | Zero edits to source |
 | 1 | Generic `types/*.hpp` (7 files) | Done | `source/types/{Animation,Camera,Environment,Model,Movement,Render,Text}Types.hpp` | (Batch 1) | ARM9 syntax-check PASS | Only include paths updated (`<aegis/*>` -> `"types/*"`) |
-| 1 | `systems/TextLayout.hpp` + host test | Pending | — | — | — | |
+| 1 | `systems/TextLayout.hpp` + host test | Done | `source/systems/TextLayout.hpp`, `source/tests/test_text_layout.cpp`, `source/tests/CMakeLists.txt` | (Batch 1) | Host 18/18 PASS (0 warn) | Zero edits to source |
 | 2 | `core/logger.{hpp,cpp}` | Pending | — | — | — | |
 | 2 | `managers/MathManager.{hpp,cpp}` | Pending | — | — | — | |
 | 2 | `managers/IOManager.{hpp,cpp}` | Pending | — | — | — | |
