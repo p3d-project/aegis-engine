@@ -51,7 +51,13 @@
 | 5 | `systems/TextSystem.{hpp,cpp}` | Done | `source/systems/TextSystem.{hpp,cpp}`, `CMakeLists.txt` | (Batch 5) | NDS PASS (0 warn) | Stripped Aegis 1 `ae::System`/`Singleton` in `.hpp`; `.cpp` 100% verbatim |
 | 5 | `systems/CameraSystem.{hpp,cpp}` | Done | `source/types/CameraTypes.hpp`, `source/systems/CameraSystem.{hpp,cpp}`, `CMakeLists.txt` | (Batch 5) | NDS PASS (0 warn) | Stripped Aegis 1 router; added `CameraPosition`/`CameraConfig`, `keysHeld` param, and `cameraSystem(entt::registry&)` |
 | 5 | `types/SaveTypes.hpp` + `systems/SaveSystem.hpp` | Done | `source/types/SaveTypes.hpp`, `source/systems/SaveSystem.hpp` | (Batch 5) | ARM9 syntax-check PASS | Generic `GameVersion`/`SaveHeader` + templated `aegis::save::{readSave,writeSave,migrateSaveVersion}` |
-| 6 | Generic `components/*` (7 components) | Pending | — | — | — | |
+| 6 | `components/ModelComponent.{hpp,cpp}` | Done | `source/components/ModelComponent.{hpp,cpp}`, `CMakeLists.txt` | `a69c0dd` | NDS PASS (0 warn) | Stripped `ae::Component`; uses `aegis::render` |
+| 6 | `components/SFXComponent.{hpp,cpp}` | Done | `source/components/SFXComponent.{hpp,cpp}`, `CMakeLists.txt` | `28eaac0` | NDS PASS (0 warn) | Stripped `ae::Component`; uses `SFXId` + `aegis::audio` |
+| 6 | `components/UIAnimationComponent.{hpp,cpp}` | Done | `source/components/UIAnimationComponent.{hpp,cpp}`, `CMakeLists.txt` | `c975eb8` | NDS PASS (0 warn) | Stripped `ae::Component`; `.cpp` 100% verbatim |
+| 6 | `components/TextComponent.{hpp,cpp}` | Done | `source/components/TextComponent.{hpp,cpp}`, `CMakeLists.txt` | `fc79643` | NDS PASS (0 warn) | Stripped `ae::Component`; uses `aegis::text` + `TextSystem` |
+| 6 | `components/MusicComponent.{hpp,cpp}` | Done | `source/components/MusicComponent.{hpp,cpp}`, `CMakeLists.txt` | `0fa0d98` | NDS PASS (0 warn) | Decoupled from `audioDb`/`globals`; accepts filename + loop points + `entt::registry&` |
+| 6 | `components/GraphicsComponent.{hpp,cpp}` | Done | `source/components/GraphicsComponent.{hpp,cpp}`, `CMakeLists.txt` | `f077231` | NDS PASS (0 warn) | Decoupled from `spriteDb`/`globals`; uses `aegis::io` |
+| 6 | `components/MovementComponent.{hpp,cpp}` | Done | `source/components/MovementComponent.{hpp,cpp}`, `CMakeLists.txt` | (Batch 6) | NDS PASS (0 warn) | Decoupled from `models/makoto.hpp`, `globals.hpp`, and Aegis 1 events |
 
 ---
 
@@ -69,6 +75,7 @@
 10. **`environment/Environment.{hpp,cpp}`:** Replaced `#include "data/environmentDb.hpp"` with `#include "types/EnvironmentTypes.hpp"`, `RenderManager` calls with `aegis::render::*`, `fatBasePath` with `aegis::io::getBasePath()`, and `Globals::enableDebugPrint` with `#ifndef NDEBUG`.
 11. **`systems/CameraSystem.{hpp,cpp}`:** Stripped Aegis 1 `ae::SystemRouter`/`Singleton`; moved `CameraPosition` & `CameraConfig` into `types/CameraTypes.hpp`; replaced `systemKeysHeld` global with `u32 keysHeld` parameter; replaced `MathManager` calls with `ae::math::*`; added `cameraSystem(entt::registry&)` ECS wrapper. All Static/CCTV/Follow/Free/Path camera logic preserved verbatim.
 12. **`types/SaveTypes.hpp` + `systems/SaveSystem.hpp`:** Migrated generic `GameVersion` and `SaveHeader` (leaving P3D's `Save` struct in `persona-3-dual`) and templated `SaveSystem` as `aegis::save::{readSave<SaveT>, writeSave<SaveT>, migrateSaveVersion<SaveT>}` using `aegis::io`.
+13. **`components/*` (7 components):** Stripped Aegis 1 `ae::Component` virtual inheritance so all 7 are plain EnTT-ready structs/classes. Decoupled `MusicComponent` from `audioDb.hpp`/`globals.hpp`, `GraphicsComponent` from `spriteDb.hpp`, and `MovementComponent` from `models/makoto.hpp` (added `setAnimationIndices()`) and `globals.hpp` (passed `keysHeld`, `CameraSystem*`, `enableCharacterAnim`).
 
 ---
 
