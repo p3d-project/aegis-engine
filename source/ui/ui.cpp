@@ -45,6 +45,11 @@ UIWidget& UIWidget::addChild(UIWidget& child)
 
 void UIWidget::draw(entt::registry& registry)
 {
+    if (!visible_)
+    {
+        return;
+    }
+
     // Draws the appropriate UIWidgetData
     etl::visit([this, &registry](auto& widget) { onDraw(registry, widget); }, data_);
 
@@ -84,4 +89,15 @@ void renderUI(entt::registry& registry, UIScreenId id)
     }
 
     loadedUI->second.root_->draw(registry);
+}
+
+void updateUI(UIScreenId id, ae::q20_12_t dt)
+{
+    const auto loadedUI = ui_detail::loadedUIs.find(id);
+    if (loadedUI == ui_detail::loadedUIs.end())
+    {
+        return;
+    }
+
+    loadedUI->second.animator_.update(dt);
 }
