@@ -1,5 +1,6 @@
 add_executable(aegis_engine_test
     exampleTest.cpp
+    migrationSmokeTest.cpp
     test_text_layout.cpp
     ../scene.cpp
 )

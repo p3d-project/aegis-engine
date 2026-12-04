@@ -81,4 +81,19 @@
 
 ## Verification & Reviewer Log
 
-*(Populated in Phases 2, 3, and 4.)*
+### Phase 2 Diff Reviewer Agent
+- **Verdict:** Passed after 1 fix (`a89a7c5`).
+- **Finding fixed:** `aegis::render::hideBg()` had omitted `setBackdropColor(RGB15(0, 0, 0))` and `setBackdropColorSub(RGB15(0, 0, 0))` from `UIManager::hideBg()` — restored and verified.
+- **Compliance:** Zero unauthorized logic rewrites; zero leftover P3D/Aegis 1 code dependencies; `persona-3-dual` remains 100% git-clean.
+
+### Phase 3 Engine Verification (Gate 2 🛑)
+| Target / Preset | Command | Status | Engine Warnings | Notes |
+| :--- | :--- | :---: | :---: | :--- |
+| Host tests (`host-test`) | `cmake --preset host-test && cmake --build --preset host-test --parallel && ctest --preset host-test --output-on-failure` | **PASS (22/22)** | 0 | 5 existing + 13 `TextLayoutTest` + 4 `MigrationSmokeTest` (`geometry`, `SaveTypes`, `CameraTypes`, `uiTypes` widgets) |
+| NDS ROM (`debug`) | `cmake --preset debug && cmake --build --preset debug --parallel` | **PASS** | 0 | `out/build/debug/aegis_engine.nds` (254 KB); all 17 migrated `.cpp` files compiled & linked |
+| NDS ROM (`release`) | `cmake --preset release && cmake --build --preset release --parallel` | **PASS** | 0 | `out/build/release/aegis_engine.nds` (229 KB); 0 engine warnings (1 GCC 13 `stl_algobase.h` warning inside vendored `host_flatc` build) |
+| Asset tools (`tools/`) | `python3 -m py_compile tools/build_asset.py tools/converters/*.py tools/plugins/blender/*.py` | **PASS** | 0 | All 19 tool files syntax-checked |
+
+**Known issues / notes before Phase 4:**
+- NDS hardware-dependent subsystems (`RenderUtils`, `AudioSystem`, `VideoController`, `Environment`, `AnimationController`, `CameraSystem`, `TextSystem`, `MovementComponent`) are compile- and link-verified in both `debug` and `release` ARM9 ROM builds, but have not yet been executed on NDS hardware/emulator inside `aegis-engine`'s minimal `main.cpp`.
+- CMake restructuring (exposing `aegis::engine` as a linkable static library for `persona-3-dual` and wiring `tools/` asset pipeline) was intentionally deferred per Gate 1 instructions ("separate plan after this migration").
