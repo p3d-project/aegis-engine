@@ -57,7 +57,8 @@
 | 6 | `components/TextComponent.{hpp,cpp}` | Done | `source/components/TextComponent.{hpp,cpp}`, `CMakeLists.txt` | `fc79643` | NDS PASS (0 warn) | Stripped `ae::Component`; uses `aegis::text` + `TextSystem` |
 | 6 | `components/MusicComponent.{hpp,cpp}` | Done | `source/components/MusicComponent.{hpp,cpp}`, `CMakeLists.txt` | `0fa0d98` | NDS PASS (0 warn) | Decoupled from `audioDb`/`globals`; accepts filename + loop points + `entt::registry&` |
 | 6 | `components/GraphicsComponent.{hpp,cpp}` | Done | `source/components/GraphicsComponent.{hpp,cpp}`, `CMakeLists.txt` | `f077231` | NDS PASS (0 warn) | Decoupled from `spriteDb`/`globals`; uses `aegis::io` |
-| 6 | `components/MovementComponent.{hpp,cpp}` | Done | `source/components/MovementComponent.{hpp,cpp}`, `CMakeLists.txt` | (Batch 6) | NDS PASS (0 warn) | Decoupled from `models/makoto.hpp`, `globals.hpp`, and Aegis 1 events |
+| 6 | `components/MovementComponent.{hpp,cpp}` | Done | `source/components/MovementComponent.{hpp,cpp}`, `CMakeLists.txt` | `58527e5` | NDS PASS (0 warn) | Decoupled from `models/makoto.hpp`, `globals.hpp`, and Aegis 1 events |
+| 6+ | FlatBuffers type schemas (`source/flatbuffers/types/*.fbs`) & `scenes.fbs`/`scene.cpp` | Done | 11 `.fbs` schemas, `scenes.fbs`, `scene.cpp`, `migrationSmokeTest.cpp` | (Phase 3) | Host 23/23 PASS, NDS debug & release PASS (0 warn) | Data-driven JSON/scene definitions for geometry, camera, render, environment, movement, text, audio, graphics, model/anim, save, and UI widgets |
 
 ---
 
@@ -89,7 +90,7 @@
 ### Phase 3 Engine Verification (Gate 2 🛑)
 | Target / Preset | Command | Status | Engine Warnings | Notes |
 | :--- | :--- | :---: | :---: | :--- |
-| Host tests (`host-test`) | `cmake --preset host-test && cmake --build --preset host-test --parallel && ctest --preset host-test --output-on-failure` | **PASS (22/22)** | 0 | 5 existing + 13 `TextLayoutTest` + 4 `MigrationSmokeTest` (`geometry`, `SaveTypes`, `CameraTypes`, `uiTypes` widgets) |
+| Host tests (`host-test`) | `cmake --preset host-test && cmake --build --preset host-test --parallel && ctest --preset host-test --output-on-failure` | **PASS (23/23)** | 0 | 5 existing + 13 `TextLayoutTest` + 5 `MigrationSmokeTest` (including FlatBuffers `SceneDef` -> EnTT load/mutate/unload) |
 | NDS ROM (`debug`) | `cmake --preset debug && cmake --build --preset debug --parallel` | **PASS** | 0 | `out/build/debug/aegis_engine.nds` (254 KB); all 17 migrated `.cpp` files compiled & linked |
 | NDS ROM (`release`) | `cmake --preset release && cmake --build --preset release --parallel` | **PASS** | 0 | `out/build/release/aegis_engine.nds` (229 KB); 0 engine warnings (1 GCC 13 `stl_algobase.h` warning inside vendored `host_flatc` build) |
 | Asset tools (`tools/`) | `python3 -m py_compile tools/build_asset.py tools/converters/*.py tools/plugins/blender/*.py` | **PASS** | 0 | All 19 tool files syntax-checked |

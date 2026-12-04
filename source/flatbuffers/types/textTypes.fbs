@@ -1,0 +1,36 @@
+namespace Types;
+
+enum TextColor : uint8 {
+  Black = 235,
+  White = 236,
+  DualGreen = 237,
+  DualGreen2 = 238,
+  DarkGreen = 239,
+  DarkerGreen = 240,
+  DarkestGreen = 241,
+  LightBlue = 242,
+  RichBlue = 243,
+  DarkBlue = 244,
+  NavyBlue = 245,
+  DarkestBlue = 246,
+  LightOrange = 247,
+  LightPurple = 248,
+  Red = 249,
+  Green = 250,
+  Blue = 251,
+  Yellow = 252,
+  Magenta = 253,
+  Cyan = 254,
+  Gray = 255
+}
+
+table TextConfig {
+  font_name_path:string;
+  font_size:int32 = 12;
+  font_palette_path:string;
+  is_sub:bool = false;
+  load_default_palette:bool = true;
+  letter_spacing:int32 = 1;
+  line_spacing:int32 = 2;
+  space_width:int32 = 2;
+}

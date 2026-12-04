@@ -1,4 +1,13 @@
 include "components/components.fbs";
+include "types/audioTypes.fbs";
+include "types/cameraTypes.fbs";
+include "types/environmentTypes.fbs";
+include "types/graphicsTypes.fbs";
+include "types/modelTypes.fbs";
+include "types/movementTypes.fbs";
+include "types/renderTypes.fbs";
+include "types/textTypes.fbs";
+include "types/uiTypes.fbs";
 
 // TODO: figure out a way to import enums from the BlocksDS SDK
 
@@ -47,6 +56,14 @@ table Entity {
   position:Components.Position;
   velocity:Components.Velocity;
   input:Components.Input;
+  camera:Types.CameraConfig;
+  movement:Types.MovementConfig;
+  model:Types.ModelConfig;
+  animation:Types.AnimationConfig;
+  sprite:Types.SpriteConfig;
+  text:Types.TextConfig;
+  music:Types.MusicConfig;
+  sfx:Types.SFXConfig;
 }
 
 table SceneDef {
@@ -54,6 +71,11 @@ table SceneDef {
   scene_data:SceneData;
   graphics_data:GraphicsData;
   entities:[Entity];
+  view_3d_config:Types.View3DConfig;
+  environment:Types.EnvironmentConfig;
+  camera:Types.CameraConfig;
+  music:Types.MusicConfig;
+  ui_screens:[Types.UIScreenDef];
 }
 
 root_type SceneDef;

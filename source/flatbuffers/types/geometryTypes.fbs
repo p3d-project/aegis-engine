@@ -1,0 +1,19 @@
+namespace Types;
+
+// Fixed-point Q20.12 raw int32 values are used for NDS hardware coordinates (1.0 == 4096).
+
+struct Point2D {
+  x:int32;
+  z:int32;
+}
+
+struct Vec2 {
+  x:int32;
+  y:int32;
+}
+
+struct Vec3 {
+  x:int32;
+  y:int32;
+  z:int32;
+}

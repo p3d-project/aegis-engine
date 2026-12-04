@@ -4,10 +4,14 @@
  */
 
 #include "core/geometry.hpp"
+#include "scene.hpp"
+#include "scenes_generated.h"
 #include "types/CameraTypes.hpp"
 #include "types/SaveTypes.hpp"
 #include "types/uiTypes.hpp"
 
+#include <entt/entt.hpp>
+#include <flatbuffers/flatbuffers.h>
 #include <gtest/gtest.h>
 
 TEST(MigrationSmokeTest, GeometryPointAndVec3)
@@ -76,4 +80,59 @@ TEST(MigrationSmokeTest, UIWidgetStructsAndListSelection)
 
     UIMenuContainer menu{"Pause", true, {}};
     EXPECT_TRUE(menu.active);
+}
+
+TEST(MigrationSmokeTest, FlatBuffersScenePopulatesTypedEntitiesAndContext)
+{
+    flatbuffers::FlatBufferBuilder fbb;
+    fbb.ForceDefaults(true);
+
+    const auto sceneData = Scenes::CreateSceneDataDirect(fbb, "FlatBuffers Smoke Scene");
+    const auto view3d = Types::CreateView3DConfig(fbb);
+    const auto env = Types::CreateEnvironmentConfigDirect(fbb, "dorm", "dorm.bin");
+    const auto sceneCam = Types::CreateCameraConfig(fbb, Types::CameraMode_CCTV);
+    const auto sceneMusic = Types::CreateMusicConfigDirect(fbb, "bgm_test", 0, -4096);
+
+    const auto entityModel = Types::CreateModelConfigDirect(fbb, "models/hero.mdl3");
+    const auto entityMove = Types::CreateMovementConfig(fbb);
+    const auto entityText = Types::CreateTextConfigDirect(fbb, "fonts/default", 12);
+    const auto entitySprite = Types::CreateSpriteConfigDirect(fbb, "graphics/portrait", 1, 2);
+
+    const auto entity = Scenes::CreateEntityDirect(
+        fbb, "Hero", nullptr, nullptr, nullptr, 0, entityMove, entityModel, 0, entitySprite, entityText, 0, 0);
+
+    std::vector<flatbuffers::Offset<Scenes::Entity>> entities{entity};
+    const auto sceneDefOffset =
+        Scenes::CreateSceneDefDirect(fbb, 42, sceneData, 0, &entities, view3d, env, sceneCam, sceneMusic, nullptr);
+    fbb.Finish(sceneDefOffset);
+
+    entt::registry registry;
+    loadScene(registry, Scenes::GetMutableSceneDef(fbb.GetBufferPointer()));
+
+    ASSERT_TRUE(registry.ctx().contains<const Types::View3DConfig*>());
+    ASSERT_TRUE(registry.ctx().contains<const Types::EnvironmentConfig*>());
+    ASSERT_TRUE(registry.ctx().contains<Types::CameraConfig*>());
+    ASSERT_TRUE(registry.ctx().contains<const Types::MusicConfig*>());
+    EXPECT_EQ(registry.ctx().get<Types::CameraConfig*>()->mode(), Types::CameraMode_CCTV);
+    EXPECT_STREQ(registry.ctx().get<const Types::EnvironmentConfig*>()->name()->c_str(), "dorm");
+    EXPECT_STREQ(registry.ctx().get<const Types::MusicConfig*>()->filename()->c_str(), "bgm_test");
+
+    auto view = registry.view<Types::ModelConfig*, Types::MovementConfig*, Types::TextConfig*, Types::SpriteConfig*>();
+    int count = 0;
+    for (auto [e, model, move, text, sprite] : view.each())
+    {
+        (void)e;
+        ++count;
+        EXPECT_STREQ(model->mesh_file_path()->c_str(), "models/hero.mdl3");
+        EXPECT_EQ(move->tile_size(), 4096);
+        EXPECT_TRUE(move->mutate_tile_size(8192));
+        EXPECT_EQ(move->tile_size(), 8192);
+        EXPECT_EQ(text->font_size(), 12);
+        EXPECT_EQ(sprite->sprite_type(), 1);
+    }
+    EXPECT_EQ(count, 1);
+
+    unloadScene(registry);
+    EXPECT_FALSE(registry.ctx().contains<const Types::View3DConfig*>());
+    EXPECT_FALSE(registry.ctx().contains<Types::CameraConfig*>());
 }

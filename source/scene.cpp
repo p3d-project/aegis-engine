@@ -64,6 +64,22 @@ void populateScene(entt::registry& registry, Scenes::SceneDef* sceneDef)
     {
         registry.ctx().emplace<const Scenes::GraphicsData*>(graphicsData);
     }
+    if (const auto* view3d = sceneDef->view_3d_config())
+    {
+        registry.ctx().emplace<const Types::View3DConfig*>(view3d);
+    }
+    if (const auto* env = sceneDef->environment())
+    {
+        registry.ctx().emplace<const Types::EnvironmentConfig*>(env);
+    }
+    if (auto* cam = sceneDef->mutable_camera())
+    {
+        registry.ctx().emplace<Types::CameraConfig*>(cam);
+    }
+    if (const auto* music = sceneDef->music())
+    {
+        registry.ctx().emplace<const Types::MusicConfig*>(music);
+    }
 
     // add entities
     if (auto* entities = sceneDef->mutable_entities())
@@ -95,6 +111,38 @@ void populateScene(entt::registry& registry, Scenes::SceneDef* sceneDef)
             if (auto* input = sceneEntity->mutable_input())
             {
                 registry.emplace<Components::Input*>(entity, input);
+            }
+            if (auto* camera = sceneEntity->mutable_camera())
+            {
+                registry.emplace<Types::CameraConfig*>(entity, camera);
+            }
+            if (auto* movement = sceneEntity->mutable_movement())
+            {
+                registry.emplace<Types::MovementConfig*>(entity, movement);
+            }
+            if (auto* model = sceneEntity->mutable_model())
+            {
+                registry.emplace<Types::ModelConfig*>(entity, model);
+            }
+            if (auto* animation = sceneEntity->mutable_animation())
+            {
+                registry.emplace<Types::AnimationConfig*>(entity, animation);
+            }
+            if (auto* sprite = sceneEntity->mutable_sprite())
+            {
+                registry.emplace<Types::SpriteConfig*>(entity, sprite);
+            }
+            if (auto* text = sceneEntity->mutable_text())
+            {
+                registry.emplace<Types::TextConfig*>(entity, text);
+            }
+            if (auto* music = sceneEntity->mutable_music())
+            {
+                registry.emplace<Types::MusicConfig*>(entity, music);
+            }
+            if (auto* sfx = sceneEntity->mutable_sfx())
+            {
+                registry.emplace<Types::SFXConfig*>(entity, sfx);
             }
         }
     }
@@ -143,5 +191,9 @@ void unloadScene(entt::registry& registry)
     registry.destroy(view.begin(), view.end());
     registry.ctx().erase<const Scenes::SceneData*>();
     registry.ctx().erase<const Scenes::GraphicsData*>();
+    registry.ctx().erase<const Types::View3DConfig*>();
+    registry.ctx().erase<const Types::EnvironmentConfig*>();
+    registry.ctx().erase<Types::CameraConfig*>();
+    registry.ctx().erase<const Types::MusicConfig*>();
     registry.ctx().erase<SceneBuffer>();
 }

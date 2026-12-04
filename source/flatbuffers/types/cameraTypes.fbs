@@ -1,0 +1,40 @@
+include "types/geometryTypes.fbs";
+
+namespace Types;
+
+enum CameraMode : byte {
+  Free = 0,
+  Static = 1,
+  CCTV = 2,
+  Follow = 3,
+  Path = 4
+}
+
+struct CameraKeyframe {
+  time:int32;
+  eye:Vec3;
+  target:Vec3;
+}
+
+table CameraPath {
+  keyframes:[CameraKeyframe];
+}
+
+struct CameraPosition {
+  eye:Vec3;
+  target:Vec3;
+  up:Vec3;
+}
+
+table CameraConfig {
+  mode:CameraMode = Follow;
+  eye:Vec3;
+  target:Vec3;
+  initial_angle:int32 = 0;      // Q20.12 radians
+  distance:int32 = 6144;        // Q20.12 (1.5)
+  height:int32 = 2458;          // Q20.12 (~0.6)
+  look_ahead:int32 = 2048;      // Q20.12 (0.5)
+  angle_increment:int32 = 205;  // Q20.12 (~0.05)
+  is_rotation_locked:bool = false;
+  path:CameraPath;
+}

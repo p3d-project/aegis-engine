@@ -1,0 +1,103 @@
+namespace Types;
+
+table UIEmptyDef {
+}
+
+table UIButtonDef {
+  length:int32 = 0;
+  width:int32 = 0;
+  label:string;
+  action_id:string;
+}
+
+table UILabelDef {
+  text:string;
+}
+
+table UIPanelDef {
+  title:string;
+}
+
+table UIImageDef {
+  asset_path:string;
+  width:int32 = 0;
+  height:int32 = 0;
+  sub_screen:bool = false;
+}
+
+table UISpriteDef {
+  asset_path:string;
+  sprite_type:int32 = 0;
+  sprite_variant:int32 = 0;
+  priority:int32 = 1;
+  hflip:bool = false;
+  vflip:bool = false;
+}
+
+table UITextBoxDef {
+  text:string;
+  font_name:string;
+  font_size:int32 = 12;
+  width:int32 = 240;
+  height:int32 = 48;
+  color:int32 = 236;
+  letter_spacing:int32 = 0;
+  line_spacing:int32 = 2;
+  space_width:int32 = 4;
+  typewriter:bool = false;
+  hyphenate:bool = false;
+}
+
+table UIListDef {
+  items:[string];
+  selected_index:int32 = 0;
+}
+
+table UIProgressBarDef {
+  current:int32 = 0;
+  max:int32 = 100;
+  width:int32 = 64;
+  height:int32 = 8;
+  fill_color:int32 = 237;
+  bg_color:int32 = 235;
+}
+
+table UITouchAreaDef {
+  width:int32 = 0;
+  height:int32 = 0;
+  action_id:string;
+}
+
+table UIMenuContainerDef {
+  title:string;
+  active:bool = true;
+}
+
+union UIWidgetKind {
+  UIEmptyDef,
+  UIButtonDef,
+  UILabelDef,
+  UIPanelDef,
+  UIImageDef,
+  UISpriteDef,
+  UITextBoxDef,
+  UIListDef,
+  UIProgressBarDef,
+  UITouchAreaDef,
+  UIMenuContainerDef
+}
+
+table UIWidgetDef {
+  id:string;
+  x:int32 = 0;
+  y:int32 = 0;
+  alpha:int32 = 31;
+  visible:bool = true;
+  widget:UIWidgetKind;
+  children:[UIWidgetDef];
+}
+
+table UIScreenDef {
+  name:string;
+  root:UIWidgetDef;
+}

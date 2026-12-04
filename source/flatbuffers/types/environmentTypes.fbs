@@ -1,0 +1,27 @@
+namespace Types;
+
+struct BillboardData {
+  x:int16;           // Q4.12
+  y:int16;           // Q4.12
+  z:int16;           // Q4.12
+  half_width:int16;  // Q4.12
+  half_height:int16; // Q4.12
+  u0:int16;          // Q12.4
+  v0:int16;          // Q12.4
+  u1:int16;          // Q12.4
+  v1:int16;          // Q12.4
+  tex_slot:int32;
+}
+
+table EnvironmentTexture {
+  name:string;
+  width:int32;
+  height:int32;
+}
+
+table EnvironmentConfig {
+  name:string;
+  binary_file:string;
+  textures:[EnvironmentTexture];
+  billboards:[BillboardData];
+}

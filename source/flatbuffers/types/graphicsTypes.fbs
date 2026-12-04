@@ -1,0 +1,23 @@
+namespace Types;
+
+struct SpriteTransform {
+  angle:int32;
+  sx:int32;
+  sy:int32;
+}
+
+table SpriteConfig {
+  asset_path:string;
+  sprite_type:int32 = 0;
+  sprite_variant:int32 = 0;
+  x:int32 = 0;
+  y:int32 = 0;
+  priority:int32 = 1;
+  affine_index:int32 = 0;
+  hflip:bool = false;
+  vflip:bool = false;
+  hide:bool = false;
+  size_double:bool = false;
+  mosaic:bool = false;
+  transform:SpriteTransform;
+}
