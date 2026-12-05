@@ -1,5 +1,3 @@
-#pragma once
-
 /**
  * @file    types.hpp
  * @brief   Defines engine-wide types
