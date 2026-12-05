@@ -29,3 +29,5 @@ table EnvironmentConfig {
   textures:[EnvironmentTexture];
   billboards:[BillboardData];
 }
+
+root_type EnvironmentConfig;

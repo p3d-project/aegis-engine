@@ -17,6 +17,11 @@ void setTimerFrameSource(const volatile int32_t* frameSource)
     timerFrameSource = frameSource;
 }
 
+uint32_t getTimerFrame()
+{
+    return currentTimerFrame();
+}
+
 void Timer::start(ae::q20_12_t durationSeconds)
 {
     if (durationSeconds.raw_value() < 0)

@@ -9,6 +9,7 @@
 #include <cstdint>
 
 void setTimerFrameSource(const volatile int32_t* frameSource);
+uint32_t getTimerFrame();
 
 constexpr uint32_t TARGET_FPS = 60;
 

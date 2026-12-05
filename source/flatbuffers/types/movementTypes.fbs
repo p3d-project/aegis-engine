@@ -60,4 +60,6 @@ table MovementConfig {
   idle_anim_index:int32 = 0;
   stairs:[StairRegion];
   landings:[LandingRegion];
+  collision_map_path:string;
+  camera_y_offset:int32 = 0; // Q20.12 offset added to player Y for camera target
 }

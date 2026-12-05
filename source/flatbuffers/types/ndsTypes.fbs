@@ -210,3 +210,57 @@ enum ScreenTarget : int32 {
   Sub = 2,
   Both = 3
 }
+
+enum OamMapping : int32 {
+  None = -1,
+  Mapping_1D_32 = 16,
+  Mapping_1D_64 = 1048593,
+  Mapping_1D_128 = 2097170,
+  Mapping_1D_256 = 3145747
+}
+
+enum SpriteSizeMode : int32 {
+  Size_8x8 = 2,
+  Size_16x16 = 16392,
+  Size_32x32 = 32800,
+  Size_64x64 = 49280
+}
+
+enum SpriteColorMode : int32 {
+  Color_16 = 0,
+  Color_256 = 1,
+  Bitmap = 3
+}
+
+enum BlendFlags : uint16 (bit_flags) {
+  BG0_SRC = 0,       // BLEND_SRC_BG0      (1 << 0)
+  BG1_SRC = 1,       // BLEND_SRC_BG1      (1 << 1)
+  BG2_SRC = 2,       // BLEND_SRC_BG2      (1 << 2)
+  BG3_SRC = 3,       // BLEND_SRC_BG3      (1 << 3)
+  SPRITE_SRC = 4,    // BLEND_SRC_SPRITE   (1 << 4)
+  BACKDROP_SRC = 5,  // BLEND_SRC_BACKDROP (1 << 5)
+  BLEND_ALPHA = 6,   // BLEND_ALPHA        (1 << 6)
+  BLEND_FADE_WHITE = 7, // BLEND_FADE_WHITE (1 << 7)
+  BG0_DST = 8,       // BLEND_DST_BG0      (1 << 8)
+  BG1_DST = 9,       // BLEND_DST_BG1      (1 << 9)
+  BG2_DST = 10,      // BLEND_DST_BG2      (1 << 10)
+  BG3_DST = 11,      // BLEND_DST_BG3      (1 << 11)
+  SPRITE_DST = 12,   // BLEND_DST_SPRITE   (1 << 12)
+  BACKDROP_DST = 13  // BLEND_DST_BACKDROP (1 << 13)
+}
+
+enum KeyFlags : uint32 (bit_flags) {
+  KEY_A = 0,
+  KEY_B = 1,
+  KEY_SELECT = 2,
+  KEY_START = 3,
+  KEY_RIGHT = 4,
+  KEY_LEFT = 5,
+  KEY_UP = 6,
+  KEY_DOWN = 7,
+  KEY_R = 8,
+  KEY_L = 9,
+  KEY_X = 10,
+  KEY_Y = 11,
+  KEY_TOUCH = 12
+}

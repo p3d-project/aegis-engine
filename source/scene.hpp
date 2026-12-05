@@ -1,13 +1,31 @@
 /**
  * @file    scene.hpp
- * @brief   Defines scene functions
+ * @brief   Defines Aegis Engine 2 data-driven scene loading, transitions, and events
  * @author  Taha Rashid (TheBossT910 / thebosst)
-**/
+ **/
 
 #pragma once
 #include "scenes_generated.h"
+#include <cstdint>
 #include <entt/entt.hpp>
 #include <etl/string_view.h>
+#include <etl/vector.h>
+#include <string>
+
+/**
+ * @brief Domain event emitted by data-driven scene triggers or input bindings.
+ */
+struct SceneEvent
+{
+    std::string eventId;
+    std::string target;
+};
+
+/**
+ * @brief Predicate used by sceneSystem to pause movement, input bindings, and tile triggers
+ *        while a modal UI (dialogue, pause menu, battle, etc.) is active.
+ */
+using SceneModalPredicate = bool (*)(const entt::registry&);
 
 /**
  * @brief Load a mutable FlatBuffers scene into ECS.
@@ -24,29 +42,61 @@ void loadScene(entt::registry& registry, Scenes::SceneDef* sceneDef);
 /**
  * @brief Load a scene from a file and retain its FlatBuffers buffer in the registry.
  *
- * The file is fully read into a single exact-size buffer. In debug builds
- * (NDEBUG not defined) the buffer is verified with the FlatBuffers Verifier;
- * release builds skip verification because scene binaries are generated at build time.
- *
- * On any failure (empty or too-long path, file not found, short read, failed
- * verification) the function returns without changing the currently loaded scene.
- * On success the old scene is unloaded and the new buffer is owned by the registry
- * until unloadScene() is called.
- *
- * @note Peak memory briefly holds both the old and new scene buffers.
- *
  * @param registry    Registry to populate.
- * @param binaryPath  Path to the scene .bin file (maximum 255 characters).
+ * @param binaryPath  Full path to the scene .bin file (maximum 255 characters).
+ * @return true if the scene loaded and verified successfully.
  */
-void loadScene(entt::registry& registry, etl::string_view binaryPath);
+bool loadScene(entt::registry& registry, etl::string_view binaryPath);
 
 /**
  * @brief Unload the current scene from ECS.
  *
- * Destroys all scene entities, clears the SceneData/GraphicsData context
- * pointers, and frees the file-backed scene buffer if one was loaded.
- * Safe to call when no scene is loaded.
+ * Destroys all scene entities, clears scene context pointers, and frees the
+ * file-backed scene buffer if one was loaded. Safe to call when no scene is loaded.
  *
  * @param registry  Registry to clear.
  */
 void unloadScene(entt::registry& registry);
+
+/**
+ * @brief Queue a scene transition (relative to aegis::io::getBasePath(), e.g. "scenes/intro.bin").
+ *
+ * When @p fadeOutRaw > 0 (Q20.12 seconds), sceneSystem fades both screens to black before loading.
+ */
+void requestSceneTransition(entt::registry& registry, etl::string_view sceneRelPath, std::int32_t fadeOutRaw = 0);
+
+/**
+ * @brief Consume and clear any pending relative scene path queued via requestSceneTransition().
+ *
+ * @param registry    Registry to inspect.
+ * @param outPath     Receives the queued relative path when returning true.
+ * @param outFadeRaw  Optional pointer receiving the requested fade-out duration (Q20.12 seconds).
+ * @return true if a transition was pending.
+ */
+bool consumePendingSceneTransition(entt::registry& registry, std::string& outPath, std::int32_t* outFadeRaw = nullptr);
+
+/**
+ * @brief Returns the active Scenes::SceneDef root if a scene is currently loaded, else nullptr.
+ */
+const Scenes::SceneDef* getActiveSceneDef(const entt::registry& registry);
+
+/**
+ * @brief Push a domain event emitted by a data-driven trigger or input transition.
+ */
+void pushSceneEvent(entt::registry& registry, std::string eventId, std::string target = {});
+
+/**
+ * @brief Drain all queued SceneEvents emitted since the last poll.
+ */
+etl::vector<SceneEvent, 8> pollSceneEvents(entt::registry& registry);
+
+/**
+ * @brief Register an optional predicate checked by sceneSystem before processing
+ *        scene input transitions, player movement, and tile triggers.
+ */
+void setSceneModalPredicate(entt::registry& registry, SceneModalPredicate predicate);
+
+/**
+ * @brief Evaluate the registered modal predicate (returns false if none is set).
+ */
+bool isSceneModalBlocked(const entt::registry& registry);

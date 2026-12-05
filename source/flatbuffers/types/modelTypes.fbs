@@ -14,4 +14,7 @@ table AnimationConfig {
   default_anim_index:int32 = 0;
   loop:bool = true;
   anim_speed_fp:int32 = 128; // 8.8 fixed point (128 = 0.5 frames/tick)
+  meta_file_path:string;
+  walk_clip_name:string;
+  idle_clip_name:string;
 }

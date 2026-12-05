@@ -1,8 +1,8 @@
 /**
  * @file    scene.cpp
- * @brief   "Views" in old aegis engine
+ * @brief   Aegis Engine 2 data-driven FlatBuffers scene loader & event queue
  * @author  Taha Rashid (TheBossT910 / thebosst)
-**/
+ **/
 
 #include "scene.hpp"
 #include "components_generated.h"
@@ -23,7 +23,24 @@ struct SceneEntityTag
 {
 };
 
-// Reads a whole file into 'out; with a single exact-size allocation.
+struct SceneFlowState
+{
+    std::string pendingSceneRelPath;
+    std::int32_t pendingFadeOutRaw = 0;
+    etl::vector<SceneEvent, 8> events;
+    SceneModalPredicate modalPredicate = nullptr;
+};
+
+SceneFlowState& getOrCreateFlowState(entt::registry& registry)
+{
+    if (auto* st = registry.ctx().find<SceneFlowState>())
+    {
+        return *st;
+    }
+    return registry.ctx().emplace<SceneFlowState>();
+}
+
+// Reads a whole file into 'out' with a single exact-size allocation.
 bool readFile(etl::string_view path, std::vector<std::uint8_t>& out)
 {
     char cPath[256];
@@ -56,6 +73,8 @@ bool readFile(etl::string_view path, std::vector<std::uint8_t>& out)
 
 void populateScene(entt::registry& registry, Scenes::SceneDef* sceneDef)
 {
+    registry.ctx().emplace<const Scenes::SceneDef*>(sceneDef);
+
     if (const auto* sceneData = sceneDef->scene_data())
     {
         registry.ctx().emplace<const Scenes::SceneData*>(sceneData);
@@ -83,6 +102,10 @@ void populateScene(entt::registry& registry, Scenes::SceneDef* sceneDef)
     if (const auto* uiScreens = sceneDef->ui_screens())
     {
         registry.ctx().emplace<const flatbuffers::Vector<flatbuffers::Offset<Types::UIScreenDef>>*>(uiScreens);
+    }
+    if (const auto* video = sceneDef->video())
+    {
+        registry.ctx().emplace<const Scenes::VideoSceneDef*>(video);
     }
 
     // add entities
@@ -164,14 +187,14 @@ void loadScene(entt::registry& registry, Scenes::SceneDef* sceneDef)
     populateScene(registry, sceneDef);
 }
 
-void loadScene(entt::registry& registry, etl::string_view binaryPath)
+bool loadScene(entt::registry& registry, etl::string_view binaryPath)
 {
     // Load and verify before unloading, so a bad file leaves the current scene intact.
     // Old and new buffers briefly coexist.
     std::vector<std::uint8_t> buffer;
     if (!readFile(binaryPath, buffer))
     {
-        return;
+        return false;
     }
 
 #ifndef NDEBUG
@@ -180,19 +203,21 @@ void loadScene(entt::registry& registry, etl::string_view binaryPath)
     flatbuffers::Verifier verifier(buffer.data(), buffer.size());
     if (!Scenes::VerifySceneDefBuffer(verifier))
     {
-        return;
+        return false;
     }
 #endif
 
     unloadScene(registry);
     auto& sceneBuffer = registry.ctx().emplace<SceneBuffer>(SceneBuffer{std::move(buffer)});
     populateScene(registry, Scenes::GetMutableSceneDef(sceneBuffer.bytes.data()));
+    return true;
 }
 
 void unloadScene(entt::registry& registry)
 {
     auto view = registry.view<SceneEntityTag>();
     registry.destroy(view.begin(), view.end());
+    registry.ctx().erase<const Scenes::SceneDef*>();
     registry.ctx().erase<const Scenes::SceneData*>();
     registry.ctx().erase<const Scenes::GraphicsData*>();
     registry.ctx().erase<const Types::View3DConfig*>();
@@ -200,5 +225,73 @@ void unloadScene(entt::registry& registry)
     registry.ctx().erase<const Types::CameraConfig*>();
     registry.ctx().erase<const Types::MusicConfig*>();
     registry.ctx().erase<const flatbuffers::Vector<flatbuffers::Offset<Types::UIScreenDef>>*>();
+    registry.ctx().erase<const Scenes::VideoSceneDef*>();
     registry.ctx().erase<SceneBuffer>();
+}
+
+void requestSceneTransition(entt::registry& registry, etl::string_view sceneRelPath, std::int32_t fadeOutRaw)
+{
+    auto& flow = getOrCreateFlowState(registry);
+    flow.pendingSceneRelPath.assign(sceneRelPath.data(), sceneRelPath.size());
+    flow.pendingFadeOutRaw = fadeOutRaw;
+}
+
+bool consumePendingSceneTransition(entt::registry& registry, std::string& outPath, std::int32_t* outFadeRaw)
+{
+    auto* flow = registry.ctx().find<SceneFlowState>();
+    if (!flow || flow->pendingSceneRelPath.empty())
+    {
+        return false;
+    }
+    outPath = std::move(flow->pendingSceneRelPath);
+    flow->pendingSceneRelPath.clear();
+    if (outFadeRaw != nullptr)
+    {
+        *outFadeRaw = flow->pendingFadeOutRaw;
+    }
+    flow->pendingFadeOutRaw = 0;
+    return true;
+}
+
+const Scenes::SceneDef* getActiveSceneDef(const entt::registry& registry)
+{
+    if (const auto* const* ptr = registry.ctx().find<const Scenes::SceneDef*>())
+    {
+        return *ptr;
+    }
+    return nullptr;
+}
+
+void pushSceneEvent(entt::registry& registry, std::string eventId, std::string target)
+{
+    auto& flow = getOrCreateFlowState(registry);
+    if (!flow.events.full())
+    {
+        flow.events.push_back(SceneEvent{std::move(eventId), std::move(target)});
+    }
+}
+
+etl::vector<SceneEvent, 8> pollSceneEvents(entt::registry& registry)
+{
+    etl::vector<SceneEvent, 8> out;
+    if (auto* flow = registry.ctx().find<SceneFlowState>())
+    {
+        out = std::move(flow->events);
+        flow->events.clear();
+    }
+    return out;
+}
+
+void setSceneModalPredicate(entt::registry& registry, SceneModalPredicate predicate)
+{
+    getOrCreateFlowState(registry).modalPredicate = predicate;
+}
+
+bool isSceneModalBlocked(const entt::registry& registry)
+{
+    if (const auto* flow = registry.ctx().find<SceneFlowState>(); flow && flow->modalPredicate != nullptr)
+    {
+        return flow->modalPredicate(registry);
+    }
+    return false;
 }

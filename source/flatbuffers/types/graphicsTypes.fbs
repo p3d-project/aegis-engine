@@ -20,4 +20,11 @@ table SpriteConfig {
   size_double:bool = false;
   mosaic:bool = false;
   transform:SpriteTransform;
+  sprite_size:int32 = 49280; // SpriteSize_64x64
+  color_format:int32 = 1;    // SpriteColorFormat_256Color
+  palette_alpha:int32 = 15;
+  sub_screen:bool = false;
+  blended:bool = false;
+  copy_palette:bool = true;
+  initially_hidden:bool = false;
 }

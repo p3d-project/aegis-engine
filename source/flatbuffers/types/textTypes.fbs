@@ -34,4 +34,6 @@ table TextConfig {
   letter_spacing:int32 = 1;
   line_spacing:int32 = 2;
   space_width:int32 = 2;
+  bg_id:int32 = -1;   // 0..3 main BG handle, 4..7 sub BG handle
+  ui_role:int32 = 0;  // 0 = None, 1 = Main, 2 = Sub, 3 = SubAlt
 }
