@@ -1724,23 +1724,21 @@ void sceneSystem(entt::registry& registry)
         if (rt.is3DActive && movement)
         {
             const CharacterPosition pos = movement->isCharacterAt();
-            CharacterPosition camTarget = pos;
-            camTarget.y = pos.y + rt.cameraYOffset;
             auto& camSys = getOrCreateCamera(registry);
-            camSys.setCharacterPosition(camTarget);
+            camSys.setCharacterPosition(pos);
             const CameraPosition camPos = camSys.getCameraPosition();
 
             glMatrixMode(GL_MODELVIEW);
             glLoadIdentity();
             gluLookAtf32(camPos.eye.x.raw_value(),
-                         camPos.eye.y.raw_value(),
+                         (camPos.eye.y + rt.cameraYOffset).raw_value(),
                          camPos.eye.z.raw_value(),
                          camPos.target.x.raw_value(),
                          camPos.target.y.raw_value(),
                          camPos.target.z.raw_value(),
-                         0,
-                         inttof32(1),
-                         0);
+                         camPos.up.x.raw_value(),
+                         camPos.up.y.raw_value(),
+                         camPos.up.z.raw_value());
 
             rt.env.draw();
             if (renderSettings.enableBillboards)
