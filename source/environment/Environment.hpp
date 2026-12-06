@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <nds.h>
+#include <string>
 
 #include "environmentTypes_generated.h"
 #include "types/EnvironmentTypes.hpp"
@@ -29,6 +30,17 @@ class Environment
     Environment();
 
     /**
+     * @brief Releases any owned display lists and GPU textures.
+     */
+    ~Environment()
+    {
+        cleanup();
+    }
+
+    Environment(const Environment&) = delete;
+    Environment& operator=(const Environment&) = delete;
+
+    /**
      * @brief Loads environment geometry (display lists) and textures from the
      *        compiled .bin file described by an EnvironmentDbEntry.
      *
@@ -39,26 +51,15 @@ class Environment
      *
      * @param entry   Pointer to the database entry describing this environment
      *                (name, texture metadata/count, binary file name). Must be
-     *                non-null and have textureCount <= MAX_ENVIRONMENT_TEXTURES,
+     *                non-null and have 0 <= textureCount <= MAX_ENVIRONMENT_TEXTURES,
      *                otherwise this fails immediately.
      * @param bitmaps Array of raw bitmap pointers, one per texture slot, to be
      *                uploaded to VRAM. Max size of MAX_ENVIRONMENT_TEXTURES.
-     *                May be null, or contain null entries, in which case the
-     *                corresponding texture slot(s) are skipped.
+     *                Null entries are skipped.
      * @return true if the binary file was opened, validated, and fully loaded
      *         (display lists and textures); false if @p entry was invalid, the
      *         file could not be opened or failed magic/size validation, or an
      *         allocation failed while reading display list data.
-     *
-     * @note entry->binaryFile is a build-time string baked in by
-     *       obj2environment.py. It cannot know the runtime fat/SD mount root, so
-     *       it must be combined with fatBasePath before fopen() can find it.
-     *       ASSUMPTION: binaryFile already contains the full
-     *       "environments/<name>/" relative path. If the printed path below is
-     *       missing that folder, binaryFile is actually the bare filename and this
-     *       needs to be fatBasePath + "environments/" + entry->name + "/" +
-     *       entry->binaryFile instead. Check environmentDb.cpp's entry to
-     *       confirm behaviour.
      */
     bool load(const EnvironmentDbEntry* entry, std::array<const unsigned int*, MAX_ENVIRONMENT_TEXTURES> bitmaps);
 
@@ -82,12 +83,10 @@ class Environment
 
     /**
      * @brief Renders every billboard quad defined for the currently loaded
-     *        environment
+     *        environment.
      *
-     * @note  Batches consecutive billboards that share a texture slot into a
-     *        single glBegin/glEnd(GL_QUADS) block. Does nothing if no
-     *        environment is loaded or it has no billboards. Any billboard
-     *        referencing an out-of-range or unbound texture slot is skipped.
+     * Does nothing if no environment is loaded or it has no billboards. Any
+     * billboard referencing an out-of-range or unbound texture slot is skipped.
      *
      * @param faceCamera If true, each billboard's right vector is recomputed
      *                    every call so it always faces the given camera
@@ -96,7 +95,7 @@ class Environment
      *                    orientation.
      * @param camX World-space X coordinate of the camera, used only when
      *             @p faceCamera is true.
-     * @param camY World-space Y coordinate of the camera (unused. billboards
+     * @param camY World-space Y coordinate of the camera (unused; billboards
      *             only rotate about the Y axis).
      * @param camZ World-space Z coordinate of the camera, used only when
      *             @p faceCamera is true.
@@ -119,6 +118,8 @@ class Environment
     void cleanup();
 
   private:
+    bool loadEnvBinary(const std::string& fullBinaryPath, int maxTextureCount);
+
     const EnvironmentDbEntry* dbEntry;
     const Types::EnvironmentConfig* fbConfig;
 

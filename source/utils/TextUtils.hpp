@@ -1,6 +1,6 @@
 /**
- * @file TextManager.hpp
- * @brief Manager for text loading.
+ * @file TextUtils.hpp
+ * @brief Font and text palette loading utilities.
  * @author Gregory Munroo (ggmini)
  */
 

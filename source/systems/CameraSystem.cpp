@@ -19,6 +19,12 @@ void CameraSystem::configure(const CameraConfig& config)
     height = config.height;
     lookAhead = config.lookAhead;
     angleIncrement = config.angleIncrement;
+    path = nullptr;
+    pathFrame = 0;
+    pathKeyIndex = 0;
+    pathDone = false;
+    freeInitialised = false;
+    charPos = {};
 }
 
 void CameraSystem::setMode(CameraMode newMode)
@@ -121,13 +127,16 @@ void CameraSystem::update(ae::q20_12_t, uint32_t keysHeld)
             angle += angleIncrement;
         }
 
-        camPos.eye.x = charPos.x + ae::q20_12_t{ae::math::sin(angle)} * distance;
-        camPos.eye.y = charPos.y + height;
-        camPos.eye.z = charPos.z - ae::q20_12_t{ae::math::cos(angle)} * distance;
+        const ae::q20_12_t sinA{ae::math::sin(angle)};
+        const ae::q20_12_t cosA{ae::math::cos(angle)};
 
-        camPos.target.x = charPos.x - ae::q20_12_t{ae::math::sin(angle)} * lookAhead;
-        camPos.target.y = charPos.y + ae::q20_12_t{0.1};
-        camPos.target.z = charPos.z + ae::q20_12_t{ae::math::cos(angle)} * lookAhead;
+        camPos.eye.x = charPos.x + sinA * distance;
+        camPos.eye.y = charPos.y + height;
+        camPos.eye.z = charPos.z - cosA * distance;
+
+        camPos.target.x = charPos.x - sinA * lookAhead;
+        camPos.target.y = charPos.y + ae::q20_12_t::from_raw_value(410);
+        camPos.target.z = charPos.z + cosA * lookAhead;
         break;
     }
 
@@ -151,8 +160,10 @@ void CameraSystem::update(ae::q20_12_t, uint32_t keysHeld)
             angle += angleIncrement;
         }
 
-        const ae::q20_12_t fwdX = -ae::q20_12_t{ae::math::sin(angle)} * freeCameraSpeed;
-        const ae::q20_12_t fwdZ = ae::q20_12_t{ae::math::cos(angle)} * freeCameraSpeed;
+        const ae::q20_12_t sinA{ae::math::sin(angle)};
+        const ae::q20_12_t cosA{ae::math::cos(angle)};
+        const ae::q20_12_t fwdX = -sinA * freeCameraSpeed;
+        const ae::q20_12_t fwdZ = cosA * freeCameraSpeed;
 
         if (keysHeld & KEY_UP)
         {
@@ -178,9 +189,9 @@ void CameraSystem::update(ae::q20_12_t, uint32_t keysHeld)
         camPos.eye.x = currentPos.x;
         camPos.eye.y = currentPos.y;
         camPos.eye.z = currentPos.z;
-        camPos.target.x = currentPos.x - ae::q20_12_t{ae::math::sin(angle)};
+        camPos.target.x = currentPos.x - sinA;
         camPos.target.y = currentPos.y;
-        camPos.target.z = currentPos.z + ae::q20_12_t{ae::math::cos(angle)};
+        camPos.target.z = currentPos.z + cosA;
 
         break;
     }

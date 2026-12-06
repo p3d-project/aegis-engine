@@ -9,14 +9,14 @@
 #include "systems/AudioSystem.hpp"
 #include "utils/IOUtils.hpp"
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <malloc.h>
 #include <maxmod9.h>
 #include <nds.h>
 #include <new>
 #include <p3d-qoa>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 
 constexpr uint8_t VID_AUDIO_NONE = 0;
 constexpr uint8_t VID_AUDIO_QOA = 1;
@@ -359,7 +359,9 @@ void VideoController::init(std::string iFileName, ae::q20_12_t iFps, entt::regis
     haveChunkHeader = false;
     pendingAudioSize = 0;
 
-    fpsInt = (int)(iFps.raw_value() >> 12); // fallback if no header exists
+    int32_t fallbackFps = iFps.raw_value() >> 12;
+    fpsInt = (fallbackFps > 0 && fallbackFps <= 0xFFFF) ? static_cast<uint16_t>(fallbackFps)
+                                                        : 24; // fallback if no header exists
 
     std::string videoPath = aegis::io::getBasePath() + "video/" + iFileName;
 
@@ -378,10 +380,11 @@ void VideoController::init(std::string iFileName, ae::q20_12_t iFps, entt::regis
 
     logMessage(LogSeverity::DEBUG, "Video playback initialized: " + iFileName);
 
-    videoFile = fopen(videoPath.c_str(), "rb");
+    videoFile = std::fopen(videoPath.c_str(), "rb");
     if (!videoFile)
     {
         logMessage(LogSeverity::FATAL, videoPath);
+        return;
     }
 
     // Read the optional dynamic video header.
@@ -411,13 +414,16 @@ void VideoController::init(std::string iFileName, ae::q20_12_t iFps, entt::regis
         frameH = 192;
     }
 
-    if (fpsInt <= 0)
+    if (fpsInt == 0)
     {
         fpsInt = 24;
     }
     if ((bpp != 1 && bpp != 2) || frameW == 0 || frameH == 0)
     {
+        std::fclose(videoFile);
+        videoFile = nullptr;
         logMessage(LogSeverity::FATAL, "bad video header");
+        return;
     }
 
     frameSize = (uint32_t)frameW * frameH * bpp;
@@ -429,10 +435,13 @@ void VideoController::init(std::string iFileName, ae::q20_12_t iFps, entt::regis
         bg = bgInit(3, BgType_Bmp8, BgSize_B8_256x256, 0, 0);
 
         uint16_t palette[256];
-        size_t palRead = fread(palette, 2, 256, videoFile);
+        size_t palRead = std::fread(palette, 2, 256, videoFile);
         if (palRead != 256)
         {
+            std::fclose(videoFile);
+            videoFile = nullptr;
             logMessage(LogSeverity::FATAL, "palette read failed");
+            return;
         }
 
         for (int i = 0; i < 256; i++)
@@ -452,7 +461,10 @@ void VideoController::init(std::string iFileName, ae::q20_12_t iFps, entt::regis
     ramBuffer = (uint8_t*)memalign(32, bufferSize);
     if (!ramBuffer)
     {
+        std::fclose(videoFile);
+        videoFile = nullptr;
         logMessage(LogSeverity::FATAL, "malloc failed");
+        return;
     }
 
     // Set up the internal audio player (falls back to silent playback on failure).

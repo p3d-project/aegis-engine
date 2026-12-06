@@ -1,6 +1,6 @@
 /**
- * @file RenderManager.hpp
- * @brief Manager for hardware specific rendering functionse
+ * @file RenderUtils.hpp
+ * @brief Hardware-specific 2D/3D rendering utilities
  * @author Gregory Munro (ggmini)
  */
 
@@ -20,9 +20,9 @@ namespace aegis::render
      * @details This function initializes the 3D view with the specified configuration.
      * It does all of the general configuration, and also activates Fog and Outlines if they are present in the configuration.
      *
-     * @note This function will check config.outlineColor and config.fogRed respectively to determine if outlins or fog need to be enabled.
+     * @note This function will check config.outlineColor and config.fogColor.red respectively to determine if outlines or fog need to be enabled.
      * If these values are -1, then that feature will not be enabled. The general setting for these features is not affected.
-     * This means if these values are -1, GL_FOG or GL_OUTLINE should not be activated in config.settings, else they will work of default data.
+     * This means if these values are -1, GL_FOG or GL_OUTLINE should not be activated in config.settings, else they will work off default data.
      * In turn GL_FOG or GL_OUTLINE will need to be activated in config.settings if they are desired, as this is not handled automatically.
      */
 void initialize3DView(View3DConfig config);
@@ -96,15 +96,11 @@ void renderModelComponent(MDL3Model& model,
 void renderTexturedBillboard(
     BillboardData bb, const int texture, bool faceCamera, ae::q20_12_t camX, ae::q20_12_t camY, ae::q20_12_t camZ);
 
-// TODO: make this function inline
 /**
-     * @brief Renders a textured model.
+     * @brief Renders a textured display list.
      *
-     * @param displayList Pointer to the display list of the model to render.
+     * @param displayList Pointer to the display list to render.
      * @param texture The ID of the texture to use for rendering.
-     *
-     * @warning This function should not be used outside of RenderManager as it will soon be inlined & private.
-     * Calls from outside of RenderManager should start using renderMeshComponent() instead.
      */
 void renderDisplayList(const void* displayList, const int texture);
 

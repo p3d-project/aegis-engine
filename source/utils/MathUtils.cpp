@@ -47,7 +47,7 @@ ae::q20_12_t mod(ae::q20_12_t num, ae::q20_12_t den)
 
 ae::angle16_t radiansToAngle(ae::q20_12_t radians)
 {
-    return static_cast<ae::angle16_t>((static_cast<int32_t>(radians.raw_value()) * 5215) / 4096);
+    return static_cast<ae::angle16_t>((static_cast<int64_t>(radians.raw_value()) * 5215) / 4096);
 }
 
 ae::angle16_t degreesToCyclicAngle(ae::q20_12_t degrees)
@@ -203,6 +203,15 @@ ae::q20_12_t ease(EaseMode mode, ae::q20_12_t t)
     {
         const ae::q20_12_t f = t - ae::q20_12_t{1};
         return f * f * f + ae::q20_12_t{1};
+    }
+    case EaseMode::IN_OUT_CUBIC:
+    {
+        if (t < ae::q20_12_t::from_raw_value(2048)) // 0.5
+        {
+            return ae::q20_12_t{4} * t * t * t;
+        }
+        const ae::q20_12_t f = ae::q20_12_t{2} * t - ae::q20_12_t{2};
+        return ae::q20_12_t::from_raw_value(2048) * f * f * f + ae::q20_12_t{1};
     }
     case EaseMode::IN_BACK:
     {

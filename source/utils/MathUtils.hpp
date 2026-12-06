@@ -1,6 +1,6 @@
 /**
- * @file MathManger.hpp
- * @brief Manager for hardware specific math functions
+ * @file MathUtils.hpp
+ * @brief Hardware-accelerated and fixed-point math utilities
  * @author Taha Rashid (TheBossT910 / thebosst)
  * @author Nolan Kolb (TrueGiles / themoonwalker8692)
  */
@@ -8,7 +8,6 @@
 #pragma once
 #include "types/NdsTypes.hpp"
 #include "types/Types.hpp"
-#include <math.h>
 #ifdef __NDS__
 #include <nds/arm9/math.h>
 #include <nds/arm9/trig_lut.h>

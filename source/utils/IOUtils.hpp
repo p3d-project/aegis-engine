@@ -1,6 +1,6 @@
 /**
- * @file IOManager.hpp
- * @brief Manager for IO functions
+ * @file IOUtils.hpp
+ * @brief Filesystem and asset loading utilities
  *
  * @author Taha Rashid (TheBossT910 / thebosst)
  * @author Gregory Munroo (ggmini)
@@ -122,7 +122,16 @@ class FileBuffer
 
 namespace aegis::io
 {
+/**
+ * @brief Sets the base filesystem path prepended to relative asset paths.
+ * @param path Base directory path (e.g. "nitro:/" or "fat:/").
+ */
 void setBasePath(std::string_view path);
+
+/**
+ * @brief Gets the currently configured base filesystem path.
+ * @return Reference to the base path string.
+ */
 const std::string& getBasePath();
 
 /**
@@ -204,11 +213,24 @@ bool writeFile(T* data, std::string filePath)
     }
 
     // close file
-    fclose(file);
+    if (std::fclose(file) != 0)
+    {
+        logMessage(LogSeverity::ERROR, "Failed to close temporary file: " + tempPath);
+        std::remove(tempPath.c_str());
+        return false;
+    }
 
-    // replace old file with new file
-    remove(path.c_str());
-    rename(tempPath.c_str(), path.c_str());
+    // replace old file with new file (fall back to remove+rename on filesystems where rename fails if dest exists)
+    if (std::rename(tempPath.c_str(), path.c_str()) != 0)
+    {
+        std::remove(path.c_str());
+        if (std::rename(tempPath.c_str(), path.c_str()) != 0)
+        {
+            logMessage(LogSeverity::ERROR, "Failed to replace file: " + path);
+            std::remove(tempPath.c_str());
+            return false;
+        }
+    }
 
     return true;
 }
@@ -243,6 +265,11 @@ void* openFile(const std::string& path);
      */
 void* openFile(const std::string& path, uint32_t& size);
 
+/**
+ * @brief Opens a file relative to the base path and returns its contents in a RAII FileBuffer.
+ * @param path Path relative to the base path.
+ * @return Owning FileBuffer containing the file contents, or an empty FileBuffer on failure.
+ */
 FileBuffer openFileBuffer(const std::string& path);
 
 /**

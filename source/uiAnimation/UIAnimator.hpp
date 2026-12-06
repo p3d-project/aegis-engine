@@ -50,10 +50,11 @@ class UIAnimator
 
         if (updating)
         {
-            if (!pendingPlay.full())
+            if (pendingPlay.full())
             {
-                pendingPlay.push_back(anim);
+                return UIAnimationHandle();
             }
+            pendingPlay.push_back(anim);
             return UIAnimationHandle(std::move(anim));
         }
 

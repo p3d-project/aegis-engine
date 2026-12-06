@@ -6,6 +6,7 @@
 
 #include "TextUtils.hpp"
 #include "core/Logger.hpp"
+#include <algorithm>
 #include <sstream>
 
 namespace aegis::text
@@ -129,14 +130,15 @@ bool loadPalette(std::string* path, bool sub)
         return false;
     }
 
+    const uint32_t copyBytes = std::min<uint32_t>(buffer.length(), 256u * sizeof(uint16_t));
     std::uint16_t* fontPalette = reinterpret_cast<std::uint16_t*>(buffer.get());
     if (sub)
     {
-        dmaCopy(fontPalette, BG_PALETTE_SUB, 256 * sizeof(uint16_t));
+        dmaCopy(fontPalette, BG_PALETTE_SUB, copyBytes);
     }
     else
     {
-        dmaCopy(fontPalette, BG_PALETTE, 256 * sizeof(uint16_t));
+        dmaCopy(fontPalette, BG_PALETTE, copyBytes);
     }
 
     return true;

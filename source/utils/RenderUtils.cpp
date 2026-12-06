@@ -112,14 +112,10 @@ void cleanup3DView()
     glFlush(0);
 }
 
-bool uploadTexture(int& textureID,
-                   const GL_TEXTURE_TYPE_ENUM texType,
-                   const int sizeX,
-                   const int sizeY,
-                   int param,
-                   const void* texture)
+bool uploadTexture(
+    int& textureID, const GL_TEXTURE_TYPE_ENUM texType, const int sizeX, const int sizeY, int param, const void* bitmap)
 {
-    if (texture == nullptr)
+    if (bitmap == nullptr)
     {
         logMessage(LogSeverity::WARNING, "Called with null texture data");
         return false;
@@ -127,6 +123,10 @@ bool uploadTexture(int& textureID,
 
     if (textureID != -1 && textureID != 0)
     {
+        if (textureID == activeTexture)
+        {
+            activeTexture = -1;
+        }
         glDeleteTextures(1, &textureID);
         textureID = -1;
     }
@@ -135,8 +135,7 @@ bool uploadTexture(int& textureID,
     glBindTexture(GL_TEXTURE_2D, textureID);
 
     /// glTexImage2D can return 0 on failure, we can use this to catch out of VRAM errors, etc.
-    int res =
-        glTexImage2D(GL_TEXTURE_2D, 0, texType, textureSizeEnum(sizeX), textureSizeEnum(sizeY), 0, param, texture);
+    int res = glTexImage2D(GL_TEXTURE_2D, 0, texType, textureSizeEnum(sizeX), textureSizeEnum(sizeY), 0, param, bitmap);
     if (!res)
     {
         logMessage(LogSeverity::ERROR, "glTexImage2D failed to upload texture");
@@ -285,6 +284,10 @@ void deleteTexture(int& texture)
 {
     if (texture != -1)
     {
+        if (texture == activeTexture)
+        {
+            activeTexture = -1;
+        }
         glDeleteTextures(1, &texture);
         texture = -1;
     }
