@@ -509,6 +509,9 @@ void initRenderer3DContext()
     glDeleteShader(vs);
     glDeleteShader(fs);
 
+    GLint prevFbo = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFbo);
+
     glGenFramebuffers(1, &gFbo);
     glBindFramebuffer(GL_FRAMEBUFFER, gFbo);
 
@@ -523,7 +526,7 @@ void initRenderer3DContext()
     glBindRenderbuffer(GL_RENDERBUFFER, gDepthRb);
     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, kScreenWidth, kScreenHeight);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, gDepthRb);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
 
     glGenVertexArrays(1, &gBillboardVao);
     glGenBuffers(1, &gBillboardVbo);
@@ -642,10 +645,12 @@ void init3D(const View3DConfig& config)
     }
 
 #if AE_USE_OPENGL
+    GLint prevFbo = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFbo);
     begin3DPassIfNeeded();
     glClearColor(gClearColor[0], gClearColor[1], gClearColor[2], gClearColor[3]);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
 #else
     swClear();
 #endif
@@ -988,6 +993,8 @@ void flush3D()
         return;
     }
 #if AE_USE_OPENGL
+    GLint prevFbo = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFbo);
     glBindFramebuffer(GL_FRAMEBUFFER, gFbo);
     glReadPixels(0, 0, sdl3::kScreenWidth, sdl3::kScreenHeight, GL_RGBA, GL_UNSIGNED_BYTE, gReadbackTmp);
 
@@ -1002,7 +1009,7 @@ void flush3D()
 
     glClearColor(gClearColor[0], gClearColor[1], gClearColor[2], gClearColor[3]);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
 #else
     std::memcpy(gFramebufferRgba, gSwBackBuf, sizeof(gFramebufferRgba));
     swClear();

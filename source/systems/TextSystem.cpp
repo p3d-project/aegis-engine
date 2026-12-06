@@ -263,7 +263,7 @@ void TextSystem::drawNextFromText(Text* text)
             {
                 text->activeColor = text->baseColor;
             }
-            else if (c < 256) /// bg palette only has 256 colors
+            else /// bg palette has 256 colors (uint8_t range 0..255)
             {
                 text->activeColor = static_cast<int>(c);
             }

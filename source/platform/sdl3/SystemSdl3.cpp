@@ -18,6 +18,7 @@
 #endif
 #ifdef __3DS__
 #include <3ds.h>
+#include <sys/stat.h>
 #endif
 
 namespace aegis::hal
@@ -27,6 +28,7 @@ namespace
 SDL_Window* gWindow = nullptr;
 #if AE_USE_OPENGL
 SDL_GLContext gGlContext = nullptr;
+GLuint gDefaultFramebuffer = 0;
 GLuint gPresentProgram = 0;
 GLuint gPresentVao = 0;
 GLuint gScreenTextures[2] = {0, 0};
@@ -177,8 +179,8 @@ std::string resolveDataPath(int argc, char* argv[])
 #elif defined(__3DS__)
     (void)argc;
     (void)argv;
-    namespace fs = std::filesystem;
-    if (fs::exists("romfs:/data"))
+    struct stat st{};
+    if (stat("romfs:/data", &st) == 0)
     {
         return "romfs:/data/";
     }
@@ -362,6 +364,10 @@ bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
         return false;
     }
 
+    GLint boundFbo = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &boundFbo);
+    gDefaultFramebuffer = static_cast<GLuint>(boundFbo);
+
     SDL_GL_SetSwapInterval(1);
     initPresentPipeline();
 #else
@@ -397,8 +403,8 @@ bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
 
         if (gWindow != nullptr && gWindowBot != nullptr)
         {
-            gRenderers[0] = SDL_CreateRenderer(gWindow, nullptr);
-            gRenderers[1] = SDL_CreateRenderer(gWindowBot, nullptr);
+            gRenderers[0] = SDL_CreateRenderer(gWindow, "software");
+            gRenderers[1] = SDL_CreateRenderer(gWindowBot, "software");
             gDualWindowMode = (gRenderers[0] != nullptr && gRenderers[1] != nullptr);
             gWindowW = botBounds.w > 0 ? botBounds.w : 320;
             gWindowH = botBounds.h > 0 ? botBounds.h : 240;
@@ -419,7 +425,7 @@ bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
             std::fprintf(stderr, "[SystemSdl3] SDL_CreateWindow failed: %s\n", SDL_GetError());
             return false;
         }
-        gRenderers[0] = SDL_CreateRenderer(gWindow, nullptr);
+        gRenderers[0] = SDL_CreateRenderer(gWindow, "software");
         if (gRenderers[0] == nullptr)
         {
             std::fprintf(stderr, "[SystemSdl3] SDL_CreateRenderer failed: %s\n", SDL_GetError());
@@ -584,7 +590,7 @@ void endFrame()
     int drawableH = gWindowH;
     SDL_GetWindowSizeInPixels(gWindow, &drawableW, &drawableH);
 
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, gDefaultFramebuffer);
     glViewport(0, 0, drawableW, drawableH);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
@@ -661,7 +667,21 @@ volatile int32_t* frameCounter()
 void fatalError(const char* message)
 {
     std::fprintf(stderr, "[AEGIS FATAL] %s\n", message != nullptr ? message : "(null)");
-#ifndef __EMSCRIPTEN__
+#ifdef __3DS__
+    consoleInit(GFX_TOP, nullptr);
+    std::printf("\n[AEGIS FATAL ERROR]\n%s\n\nPress START to exit.\n", message != nullptr ? message : "(null)");
+    while (aptMainLoop())
+    {
+        hidScanInput();
+        if (hidKeysDown() & KEY_START)
+        {
+            break;
+        }
+        gfxFlushBuffers();
+        gfxSwapBuffers();
+        gspWaitForVBlank();
+    }
+#elif !defined(__EMSCRIPTEN__)
     SDL_ShowSimpleMessageBox(
         SDL_MESSAGEBOX_ERROR, "Aegis Engine Fatal Error", message != nullptr ? message : "Fatal error", gWindow);
 #endif
