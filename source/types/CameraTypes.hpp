@@ -37,9 +37,9 @@ enum class CameraMode : uint8_t
  */
 struct CameraKeyframe
 {
-    int time;                  ///< Frame index at which this keyframe is reached.
-    Vec3<ae::q20_12_t> eye;    ///< Camera eye position.
-    Vec3<ae::q20_12_t> target; ///< Look-at position.
+    int time = 0;                   ///< Frame index at which this keyframe is reached.
+    Vec3<ae::q20_12_t> eye = {};    ///< Camera eye position.
+    Vec3<ae::q20_12_t> target = {}; ///< Look-at position.
 };
 
 /**
@@ -58,9 +58,9 @@ struct CameraPath
  */
 struct CameraPosition
 {
-    Vec3<ae::q20_12_t> eye;    ///< Camera eye position.
-    Vec3<ae::q20_12_t> target; ///< Look-at point.
-    Vec3<ae::q20_12_t> up;     ///< Up vector (default 0,1,0).
+    Vec3<ae::q20_12_t> eye = {};    ///< Camera eye position.
+    Vec3<ae::q20_12_t> target = {}; ///< Look-at point.
+    Vec3<ae::q20_12_t> up = {};     ///< Up vector (default 0,1,0).
 };
 
 /**
@@ -75,10 +75,11 @@ struct CameraConfig
     Vec3<ae::q20_12_t> target = {}; ///< Look-at point. Used by Static only.
 
     // Follow / Free
-    ae::q20_12_t initialAngle{0};      ///< Starting orbit angle in radians.
-    ae::q20_12_t distance{1.5};        ///< Distance from character to camera eye.
-    ae::q20_12_t height{0.6};          ///< Eye height above the character origin.
-    ae::q20_12_t lookAhead{0.5};       ///< Distance ahead of the character for the look-at point.
-    ae::q20_12_t angleIncrement{0.05}; ///< Radians rotated per frame on L/R input.
-    bool isRotationLocked = false;     ///< Disable camera angle rotation on L/R input.
+    ae::q20_12_t initialAngle{0};                               ///< Starting orbit angle in radians.
+    ae::q20_12_t distance = ae::q20_12_t::from_raw_value(6144); ///< Distance from character to camera eye (1.5).
+    ae::q20_12_t height = ae::q20_12_t::from_raw_value(2458);   ///< Eye height above the character origin (0.6).
+    ae::q20_12_t lookAhead =
+        ae::q20_12_t::from_raw_value(2048); ///< Distance ahead of the character for the look-at point (0.5).
+    ae::q20_12_t angleIncrement = ae::q20_12_t::from_raw_value(205); ///< Radians rotated per frame on L/R input (0.05).
+    bool isRotationLocked = false;                                   ///< Disable camera angle rotation on L/R input.
 };

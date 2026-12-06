@@ -69,7 +69,7 @@ class MovementComponent
      *
      * @return the character position & facing angle in 3D space
      */
-    CharacterPosition isCharacterAt();
+    CharacterPosition isCharacterAt() const;
 
     /**
      * @brief Get the tile value at the current character position.
@@ -79,7 +79,7 @@ class MovementComponent
      *
      * @return the TileType at the current character position in 3D space
      */
-    TileType isTileAt();
+    TileType isTileAt() const;
 
   private:
     ae::q20_12_t getGroundHeight(ae::q20_12_t x, ae::q20_12_t z) const;
@@ -87,7 +87,6 @@ class MovementComponent
     AnimationController* animationCtrl = AnimationController::getInstance();
 
     MovementConfig config;
-    CameraMode cameraMode = CameraMode::STATIC;
     int walkAnim = 0;
     int idleAnim = 0;
 
@@ -99,7 +98,7 @@ class MovementComponent
      *
      * @return the TileType at the given position in 3D space
      */
-    TileType isTileAt(int tileX, int tileY);
+    TileType isTileAt(int tileX, int tileY) const;
 
     /**
      * @brief Checks for collision at the given position

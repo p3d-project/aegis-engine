@@ -7,12 +7,69 @@
 #include "IOUtils.hpp"
 #include "core/Logger.hpp"
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 
 namespace aegis::io
 {
 namespace
 {
 std::string basePath;
+
+void* readFileToBuffer(const std::string& resolvedPath, uint32_t* outSize)
+{
+    if (outSize)
+    {
+        *outSize = 0;
+    }
+
+    FILE* file = std::fopen(resolvedPath.c_str(), "rb");
+    if (!file)
+    {
+        return nullptr;
+    }
+
+    if (std::fseek(file, 0, SEEK_END) != 0)
+    {
+        std::fclose(file);
+        return nullptr;
+    }
+
+    const long rawSize = std::ftell(file);
+    std::rewind(file);
+
+    if (rawSize <= 0)
+    {
+        std::fclose(file);
+        return nullptr;
+    }
+
+    const uint32_t size = static_cast<uint32_t>(rawSize);
+    void* buffer = std::malloc(size);
+    if (!buffer)
+    {
+        logMessage(LogSeverity::ERROR, "malloc failed for: " + resolvedPath);
+        std::fclose(file);
+        return nullptr;
+    }
+
+    const size_t bytesRead = std::fread(buffer, 1, size, file);
+    std::fclose(file);
+
+    if (bytesRead != size)
+    {
+        logMessage(LogSeverity::ERROR, "fread failed for: " + resolvedPath);
+        std::free(buffer);
+        return nullptr;
+    }
+
+    if (outSize)
+    {
+        *outSize = size;
+    }
+
+    return buffer;
+}
 } // namespace
 
 void setBasePath(std::string_view path)
@@ -28,53 +85,7 @@ const std::string& getBasePath()
 // TODO: update to not use malloc/free
 void* loadToRAM(const std::string& filePath, uint32_t* outSize)
 {
-    // open file
-    std::string path = basePath + filePath;
-    FILE* file = fopen(filePath.c_str(), "rb");
-    if (!file)
-    {
-        if (outSize)
-        {
-            *outSize = 0;
-        }
-        return NULL;
-    }
-
-    // get file size
-    fseek(file, 0, SEEK_END);
-    uint32_t size = ftell(file);
-    // return to beginning of file
-    rewind(file);
-
-    if (size == 0)
-    {
-        fclose(file);
-        if (outSize)
-        {
-            *outSize = 0;
-        }
-        return NULL;
-    }
-
-    // allocate buffer
-    void* buffer = malloc(size);
-    if (buffer)
-    {
-        fread(buffer, 1, size, file);
-    }
-    else
-    {
-        logMessage(LogSeverity::ERROR, "malloc failed for: " + path);
-    }
-
-    fclose(file);
-
-    if (outSize)
-    {
-        *outSize = size;
-    }
-
-    return buffer;
+    return readFileToBuffer(filePath, outSize);
 }
 
 // TODO: update to not use malloc/free
@@ -83,7 +94,7 @@ void unloadFromRAM(void* buffer)
     // free memory
     if (buffer)
     {
-        free(buffer);
+        std::free(buffer);
     }
 }
 
@@ -113,70 +124,13 @@ std::string getAssetFilePath(const std::string& path, const char* suffix)
 // TODO: update to not use malloc/free
 void* openFile(const std::string& filePath)
 {
-    std::string path = basePath + filePath;
-    FILE* file = fopen(path.c_str(), "rb");
-    if (!file)
-    {
-        return nullptr;
-    }
-
-    //get file size
-    fseek(file, 0, SEEK_END);
-    uint32_t size = ftell(file);
-    rewind(file);
-
-    if (size == 0)
-    {
-        fclose(file);
-        return nullptr;
-    }
-
-    void* buffer = malloc(size);
-    if (buffer)
-    {
-        fread(buffer, 1, size, file);
-    }
-    else
-    {
-        logMessage(LogSeverity::ERROR, "malloc failed for: " + path);
-    }
-    fclose(file);
-
-    return buffer;
+    return readFileToBuffer(basePath + filePath, nullptr);
 }
 
 // TODO: update to not use malloc/free
 void* openFile(const std::string& filePath, uint32_t& size)
 {
-    std::string path = basePath + filePath;
-    FILE* file = fopen(path.c_str(), "rb");
-    if (!file)
-    {
-        return nullptr;
-    }
-
-    fseek(file, 0, SEEK_END);
-    size = ftell(file);
-    rewind(file);
-
-    if (size == 0)
-    {
-        fclose(file);
-        return nullptr;
-    }
-
-    void* buffer = malloc(size);
-    if (buffer)
-    {
-        fread(buffer, 1, size, file);
-    }
-    else
-    {
-        logMessage(LogSeverity::ERROR, "malloc failed for: " + path);
-    }
-    fclose(file);
-
-    return buffer;
+    return readFileToBuffer(basePath + filePath, &size);
 }
 
 FileBuffer openFileBuffer(const std::string& filePath)

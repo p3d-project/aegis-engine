@@ -62,6 +62,10 @@ void unloadScene(entt::registry& registry);
  * @brief Queue a scene transition (relative to aegis::io::getBasePath(), e.g. "scenes/intro.bin").
  *
  * When @p fadeOutRaw > 0 (Q20.12 seconds), sceneSystem fades both screens to black before loading.
+ *
+ * @param registry      Registry storing scene flow state.
+ * @param sceneRelPath  Scene binary path relative to aegis::io::getBasePath().
+ * @param fadeOutRaw    Optional fade-out duration in Q20.12 seconds (0 for immediate transition).
  */
 void requestSceneTransition(entt::registry& registry, etl::string_view sceneRelPath, std::int32_t fadeOutRaw = 0);
 
@@ -77,26 +81,42 @@ bool consumePendingSceneTransition(entt::registry& registry, std::string& outPat
 
 /**
  * @brief Returns the active Scenes::SceneDef root if a scene is currently loaded, else nullptr.
+ *
+ * @param registry  Registry to inspect.
+ * @return Pointer to the active Scenes::SceneDef, or nullptr if no scene is loaded.
  */
 const Scenes::SceneDef* getActiveSceneDef(const entt::registry& registry);
 
 /**
  * @brief Push a domain event emitted by a data-driven trigger or input transition.
+ *
+ * @param registry  Registry storing the scene event queue.
+ * @param eventId   Logical identifier of the emitted event.
+ * @param target    Optional target identifier or payload associated with the event.
  */
 void pushSceneEvent(entt::registry& registry, std::string eventId, std::string target = {});
 
 /**
  * @brief Drain all queued SceneEvents emitted since the last poll.
+ *
+ * @param registry  Registry storing the scene event queue.
+ * @return Vector of drained SceneEvents in FIFO order.
  */
 etl::vector<SceneEvent, 8> pollSceneEvents(entt::registry& registry);
 
 /**
  * @brief Register an optional predicate checked by sceneSystem before processing
  *        scene input transitions, player movement, and tile triggers.
+ *
+ * @param registry   Registry storing scene flow state.
+ * @param predicate  Predicate callback returning true while modal UI blocks scene input, or nullptr to clear.
  */
 void setSceneModalPredicate(entt::registry& registry, SceneModalPredicate predicate);
 
 /**
  * @brief Evaluate the registered modal predicate (returns false if none is set).
+ *
+ * @param registry  Registry to inspect.
+ * @return true if a modal predicate is registered and returns true, false otherwise.
  */
 bool isSceneModalBlocked(const entt::registry& registry);

@@ -148,7 +148,12 @@ uint32_t decode(AudioContext& ctx, short* sample_data, int num_samples)
             {
                 // loop to the beginning if audio is finished
                 rewind(ctx);
-                decodeFrame(ctx);
+                if (!decodeFrame(ctx))
+                {
+                    const int remaining = (num_samples - i) * static_cast<int>(ctx.qp->info.channels);
+                    std::memset(&sample_data[dst_index], 0, static_cast<size_t>(remaining) * sizeof(short));
+                    return static_cast<uint32_t>(num_samples);
+                }
             }
             src_index = 0;
         }
@@ -191,6 +196,31 @@ mm_word audioCallback(mm_word length, mm_addr dest, mm_stream_formats format)
     return processStream(*activeAudioContext, length, dest, format);
 }
 } // namespace
+
+AudioContext::~AudioContext()
+{
+    if (isAudioRegistered)
+    {
+        mmStreamClose();
+        isAudioRegistered = false;
+    }
+
+    if (qp)
+    {
+        if (qp->file)
+        {
+            fclose(qp->file);
+            qp->file = nullptr;
+        }
+        free(qp);
+        qp = nullptr;
+    }
+
+    if (activeAudioContext == this)
+    {
+        activeAudioContext = nullptr;
+    }
+}
 
 void audioSystem(entt::registry& registry)
 {
@@ -243,7 +273,9 @@ ae::q20_12_t getDuration(entt::registry& registry)
         logMessage(LogSeverity::WARNING, "Called with null or invalid audio stream");
         return ae::q20_12_t{0};
     }
-    return ae::math::div(ae::q20_12_t{ctx.qp->info.samples}, ae::q20_12_t{ctx.qp->info.samplerate});
+    const int32_t raw =
+        static_cast<int32_t>((static_cast<int64_t>(ctx.qp->info.samples) << 12) / ctx.qp->info.samplerate);
+    return ae::q20_12_t::from_raw_value(raw);
 }
 
 ae::q20_12_t getTime(entt::registry& registry)
@@ -253,7 +285,8 @@ ae::q20_12_t getTime(entt::registry& registry)
     {
         return ae::q20_12_t{0};
     }
-    return ae::math::div(ae::q20_12_t{ctx.qp->samplePos}, ae::q20_12_t{ctx.qp->info.samplerate});
+    const int32_t raw = static_cast<int32_t>((static_cast<int64_t>(ctx.qp->samplePos) << 12) / ctx.qp->info.samplerate);
+    return ae::q20_12_t::from_raw_value(raw);
 }
 
 void registerAudio(entt::registry& registry, std::string path, ae::q20_12_t loopStartTime, ae::q20_12_t loopEndTime)
@@ -300,9 +333,11 @@ void registerAudio(entt::registry& registry, std::string path, ae::q20_12_t loop
     // allocate one chunk of memory for the qoaplay_desc struct, the sample data
     // for one frame and a buffer to hold one frame of encoded data.
     uint32_t bufferSize = qoa_max_frame_size(&qoa);
+    constexpr uint32_t sampleAlign = alignof(short) < 4 ? 4 : alignof(short);
+    uint32_t alignedBufferSize = (bufferSize + (sampleAlign - 1)) & ~(sampleAlign - 1);
     uint32_t sampleDataSize = qoa.channels * QOA_FRAME_LEN * sizeof(short) * 2;
 
-    ctx.qp = (qoaplay_desc*)malloc(sizeof(qoaplay_desc) + bufferSize + sampleDataSize);
+    ctx.qp = (qoaplay_desc*)malloc(sizeof(qoaplay_desc) + alignedBufferSize + sampleDataSize);
     if (!ctx.qp)
     {
         logMessage(LogSeverity::ERROR, "Failed to allocate memory for QOA player: " + path);
@@ -315,7 +350,7 @@ void registerAudio(entt::registry& registry, std::string path, ae::q20_12_t loop
     ctx.qp->firstFramePos = firstFramePos;
     ctx.qp->file = file;
     ctx.qp->buffer = ((uint8_t*)ctx.qp) + sizeof(qoaplay_desc);
-    ctx.qp->sampleData = (short*)(((uint8_t*)ctx.qp) + sizeof(qoaplay_desc) + bufferSize);
+    ctx.qp->sampleData = (short*)(((uint8_t*)ctx.qp) + sizeof(qoaplay_desc) + alignedBufferSize);
 
     ctx.qp->info.channels = qoa.channels;
     ctx.qp->info.samplerate = qoa.samplerate;
@@ -351,6 +386,12 @@ void pauseAudio()
 void stopAudio(entt::registry& registry)
 {
     auto& ctx = getAudioContext(registry);
+    if (ctx.isAudioRegistered)
+    {
+        mmStreamClose();
+        ctx.isAudioRegistered = false;
+    }
+
     if (ctx.qp)
     {
         if (ctx.qp->file)
@@ -366,12 +407,6 @@ void stopAudio(entt::registry& registry)
     ctx.isLoopingEnabled = false;
     ctx.startFrame = 0;
     ctx.endFrame = 0;
-
-    if (ctx.isAudioRegistered)
-    {
-        mmStreamClose();
-        ctx.isAudioRegistered = false;
-    }
 }
 
 void registerSFX(SFXId sfx)

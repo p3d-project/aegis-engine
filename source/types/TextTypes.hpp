@@ -59,12 +59,12 @@ inline constexpr unsigned char TextInstructionMarker = 0xFF;
  */
 struct Glyph
 {
-    int xPos;
-    int yPos;
+    int xPos = 0;
+    int yPos = 0;
     int width = 0; /// Used to check if the glyph was read in correctly. Setting it to 0 here wipes any old data
-    int height;
-    int xOffset;
-    int yOffset;
+    int height = 0;
+    int xOffset = 0;
+    int yOffset = 0;
 };
 
 /**
@@ -102,23 +102,23 @@ struct Font
  */
 struct Text
 {
-    int cursorX;
-    int cursorY;
-    int startX;
-    int startY;
+    int cursorX = 0;
+    int cursorY = 0;
+    int startX = 0;
+    int startY = 0;
     std::string content;
-    Font* font;
-    uint16_t* videoBuffer;
-    int cursorPos;
-    int baseColor;
-    int activeColor;
-    int counter;
-    bool bold;
-    bool italic;
-    bool underline;
-    int letterSpacing;
-    int lineSpacing;
-    int spaceWidth;
+    Font* font = nullptr;
+    uint16_t* videoBuffer = nullptr;
+    int cursorPos = 0;
+    int baseColor = 0;
+    int activeColor = 0;
+    int counter = 0;
+    bool bold = false;
+    bool italic = false;
+    bool underline = false;
+    int letterSpacing = 0;
+    int lineSpacing = 0;
+    int spaceWidth = 0;
 
     /// Right edge (exclusive) used for word wrapping
     int maxX = 256;
@@ -138,18 +138,18 @@ struct TextConfig
 
     /// for loadFont
     std::string* fontNamePath = nullptr;
-    int fontSize;
+    int fontSize = 0;
 
     /// for loadFontBitmap
     std::string* fontBitmapPath = nullptr;
 
     /// for loadPalette
     std::string* fontPalettePath = nullptr;
-    bool isSub;
+    bool isSub = false;
 
     /// for loadFontMetadata
     std::string* fontMetadataPath = nullptr;
-    bool isBoldBitmap;
+    bool isBoldBitmap = false;
 
     TextConfig() = default;
 

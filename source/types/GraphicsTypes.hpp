@@ -29,10 +29,10 @@ struct GraphicAsset
  */
 struct Sprite
 {
-    SpriteSize size;
-    SpriteColorFormat format;
-    int paletteAlpha;
-    uint16_t* gfx; // default = 0?
+    SpriteSize size{};
+    SpriteColorFormat format{};
+    int paletteAlpha = 0;
+    uint16_t* gfx = nullptr;
 };
 
 /**
@@ -61,9 +61,9 @@ struct SpriteRenderState
  */
 struct SpriteTransform
 {
-    int angle;
-    int sx;
-    int sy;
+    int angle = 0;
+    int sx = 0;
+    int sy = 0;
 };
 
 /**

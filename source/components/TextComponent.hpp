@@ -83,7 +83,7 @@ class TextComponent
      * @brief Check if the paginated text is waiting for the next page.
      * @return true if the current page is full and more text remains, false otherwise.
      */
-    bool appearTextPaused();
+    bool appearTextPaused() const;
 
     /**
      * @brief Clear the text area and continue the paused text from the top of it.
@@ -101,7 +101,7 @@ class TextComponent
      * @return true if the text has finished appearing, false otherwise.
      * @see appearTextDone
      */
-    bool appearTextDone();
+    bool appearTextDone() const;
 
     /**
      * @brief A wrapper for drawGlyph in TextSystem. Draw a single glyph to the screen.
@@ -142,25 +142,25 @@ class TextComponent
      * @brief A getter to return the font size
      * @return The font size
      */
-    int getFontSize();
+    int getFontSize() const;
 
     /**
      * @brief A getter to return the line spacing
      * @return The line spacing
      */
-    int getLineSpacing();
+    int getLineSpacing() const;
 
     /**
      * @brief A getter to return the letter spacing
      * @return The letter spacing
      */
-    int getLetterSpacing();
+    int getLetterSpacing() const;
 
     /**
      * @brief A getter to return the space width (width of a ' ' character)
      * @return The space width
      */
-    int getSpaceWidth();
+    int getSpaceWidth() const;
 
     /**
      * @brief Manually override the auto-calculated letter spacing.
@@ -181,7 +181,7 @@ class TextComponent
     void setSpaceWidth(int value);
 
   private:
-    TextSystem ts;
+    mutable TextSystem ts;
 
     std::unique_ptr<Text> appearingText;
     std::unique_ptr<Font> font;
@@ -192,16 +192,4 @@ class TextComponent
     int letterSpacing = 1;
     int lineSpacing = 2;
     int spaceWidth = 2;
-
-    /**
-     * @brief A wrapper for testBitmap in TextSystem
-     * @see testBitmap
-     */
-    void testBitmap();
-
-    /**
-     * @brief A wrapper for testPalette in TextSystem
-     * @see testPalette
-     */
-    void testPalette();
 };

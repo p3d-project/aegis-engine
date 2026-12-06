@@ -33,25 +33,25 @@ enum class TileType
 
 struct CharacterPosition
 {
-    ae::q20_12_t x;
-    ae::q20_12_t z;
-    ae::q20_12_t y; // height
-    ae::q20_12_t facingAngle;
+    ae::q20_12_t x{0};
+    ae::q20_12_t z{0};
+    ae::q20_12_t y{0}; // height
+    ae::q20_12_t facingAngle{0};
 };
 
 struct StairSegment
 {
-    ae::q20_12_t x0, z0;
-    ae::q20_12_t x1, z1;
-    ae::q20_12_t halfWidth;
-    ae::q20_12_t y0, y1;
+    ae::q20_12_t x0{0}, z0{0};
+    ae::q20_12_t x1{0}, z1{0};
+    ae::q20_12_t halfWidth{0};
+    ae::q20_12_t y0{0}, y1{0};
 };
 
 struct HeightRegion
 {
-    ae::q20_12_t minX, maxX;
-    ae::q20_12_t minZ, maxZ;
-    ae::q20_12_t height;
+    ae::q20_12_t minX{0}, maxX{0};
+    ae::q20_12_t minZ{0}, maxZ{0};
+    ae::q20_12_t height{0};
 };
 /**
  * @brief A struct that holds initial config values for the MovementComponent
@@ -68,21 +68,21 @@ struct MovementConfig
     int landingCount = 0;
 
     // 3D environment
-    int mapWidth;
-    int mapHeight;
-    const uint16_t* collisionMap;
+    int mapWidth = 0;
+    int mapHeight = 0;
+    const uint16_t* collisionMap = nullptr;
 
     // world
-    ae::q20_12_t tileSize;
-    ae::q20_12_t worldOffsetX;
-    ae::q20_12_t worldOffsetZ;
-    Point2D<ae::q20_12_t> characterSize;
+    ae::q20_12_t tileSize{0};
+    ae::q20_12_t worldOffsetX{0};
+    ae::q20_12_t worldOffsetZ{0};
+    Point2D<ae::q20_12_t> characterSize = {};
 
     // translation
-    ae::q20_12_t speed;
-    ae::q20_12_t height;
-    Point2D<ae::q20_12_t> characterTranslate;
-    ae::q20_12_t characterFacingAngle;
+    ae::q20_12_t speed{0};
+    ae::q20_12_t height{0};
+    Point2D<ae::q20_12_t> characterTranslate = {};
+    ae::q20_12_t characterFacingAngle{0};
 
     MovementConfig() = default;
 

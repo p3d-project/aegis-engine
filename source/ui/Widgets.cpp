@@ -1,4 +1,3 @@
-#include <cstdint>
 /**
  * @file    Widgets.cpp
  * @brief   Hardware-backed NDS 2D BG/OAM/TextComponent widget rendering + host test support
@@ -9,6 +8,7 @@
 #include "components_generated.h"
 #include "types/UITypes.hpp"
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <string>
 
@@ -332,7 +332,11 @@ void UIWidget::onDraw(entt::registry& registry, UISprite& widget)
     {
         if (widget.oamIndex < 0)
         {
-            widget.oamIndex = widget.subScreen ? ctx->nextOamIndexSub++ : ctx->nextOamIndexMain++;
+            widget.oamIndex = ctx->allocateOamSlots(widget.subScreen, 1);
+            if (widget.oamIndex < 0)
+            {
+                return;
+            }
         }
         if (widget.gfx == nullptr)
         {
@@ -422,9 +426,11 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
 
     if (widget.startOamIndex < 0)
     {
-        int& counter = widget.subScreen ? ctx->nextOamIndexSub : ctx->nextOamIndexMain;
-        widget.startOamIndex = counter;
-        counter += widget.maxSprites;
+        widget.startOamIndex = ctx->allocateOamSlots(widget.subScreen, widget.maxSprites);
+        if (widget.startOamIndex < 0)
+        {
+            return;
+        }
     }
 
     if (widget.clearRequested)
@@ -487,22 +493,25 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
                 continue;
             }
             GraphicAsset asset = ctx->graphics->loadGraphic(std::string(item.assetPath.data(), item.assetPath.size()));
-            if (asset.tiles != nullptr)
+            if (asset.tiles == nullptr)
             {
-                dmaCopy(asset.tiles, gfx, asset.tilesLen);
-                if (!paletteCopied && asset.pal != nullptr)
+                ctx->graphics->unloadGraphic(asset);
+                oamFreeGfx(oam, gfx);
+                continue;
+            }
+            dmaCopy(asset.tiles, gfx, asset.tilesLen);
+            if (!paletteCopied && asset.pal != nullptr)
+            {
+                uint16_t* dstPal = widget.subScreen ? SPRITE_PALETTE_SUB : SPRITE_PALETTE;
+                if (fmt == SpriteColorFormat_16Color)
                 {
-                    uint16_t* dstPal = widget.subScreen ? SPRITE_PALETTE_SUB : SPRITE_PALETTE;
-                    if (fmt == SpriteColorFormat_16Color)
-                    {
-                        dmaCopy(asset.pal, dstPal + (widget.paletteSlot * 16), 16 * sizeof(uint16_t));
-                    }
-                    else
-                    {
-                        dmaCopy(asset.pal, dstPal, asset.palLen);
-                    }
-                    paletteCopied = true;
+                    dmaCopy(asset.pal, dstPal + (widget.paletteSlot * 16), 16 * sizeof(uint16_t));
                 }
+                else
+                {
+                    dmaCopy(asset.pal, dstPal, asset.palLen);
+                }
+                paletteCopied = true;
             }
             ctx->graphics->unloadGraphic(asset);
 
@@ -870,6 +879,9 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
 #endif
 }
 
+/**
+ * @brief Intentional stub reserved for future HP/SP progress bar rendering.
+ */
 void UIWidget::onDraw(entt::registry& registry, UIProgressBar& widget)
 {
     (void)registry;
@@ -939,10 +951,9 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
     // Touch keyboard input (exact SignContractScreen::onTouch() behavior)
     if ((keys & kKeyTouch) != 0)
     {
-        static OnScreenKeyboard keyboard;
         touchPosition touch{};
         touchRead(&touch);
-        const unsigned char input = static_cast<unsigned char>(keyboard.evaluateInput(&touch));
+        const unsigned char input = static_cast<unsigned char>(widget.keyboard.evaluateInput(&touch));
         bool confirmed = false;
 
         switch (input)

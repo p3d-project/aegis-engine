@@ -1,12 +1,11 @@
-#include <cstdint>
 /**
  * @file    Systems.cpp
  * @brief   Aegis Engine 2 core ECS systems & data-driven scene runtime (Nintendo DS / BlocksDS)
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
-#include "Scene.hpp"
 #include "Systems.hpp"
+#include "Scene.hpp"
 #include "components/GraphicsComponent.hpp"
 #include "components/MovementComponent.hpp"
 #include "components/TextComponent.hpp"
@@ -28,8 +27,7 @@
 #include "utils/RenderUtils.hpp"
 
 #include <array>
-#include <cinttypes>
-#include <cstdio>
+#include <cstdint>
 #include <nds.h>
 #include <string>
 #include <vector>
@@ -517,8 +515,7 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
     uiCtx.textSubAlt = nullptr;
     uiCtx.textSubOptions = nullptr;
     uiCtx.textSubVideoBuffer = nullptr;
-    uiCtx.nextOamIndexMain = 0;
-    uiCtx.nextOamIndexSub = 0;
+    uiCtx.resetOamSlots();
 
     // 3. 3D View, Environment, and Camera
     if (const auto* v3d = sceneDef->view_3d_config())
@@ -677,6 +674,15 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
         alloc.subScreen = spCfg->sub_screen();
         alloc.oamId = spCfg->sub_screen() ? nextSubOamId++ : nextMainOamId++;
         alloc.revealed = false;
+        if (rt.sprites.full())
+        {
+            if (gfxMem != nullptr)
+            {
+                oamFreeGfx(oam, gfxMem);
+            }
+            logMessage(LogSeverity::WARNING, "sceneSystem: sprite capacity exceeded");
+            break;
+        }
         if (!spCfg->initially_hidden())
         {
             revealSpriteInOam(alloc);
@@ -716,7 +722,7 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
             moveCfg->character_size()
                 ? Point2D<ae::q20_12_t>{ae::q20_12_t::from_raw_value(moveCfg->character_size()->x()),
                                         ae::q20_12_t::from_raw_value(moveCfg->character_size()->z())}
-                : Point2D<ae::q20_12_t>{ae::q20_12_t{0.1}, ae::q20_12_t{0.1}};
+                : Point2D<ae::q20_12_t>{ae::q20_12_t::from_raw_value(410), ae::q20_12_t::from_raw_value(410)};
         const Point2D<ae::q20_12_t> spawnPos =
             moveCfg->character_translate()
                 ? Point2D<ae::q20_12_t>{ae::q20_12_t::from_raw_value(moveCfg->character_translate()->x()),
@@ -740,7 +746,7 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
         {
             for (const auto* s : *stairs)
             {
-                if (s)
+                if (s && !rt.stairsStorage.full())
                 {
                     rt.stairsStorage.push_back(StairSegment{ae::q20_12_t::from_raw_value(s->x0()),
                                                             ae::q20_12_t::from_raw_value(s->z0()),
@@ -760,7 +766,7 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
         {
             for (const auto* l : *landings)
             {
-                if (l)
+                if (l && !rt.landingsStorage.full())
                 {
                     rt.landingsStorage.push_back(HeightRegion{ae::q20_12_t::from_raw_value(l->min_x()),
                                                               ae::q20_12_t::from_raw_value(l->max_x()),
@@ -1251,7 +1257,9 @@ void updateSceneEffects(SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDe
     }
 
     const uint32_t curFrame = getTimerFrame();
-    for (flatbuffers::uoffset_t i = 0; i < effects->size(); ++i)
+    const flatbuffers::uoffset_t effectCount =
+        static_cast<flatbuffers::uoffset_t>(std::min<std::size_t>(effects->size(), rt.effectStates.size()));
+    for (flatbuffers::uoffset_t i = 0; i < effectCount; ++i)
     {
         const auto* fx = effects->Get(i);
         if (!fx)
@@ -1429,11 +1437,11 @@ void shutdownSceneHardware(entt::registry& registry)
 
     if (rt != nullptr)
     {
+        AnimationController::getInstance()->unloadTextures();
+        rt->env.cleanup();
         if (rt->is3DActive)
         {
-            AnimationController::getInstance()->unloadTextures();
             AnimationController::getInstance()->stop();
-            rt->env.cleanup();
             aegis::render::cleanup3DView();
             rt->is3DActive = false;
         }
@@ -1612,7 +1620,7 @@ void sceneSystem(entt::registry& registry)
 
         if (!modalBlocked && movement && movement->active)
         {
-            const ae::q20_12_t dt = ae::math::div(ae::q20_12_t{1}, ae::q20_12_t{60});
+            constexpr ae::q20_12_t dt = ae::q20_12_t::from_raw_value(68);
             movement->update(dt, keysHeldNow, &getOrCreateCamera(registry), renderSettings.enableCharacterAnim);
 
             const TileType tile = movement->isTileAt();

@@ -5,7 +5,7 @@
  */
 
 #include "Keyboard.hpp"
-#include <string>
+#include <cctype>
 
 int OnScreenKeyboard::evaluateInput(touchPosition* touch)
 {
@@ -19,27 +19,36 @@ int OnScreenKeyboard::evaluateInput(touchPosition* touch)
         if (touch->py >= row.topY && touch->py <= row.bottomY)
         {
             char c = row.checkRow(touch->px);
+            if (c == 0)
+            {
+                return 0;
+            }
             if (c == static_cast<char>(KEYCODES::CAPSLOCK))
             {
                 isCapsLock = !isCapsLock;
-                return static_cast<char>(
+                return static_cast<int>(
                     KEYCODES::CAPSLOCK); // currently returning this so the screen image can be changed
             }
-            else if (c == static_cast<char>(KEYCODES::SHIFT))
+            if (c == static_cast<char>(KEYCODES::SHIFT))
             {
                 isShift = !isShift;
                 return static_cast<int>(KEYCODES::SHIFT);
             }
+            if (c == static_cast<char>(KEYCODES::BACKSPACE) || c == static_cast<char>(KEYCODES::LEFT) ||
+                c == static_cast<char>(KEYCODES::RIGHT) || c == static_cast<char>(KEYCODES::CONFIRM))
+            {
+                return static_cast<unsigned char>(c);
+            }
             if (isShift)
             {
-                c = toupper(c);
+                c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
                 isShift = false;
             }
             else if (isCapsLock)
             {
-                c = toupper(c);
+                c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
             }
-            return c;
+            return static_cast<unsigned char>(c);
         }
     }
     return 0;

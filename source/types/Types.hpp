@@ -1,14 +1,17 @@
-#pragma once
-
 /**
  * @file    Types.hpp
  * @brief   Defines engine-wide types
- * @author  ...
+ * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
 #pragma once
 #include <fpm/fixed.hpp>
+
+#ifdef __NDS__
 #define AE_ITCM_CODE __attribute__((section(".itcm"), long_call))
+#else
+#define AE_ITCM_CODE
+#endif
 
 namespace aegis
 {
