@@ -18,7 +18,6 @@
 
 #include <entt/entt.hpp>
 #include <etl/vector.h>
-#include <nds.h>
 
 // !Todo replace floats with fixed point math for camera position and target position.
 

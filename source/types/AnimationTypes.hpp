@@ -6,8 +6,6 @@
 
 #pragma once
 #include <cstdint>
-
-#include <nds.h>
 #include <vector>
 
 enum class ModelVersion
@@ -77,5 +75,5 @@ struct AnimNode
     int parentId;
     std::vector<SubList> subLists;
     std::vector<int> children;
-    v16 pivotX, pivotY, pivotZ;
+    int16_t pivotX, pivotY, pivotZ;
 };

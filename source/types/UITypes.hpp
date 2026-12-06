@@ -14,10 +14,8 @@
 #include <etl/vector.h>
 #include <etl/visitor.h>
 
-#ifdef __NDS__
+#include "hal/Display2D.hpp"
 #include "types/GraphicsTypes.hpp"
-#include <nds.h>
-#endif
 
 inline constexpr std::size_t maxUIWidgets = 64;
 inline constexpr std::size_t maxUIListItems = 32;
@@ -121,11 +119,9 @@ struct UISprite
     int oamIndex = -1;
     bool loaded = false;
     bool paletteDirty = false;
-#ifdef __NDS__
-    uint16_t* gfx = nullptr;
+    aegis::hal::SpriteGfxHandle gfx = nullptr;
     GraphicAsset asset{};
     GraphicAsset altPalAsset{};
-#endif
 };
 
 /**
@@ -159,9 +155,7 @@ struct UISpriteGroup
     bool dirty = false;
     bool clearRequested = false;
     etl::vector<UISpriteGroupItem, maxUISpriteGroupItems> items;
-#ifdef __NDS__
-    uint16_t* gfxSlots[maxUISpriteGroupItems] = {};
-#endif
+    aegis::hal::SpriteGfxHandle gfxSlots[maxUISpriteGroupItems] = {};
 };
 
 /**

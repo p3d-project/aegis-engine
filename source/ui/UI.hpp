@@ -21,11 +21,8 @@
 #include <string>
 #include <vector>
 
-#ifdef __NDS__
-#include <nds.h>
 class GraphicsComponent;
 class TextComponent;
-#endif
 
 inline constexpr std::size_t maxLoadedUIScreens = 8;
 inline constexpr std::size_t maxUIAffineTransforms = 8;
@@ -198,9 +195,6 @@ struct UIContext
     UIWidgetTree* activeDrawingTree = nullptr;     ///< Tree currently being drawn.
     LoadedUIScreen* activeDrawingScreen = nullptr; ///< Screen currently being drawn.
 
-#ifdef __NDS__
-    OamState* oamMainPtr = nullptr;          ///< Main screen OAM state pointer.
-    OamState* oamSubPtr = nullptr;           ///< Sub screen OAM state pointer.
     GraphicsComponent* graphics = nullptr;   ///< Shared graphics loader component.
     TextComponent* textMain = nullptr;       ///< Main screen primary text component.
     TextComponent* textSub = nullptr;        ///< Sub screen primary text component (ui_role 2).
@@ -209,7 +203,6 @@ struct UIContext
     uint16_t* textSubVideoBuffer = nullptr;  ///< Sub screen 8bpp text bitmap pointer.
     int nextOamIndexMain = 0;                ///< Next free main OAM slot index.
     int nextOamIndexSub = 0;                 ///< Next free sub OAM slot index.
-#endif
 };
 
 /**

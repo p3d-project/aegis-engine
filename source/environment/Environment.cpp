@@ -6,10 +6,9 @@
 
 #include "Environment.hpp"
 #include "core/Logger.hpp"
+#include "hal/Renderer3D.hpp"
 #include "utils/IOUtils.hpp"
 #include <cstdint>
-#include <math.h>
-#include <nds.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string>
@@ -19,8 +18,9 @@ Environment::Environment() : dbEntry(nullptr), fbConfig(nullptr)
     for (int i = 0; i < MAX_ENVIRONMENT_TEXTURES; i++)
     {
         displayLists[i] = nullptr;
+        dlHandles[i] = 0;
         dlSizes[i] = 0;
-        textureIDs[i] = 0;
+        textureIDs[i] = -1;
     }
 }
 
@@ -120,6 +120,7 @@ bool Environment::load(const EnvironmentDbEntry* entry,
                 cleanup();
                 return false;
             }
+            dlHandles[i] = aegis::hal::registerDisplayList(displayLists[i]);
         }
     }
 
@@ -128,19 +129,18 @@ bool Environment::load(const EnvironmentDbEntry* entry,
     // Texture upload
     for (int i = 0; i < entry->textureCount; i++)
     {
-        textureIDs[i] = 0;
+        textureIDs[i] = -1;
 
         if (bitmaps.empty() || !bitmaps[i])
         {
             continue;
         }
 
-        aegis::render::uploadTexture(textureIDs[i],
-                                     GL_RGBA,
-                                     entry->textures[i].width,
-                                     entry->textures[i].height,
-                                     TEXGEN_TEXCOORD | GL_TEXTURE_WRAP_S | GL_TEXTURE_WRAP_T,
-                                     bitmaps[i]);
+        textureIDs[i] = aegis::hal::createTexture3D(static_cast<uint16_t>(entry->textures[i].width),
+                                                    static_cast<uint16_t>(entry->textures[i].height),
+                                                    bitmaps[i],
+                                                    true,
+                                                    true);
     }
 
     logMessage(LogSeverity::DEBUG, "Environment loaded successfully: " + std::string(entry->name));
@@ -231,6 +231,7 @@ bool Environment::load(const Types::EnvironmentConfig* config,
                 cleanup();
                 return false;
             }
+            dlHandles[i] = aegis::hal::registerDisplayList(displayLists[i]);
         }
     }
 
@@ -238,7 +239,7 @@ bool Environment::load(const Types::EnvironmentConfig* config,
 
     for (int i = 0; i < textureCount; i++)
     {
-        textureIDs[i] = 0;
+        textureIDs[i] = -1;
 
         if (bitmaps.empty() || !bitmaps[i])
         {
@@ -246,12 +247,8 @@ bool Environment::load(const Types::EnvironmentConfig* config,
         }
 
         const auto* tex = config->textures()->Get(static_cast<flatbuffers::uoffset_t>(i));
-        aegis::render::uploadTexture(textureIDs[i],
-                                     GL_RGBA,
-                                     tex->width(),
-                                     tex->height(),
-                                     TEXGEN_TEXCOORD | GL_TEXTURE_WRAP_S | GL_TEXTURE_WRAP_T,
-                                     bitmaps[i]);
+        textureIDs[i] = aegis::hal::createTexture3D(
+            static_cast<uint16_t>(tex->width()), static_cast<uint16_t>(tex->height()), bitmaps[i], true, true);
     }
 
     logMessage(LogSeverity::DEBUG, "Environment loaded successfully: " + config->name()->str());
@@ -276,12 +273,16 @@ void Environment::draw()
 
     for (int i = 0; i < textureCount; i++)
     {
-        if (!textureIDs[i])
+        if (textureIDs[i] < 0)
         {
             continue;
         }
 
-        aegis::render::renderDisplayList(displayLists[i], textureIDs[i]);
+        if (dlHandles[i] != 0)
+        {
+            aegis::hal::bindTexture3D(textureIDs[i]);
+            aegis::hal::drawDisplayList(dlHandles[i]);
+        }
     }
 }
 
@@ -299,7 +300,7 @@ void Environment::drawBillboards(bool faceCamera, ae::q20_12_t camX, ae::q20_12_
         for (flatbuffers::uoffset_t i = 0; i < bbs->size(); i++)
         {
             const auto* fbb = bbs->Get(i);
-            if (!fbb || fbb->tex_slot() < 0 || fbb->tex_slot() >= textureCount || !textureIDs[fbb->tex_slot()])
+            if (!fbb || fbb->tex_slot() < 0 || fbb->tex_slot() >= textureCount || textureIDs[fbb->tex_slot()] < 0)
             {
                 continue;
             }
@@ -336,7 +337,7 @@ void Environment::drawBillboards(bool faceCamera, ae::q20_12_t camX, ae::q20_12_
             continue;
         }
         // Skip any billboard that references a texture slot that has no bound texture ID
-        if (!textureIDs[bb.texSlot])
+        if (textureIDs[bb.texSlot] < 0)
         {
             continue;
         }
@@ -349,6 +350,11 @@ void Environment::cleanup()
 {
     for (int i = 0; i < MAX_ENVIRONMENT_TEXTURES; i++)
     {
+        if (dlHandles[i] != 0)
+        {
+            aegis::hal::releaseDisplayList(dlHandles[i]);
+            dlHandles[i] = 0;
+        }
         if (displayLists[i])
         {
             free(displayLists[i]);
@@ -357,12 +363,10 @@ void Environment::cleanup()
 
         dlSizes[i] = 0;
 
-        if (textureIDs[i])
+        if (textureIDs[i] >= 0)
         {
-            // Previously this only zeroed the id without ever releasing the
-            // underlying GPU texture slot, leaking VRAM texture memory on
-            // every single room transition.
-            aegis::render::deleteTexture(textureIDs[i]);
+            aegis::hal::destroyTexture3D(textureIDs[i]);
+            textureIDs[i] = -1;
         }
     }
 

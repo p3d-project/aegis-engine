@@ -9,7 +9,6 @@
 #include "types/Types.hpp"
 #include <entt/entt.hpp>
 #include <etl/vector.h>
-#include <maxmod9.h>
 #include <string>
 
 struct AudioContext
@@ -29,7 +28,7 @@ void audioSystem(entt::registry& registry);
 
 namespace aegis::audio
 {
-void init(entt::registry& registry, mm_addr soundbankBin = nullptr);
+void init(entt::registry& registry, const void* soundbankBin = nullptr);
 
 void shutdown(entt::registry& registry);
 

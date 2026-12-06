@@ -7,9 +7,9 @@
 #pragma once
 #include <array>
 #include <cstdint>
-#include <nds.h>
 
 #include "environmentTypes_generated.h"
+#include "hal/Renderer3D.hpp"
 #include "types/EnvironmentTypes.hpp"
 #include "utils/MathUtils.hpp"
 #include "utils/RenderUtils.hpp"
@@ -123,6 +123,7 @@ class Environment
     const Types::EnvironmentConfig* fbConfig;
 
     uint32_t* displayLists[MAX_ENVIRONMENT_TEXTURES];
+    aegis::hal::DisplayListHandle dlHandles[MAX_ENVIRONMENT_TEXTURES];
     uint32_t dlSizes[MAX_ENVIRONMENT_TEXTURES];
     int textureIDs[MAX_ENVIRONMENT_TEXTURES];
 };

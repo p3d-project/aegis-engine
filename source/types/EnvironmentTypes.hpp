@@ -8,7 +8,6 @@
 
 #include "types/NdsTypes.hpp"
 #include "types/Types.hpp"
-#include <nds.h>
 
 struct EnvironmentTexture
 {

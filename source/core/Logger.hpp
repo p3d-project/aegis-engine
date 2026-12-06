@@ -5,8 +5,8 @@
  */
 
 #pragma once
+#include <cstdint>
 #include <cstdio>
-#include <nds.h>
 #include <source_location>
 #include <string_view>
 

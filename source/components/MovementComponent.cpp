@@ -6,6 +6,7 @@
 
 #include "MovementComponent.hpp"
 #include "core/Logger.hpp"
+#include "hal/Input.hpp"
 #include <cstdint>
 
 // TODO: decouple camera with movement (so that movement can be used by other entities) (make a seperate component?)
@@ -51,25 +52,25 @@ void MovementComponent::update(ae::q20_12_t, uint32_t keysHeld, CameraSystem* ca
     rightX = cosVal * config.speed;
     rightZ = sinVal * config.speed;
 
-    if (keysHeld & KEY_UP)
+    if (keysHeld & aegis::hal::keyBit(aegis::hal::Key::UP))
     {
         deltaX += forwardX;
         deltaZ += forwardZ;
     }
 
-    if (keysHeld & KEY_DOWN)
+    if (keysHeld & aegis::hal::keyBit(aegis::hal::Key::DOWN))
     {
         deltaX -= forwardX;
         deltaZ -= forwardZ;
     }
 
-    if (keysHeld & KEY_RIGHT)
+    if (keysHeld & aegis::hal::keyBit(aegis::hal::Key::RIGHT))
     {
         deltaX -= rightX;
         deltaZ -= rightZ;
     }
 
-    if (keysHeld & KEY_LEFT)
+    if (keysHeld & aegis::hal::keyBit(aegis::hal::Key::LEFT))
     {
         deltaX += rightX;
         deltaZ += rightZ;

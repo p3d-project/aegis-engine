@@ -9,8 +9,8 @@
 #include "types/NdsTypes.hpp"
 #include "types/Types.hpp"
 
+#include <cstdint>
 #include <entt/entt.hpp>
-#include <nds.h>
 #include <stdio.h>
 #include <string>
 

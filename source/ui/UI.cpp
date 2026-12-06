@@ -6,16 +6,13 @@
  **/
 
 #include "UI.hpp"
-#include "utils/FlatBufferLoader.hpp"
-#include <cstdio>
-#include <utility>
-
-#ifdef __NDS__
 #include "components/GraphicsComponent.hpp"
 #include "components/TextComponent.hpp"
+#include "hal/Display2D.hpp"
+#include "utils/FlatBufferLoader.hpp"
 #include "utils/RenderUtils.hpp"
-#include <nds.h>
-#endif
+#include <cstdio>
+#include <utility>
 
 namespace
 {
@@ -271,18 +268,13 @@ void applyScreenShow(UIContext& ctx, LoadedUIScreen& screen)
     screen.visible = true;
     screen.active = true;
 
-#ifdef __NDS__
-    if (ctx.oamSubPtr != nullptr)
+    // Slot 0 is the default identity affine matrix so affine_index = 0 renders cleanly.
+    aegis::hal::setSpriteAffine(aegis::hal::Screen::SUB, 0, 0, 256, 256);
+    uint8_t slot = 1;
+    for (const auto& t : screen.affineTransforms)
     {
-        // Slot 0 is the default identity affine matrix so affine_index = 0 renders cleanly.
-        oamRotateScale(ctx.oamSubPtr, 0, 0, intToFixed(1, 8), intToFixed(1, 8));
-        int slot = 1;
-        for (const auto& t : screen.affineTransforms)
-        {
-            oamRotateScale(ctx.oamSubPtr, slot++, t.angle, t.sx, t.sy);
-        }
+        aegis::hal::setSpriteAffine(aegis::hal::Screen::SUB, slot++, static_cast<int16_t>(t.angle), t.sx, t.sy);
     }
-#endif
 
     for (auto& w : screen.tree.widgets_)
     {
@@ -334,38 +326,32 @@ void applyScreenHide(UIContext& ctx, LoadedUIScreen& screen)
     {
         if (auto* img = etl::get_if<UIImage>(&w.data()))
         {
-#ifdef __NDS__
             if (img->resolvedBgId >= 0)
             {
                 aegis::render::hideBg(img->resolvedBgId);
             }
-#endif
             img->loaded = false;
         }
         else if (auto* sp = etl::get_if<UISprite>(&w.data()))
         {
-#ifdef __NDS__
-            OamState* oam = sp->subScreen ? ctx.oamSubPtr : ctx.oamMainPtr;
-            if (oam && sp->oamIndex >= 0)
+            const aegis::hal::Screen screenTarget = sp->subScreen ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN;
+            if (sp->oamIndex >= 0)
             {
-                // oamClearSprite disables both normal and affine sprites (oamSetHidden fails on affine sprites).
-                oamClearSprite(oam, sp->oamIndex);
+                // clearSprite disables both normal and affine sprites.
+                aegis::hal::clearSprite(screenTarget, sp->oamIndex);
             }
-#endif
         }
         else if (auto* sg = etl::get_if<UISpriteGroup>(&w.data()))
         {
-#ifdef __NDS__
-            OamState* oam = sg->subScreen ? ctx.oamSubPtr : ctx.oamMainPtr;
-            if (oam && sg->startOamIndex >= 0 && sg->activeCount > 0)
+            const aegis::hal::Screen screenTarget = sg->subScreen ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN;
+            if (sg->startOamIndex >= 0 && sg->activeCount > 0)
             {
-                oamClear(oam, sg->startOamIndex, sg->activeCount);
+                aegis::hal::clearSprites(screenTarget, sg->startOamIndex, sg->activeCount);
             }
             if (sg->subScreen && sg->paletteSlot >= 0 && sg->paletteSlot < 16)
             {
-                dmaFillHalfWords(0, SPRITE_PALETTE_SUB + (sg->paletteSlot * 16), 16 * sizeof(uint16_t));
+                aegis::hal::clearSpritePaletteSlot(aegis::hal::Screen::SUB, static_cast<uint8_t>(sg->paletteSlot));
             }
-#endif
             sg->offsetX = 0;
             sg->offsetY = 0;
         }
@@ -379,29 +365,24 @@ void applyScreenHide(UIContext& ctx, LoadedUIScreen& screen)
         }
     }
 
-#ifdef __NDS__
     if (screen.clearTextOnHide && ctx.textSub)
     {
         ctx.textSub->clearScreen();
     }
-#else
-    (void)ctx;
-#endif
 }
 
 void releaseScreenHardware(UIContext& ctx, LoadedUIScreen& screen)
 {
     applyScreenHide(ctx, screen);
 
-#ifdef __NDS__
     for (auto& w : screen.tree.widgets_)
     {
         if (auto* sp = etl::get_if<UISprite>(&w.data()))
         {
-            OamState* oam = sp->subScreen ? ctx.oamSubPtr : ctx.oamMainPtr;
-            if (oam && sp->gfx != nullptr)
+            const aegis::hal::Screen screenTarget = sp->subScreen ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN;
+            if (sp->gfx != nullptr)
             {
-                oamFreeGfx(oam, sp->gfx);
+                aegis::hal::freeSpriteGfx(screenTarget, sp->gfx);
                 sp->gfx = nullptr;
             }
             if (ctx.graphics)
@@ -422,25 +403,19 @@ void releaseScreenHardware(UIContext& ctx, LoadedUIScreen& screen)
         }
         else if (auto* sg = etl::get_if<UISpriteGroup>(&w.data()))
         {
-            OamState* oam = sg->subScreen ? ctx.oamSubPtr : ctx.oamMainPtr;
-            if (oam)
+            const aegis::hal::Screen screenTarget = sg->subScreen ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN;
+            for (std::size_t i = 0; i < maxUISpriteGroupItems; ++i)
             {
-                for (std::size_t i = 0; i < maxUISpriteGroupItems; ++i)
+                if (sg->gfxSlots[i] != nullptr)
                 {
-                    if (sg->gfxSlots[i] != nullptr)
-                    {
-                        oamFreeGfx(oam, sg->gfxSlots[i]);
-                        sg->gfxSlots[i] = nullptr;
-                    }
+                    aegis::hal::freeSpriteGfx(screenTarget, sg->gfxSlots[i]);
+                    sg->gfxSlots[i] = nullptr;
                 }
             }
             sg->activeCount = 0;
             sg->startOamIndex = -1;
         }
     }
-#else
-    (void)ctx;
-#endif
 }
 
 void populateScreenMeta(LoadedUIScreen& screen, const Types::UIScreenDef* def)
@@ -619,10 +594,8 @@ void unloadAllUIScreens(entt::registry& registry)
         }
         ctx->pendingShow.clear();
         ctx->pendingHide.clear();
-#ifdef __NDS__
         ctx->nextOamIndexMain = 0;
         ctx->nextOamIndexSub = 0;
-#endif
     }
 }
 
@@ -698,7 +671,6 @@ void consumeUIKeys(entt::registry& registry, std::uint32_t keyMask)
 
 void clearUIText(entt::registry& registry, bool subScreen)
 {
-#ifdef __NDS__
     if (auto* ctx = registry.ctx().find<UIContext>())
     {
         TextComponent* tc = subScreen ? ctx->textSub : ctx->textMain;
@@ -707,10 +679,6 @@ void clearUIText(entt::registry& registry, bool subScreen)
             tc->clearScreen();
         }
     }
-#else
-    (void)registry;
-    (void)subScreen;
-#endif
 }
 
 void showUIListAlert(UIList& list, etl::string_view message, int durationFrames)

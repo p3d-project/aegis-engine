@@ -10,7 +10,6 @@
 #include "core/Logger.hpp"
 #include <cstdint>
 #include <cstdlib>
-#include <nds.h>
 #include <string>
 #include <string_view>
 #include <type_traits>

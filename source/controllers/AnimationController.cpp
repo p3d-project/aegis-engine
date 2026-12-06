@@ -46,40 +46,23 @@ AnimationController::AnimationController()
 
 AnimationController::~AnimationController()
 {
+    releaseModelDisplayLists();
     unloadTextures();
 }
 
-int AnimationController::textureSizeToEnum(int px)
+void AnimationController::releaseModelDisplayLists()
 {
-    if (px <= 8)
+    for (auto& handles : nodeDlHandles)
     {
-        return TEXTURE_SIZE_8;
+        for (aegis::hal::DisplayListHandle h : handles)
+        {
+            if (h != 0)
+            {
+                aegis::hal::releaseDisplayList(h);
+            }
+        }
     }
-    if (px <= 16)
-    {
-        return TEXTURE_SIZE_16;
-    }
-    if (px <= 32)
-    {
-        return TEXTURE_SIZE_32;
-    }
-    if (px <= 64)
-    {
-        return TEXTURE_SIZE_64;
-    }
-    if (px <= 128)
-    {
-        return TEXTURE_SIZE_128;
-    }
-    if (px <= 256)
-    {
-        return TEXTURE_SIZE_256;
-    }
-    if (px <= 512)
-    {
-        return TEXTURE_SIZE_512;
-    }
-    return TEXTURE_SIZE_1024;
+    nodeDlHandles.clear();
 }
 
 // Identify the compiled model format.
@@ -131,7 +114,9 @@ bool AnimationController::loadModel(const char* filepath)
         fseek(file, (long)(texCount * 72), SEEK_CUR);
     }
 
+    releaseModelDisplayLists();
     modelNodes.resize(numNodes);
+    nodeDlHandles.resize(numNodes);
     rootNodes.clear();
 
     for (uint32_t i = 0; i < numNodes; i++)
@@ -148,9 +133,9 @@ bool AnimationController::loadModel(const char* filepath)
         fread(&pz, sizeof(int32_t), 1, file);
 
         node.parentId = pid;
-        node.pivotX = (v16)px;
-        node.pivotY = (v16)py;
-        node.pivotZ = (v16)pz;
+        node.pivotX = static_cast<int16_t>(px);
+        node.pivotY = static_cast<int16_t>(py);
+        node.pivotZ = static_cast<int16_t>(pz);
 
         if (version == ModelVersion::MDL2)
         {
@@ -175,6 +160,14 @@ bool AnimationController::loadModel(const char* filepath)
                     fread(&sl.displayList[1], sizeof(uint32_t), dlSize, file);
                 }
             }
+            nodeDlHandles[i].resize(subListCount, 0);
+            for (uint32_t s = 0; s < subListCount; s++)
+            {
+                if (node.subLists[s].displayListSize > 0)
+                {
+                    nodeDlHandles[i][s] = aegis::hal::registerDisplayList(node.subLists[s].displayList.data());
+                }
+            }
         }
         else
         {
@@ -192,6 +185,11 @@ bool AnimationController::loadModel(const char* filepath)
                 fread(&sl.displayList[1], sizeof(uint32_t), dlSize, file);
             }
             node.subLists.push_back(sl);
+            nodeDlHandles[i].resize(1, 0);
+            if (dlSize > 0)
+            {
+                nodeDlHandles[i][0] = aegis::hal::registerDisplayList(node.subLists[0].displayList.data());
+            }
         }
 
         if (pid == -1)
@@ -236,7 +234,7 @@ bool AnimationController::loadTextures(
 {
     unloadTextures();
 
-    textureIDs.resize(count, 0);
+    textureIDs.resize(count, -1);
 
     for (int i = 0; i < count; i++)
     {
@@ -245,19 +243,8 @@ bool AnimationController::loadTextures(
             continue;
         }
 
-        glGenTextures(1, &textureIDs[i]);
-        glBindTexture(GL_TEXTURE_2D, textureIDs[i]);
-
-        GL_TEXTURE_TYPE_ENUM fmt = isRGBA[i] ? GL_RGBA : GL_RGB;
-
-        glTexImage2D(GL_TEXTURE_2D,
-                     0,
-                     fmt,
-                     textureSizeToEnum(widths[i]),
-                     textureSizeToEnum(heights[i]),
-                     0,
-                     TEXGEN_TEXCOORD | GL_TEXTURE_WRAP_S | GL_TEXTURE_WRAP_T,
-                     bitmaps[i]);
+        textureIDs[i] = aegis::hal::createTexture3D(
+            static_cast<uint16_t>(widths[i]), static_cast<uint16_t>(heights[i]), bitmaps[i], isRGBA[i], true);
     }
 
     return true;
@@ -303,7 +290,13 @@ void AnimationController::unloadTextures()
         return;
     }
 
-    glDeleteTextures((int)textureIDs.size(), textureIDs.data());
+    for (aegis::hal::TextureHandle tex : textureIDs)
+    {
+        if (tex >= 0)
+        {
+            aegis::hal::destroyTexture3D(tex);
+        }
+    }
     textureIDs.clear();
 }
 
@@ -452,14 +445,9 @@ void AnimationController::render()
     {
         return;
     }
-    glMatrixMode(GL_MODELVIEW);
     for (int rootId : rootNodes)
     {
         renderNode(rootId);
-    }
-    // Wait until the geometry FIFO has consumed all commands.
-    while (GFX_BUSY)
-    {
     }
 }
 
@@ -471,7 +459,7 @@ void AnimationController::renderNode(int nodeId)
         return;
     }
     AnimNode& node = modelNodes[nodeId];
-    glPushMatrix();
+    aegis::hal::pushMatrix3D();
 
     // Apply the current node transform around its pivot.
     if (currentAnimIndex != -1)
@@ -479,18 +467,19 @@ void AnimationController::renderNode(int nodeId)
         AnimTrack& track = animations[currentAnimIndex].nodeTracks[nodeId];
         Keyframe current = getInterpolatedFrame(track, currentFrameFP, nodeId);
 
-        glTranslatef32(node.pivotX + current.posX, node.pivotY + current.posY, node.pivotZ + current.posZ);
-        glRotateZi(current.rotZ);
-        glRotateYi(current.rotY);
-        glRotateXi(current.rotX);
-        glTranslatef32(-node.pivotX, -node.pivotY, -node.pivotZ);
+        aegis::hal::translateRaw3D(node.pivotX + current.posX, node.pivotY + current.posY, node.pivotZ + current.posZ);
+        aegis::hal::rotateZ3D(current.rotZ);
+        aegis::hal::rotateY3D(current.rotY);
+        aegis::hal::rotateX3D(current.rotX);
+        aegis::hal::translateRaw3D(-node.pivotX, -node.pivotY, -node.pivotZ);
     }
 
     // Bind textures only when the sub-list changes texture slots.
     int currentTexSlot = -2; // -2 == "nothing bound yet this node"
 
-    for (SubList& sl : node.subLists)
+    for (std::size_t s = 0; s < node.subLists.size(); ++s)
     {
+        const SubList& sl = node.subLists[s];
         if (sl.displayListSize == 0)
         {
             continue;
@@ -498,17 +487,17 @@ void AnimationController::renderNode(int nodeId)
 
         if (sl.texSlot != currentTexSlot)
         {
-            while (GFX_BUSY)
-            {
-            }
             if (sl.texSlot >= 0 && sl.texSlot < (int)textureIDs.size())
             {
-                glBindTexture(GL_TEXTURE_2D, textureIDs[sl.texSlot]);
+                aegis::hal::bindTexture3D(textureIDs[sl.texSlot]);
             }
             currentTexSlot = sl.texSlot;
         }
 
-        glCallList(sl.displayList.data());
+        if (s < nodeDlHandles[nodeId].size() && nodeDlHandles[nodeId][s] != 0)
+        {
+            aegis::hal::drawDisplayList(nodeDlHandles[nodeId][s]);
+        }
     }
 
     // Render child nodes recursively.
@@ -517,5 +506,5 @@ void AnimationController::renderNode(int nodeId)
         renderNode(childId);
     }
 
-    glPopMatrix(1);
+    aegis::hal::popMatrix3D();
 }

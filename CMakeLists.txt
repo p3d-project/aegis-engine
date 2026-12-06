@@ -8,8 +8,19 @@ option(AE_BUILD_NDS      "Build Nintendo DS engine sources"               ON)
 option(AE_BUILD_DEMO_ROM "Build the standalone Aegis Engine demo NDS ROM" ${PROJECT_IS_TOP_LEVEL})
 option(AE_BUILD_TESTS    "Build host unit tests"                          OFF)
 
+set(AE_PLATFORM "" CACHE STRING "Target HAL platform: NDS, NULL, or SDL2")
+if("${AE_PLATFORM}" STREQUAL "")
+    if(AE_BUILD_NDS)
+        set(AE_PLATFORM "NDS")
+    else()
+        set(AE_PLATFORM "NULL")
+    endif()
+endif()
+string(TOUPPER "${AE_PLATFORM}" AE_PLATFORM_UPPER)
+
 # ---- Dependencies ----
 add_subdirectory(libs/entt EXCLUDE_FROM_ALL)
+add_subdirectory(libs/p3d-qoa EXCLUDE_FROM_ALL)
 
 # ---- Host flatc ----
 # flatc always runs on the build machine, so build it separately from the
@@ -69,12 +80,28 @@ foreach(schema IN LISTS FB_SCHEMAS)
 endforeach()
 add_custom_target(aegis_flatbuffers_gen DEPENDS ${FB_OUTPUTS})
 
-# ---- Engine static library (shared by standalone ROM, host tests, and game subprojects) ----
+# ---- Engine static library (portable across NDS, NULL, and SDL2) ----
 add_library(aegis_engine_lib STATIC
     source/Scene.cpp
+    source/core/Keyboard.cpp
+    source/core/Logger.cpp
+    source/core/Timer.cpp
+    source/utils/IOUtils.cpp
+    source/utils/MathUtils.cpp
+    source/utils/RenderUtils.cpp
+    source/utils/TextUtils.cpp
+    source/controllers/AnimationController.cpp
+    source/controllers/VideoController.cpp
+    source/environment/Environment.cpp
+    source/components/GraphicsComponent.cpp
+    source/components/MovementComponent.cpp
+    source/components/TextComponent.cpp
+    source/systems/AudioSystem.cpp
+    source/systems/CameraSystem.cpp
+    source/systems/TextSystem.cpp
+    source/systems/Systems.cpp
     source/ui/UI.cpp
     source/ui/Widgets.cpp
-    source/utils/MathUtils.cpp
 )
 add_library(aegis::engine ALIAS aegis_engine_lib)
 add_dependencies(aegis_engine_lib aegis_flatbuffers_gen)
@@ -83,6 +110,7 @@ target_compile_features(aegis_engine_lib PUBLIC cxx_std_23)
 target_compile_definitions(aegis_engine_lib PUBLIC
     ENTT_SPARSE_PAGE=256
     ENTT_PACKED_PAGE=256
+    AE_PLATFORM_${AE_PLATFORM_UPPER}=1
 )
 target_include_directories(aegis_engine_lib PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/source"
@@ -91,36 +119,21 @@ target_include_directories(aegis_engine_lib PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/libs/flatbuffers/include"
     "${FB_HDR_DIR}"
 )
-target_link_libraries(aegis_engine_lib PUBLIC EnTT::EnTT)
+target_link_libraries(aegis_engine_lib PUBLIC EnTT::EnTT p3d::qoa)
 
-# ---- NDS engine sources & optional standalone demo ROM ----
-if(AE_BUILD_NDS)
-    add_subdirectory(libs/p3d-qoa EXCLUDE_FROM_ALL)
-
-    # DS-only flags
+# ---- Platform HAL backend selection ----
+if(AE_PLATFORM_UPPER STREQUAL "NDS")
     target_compile_options(aegis_engine_lib PUBLIC
         $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>
     )
-
     target_sources(aegis_engine_lib PRIVATE
-        source/core/Keyboard.cpp
-        source/core/Logger.cpp
-        source/core/Timer.cpp
-        source/utils/IOUtils.cpp
-        source/utils/RenderUtils.cpp
-        source/utils/TextUtils.cpp
-        source/controllers/AnimationController.cpp
-        source/controllers/VideoController.cpp
-        source/environment/Environment.cpp
-        source/components/GraphicsComponent.cpp
-        source/components/MovementComponent.cpp
-        source/components/TextComponent.cpp
-        source/systems/AudioSystem.cpp
-        source/systems/CameraSystem.cpp
-        source/systems/TextSystem.cpp
-        source/systems/Systems.cpp
+        source/platform/nds/SystemNds.cpp
+        source/platform/nds/InputNds.cpp
+        source/platform/nds/AudioNds.cpp
+        source/platform/nds/Display2DNds.cpp
+        source/platform/nds/Renderer3DNds.cpp
     )
-    target_link_libraries(aegis_engine_lib PUBLIC p3d::qoa nds9 mm9)
+    target_link_libraries(aegis_engine_lib PUBLIC nds9 mm9)
 
     if(AE_BUILD_DEMO_ROM)
         add_executable(aegis_engine
@@ -136,6 +149,52 @@ if(AE_BUILD_NDS)
             NITROFS "${FB_DATA_DIR}"
         )
     endif()
+elseif(AE_PLATFORM_UPPER STREQUAL "NULL")
+    target_sources(aegis_engine_lib PRIVATE
+        source/platform/null/SystemNull.cpp
+        source/platform/null/InputNull.cpp
+        source/platform/null/AudioNull.cpp
+        source/platform/null/Display2DNull.cpp
+        source/platform/null/Renderer3DNull.cpp
+    )
+elseif(AE_PLATFORM_UPPER STREQUAL "SDL2")
+    find_package(SDL2 QUIET)
+    if(NOT SDL2_FOUND)
+        include(FetchContent)
+        set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+        set(SDL_STATIC ON CACHE BOOL "" FORCE)
+        set(SDL_TEST OFF CACHE BOOL "" FORCE)
+        FetchContent_Declare(
+            SDL2
+            GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+            GIT_TAG release-2.30.10
+            GIT_SHALLOW TRUE
+        )
+        FetchContent_MakeAvailable(SDL2)
+    endif()
+
+    find_package(OpenGL REQUIRED)
+
+    target_sources(aegis_engine_lib PRIVATE
+        source/platform/sdl2/SystemSdl2.cpp
+        source/platform/sdl2/InputSdl2.cpp
+        source/platform/sdl2/AudioSdl2.cpp
+        source/platform/sdl2/Display2DSdl2.cpp
+        source/platform/sdl2/Renderer3DSdl2.cpp
+    )
+    if(TARGET SDL2::SDL2-static)
+        target_link_libraries(aegis_engine_lib PUBLIC SDL2::SDL2-static OpenGL::GL)
+    elseif(TARGET SDL2::SDL2)
+        target_link_libraries(aegis_engine_lib PUBLIC SDL2::SDL2 OpenGL::GL)
+    else()
+        target_include_directories(aegis_engine_lib PUBLIC ${SDL2_INCLUDE_DIRS})
+        target_link_libraries(aegis_engine_lib PUBLIC ${SDL2_LIBRARIES} OpenGL::GL)
+    endif()
+    if(APPLE)
+        target_compile_definitions(aegis_engine_lib PRIVATE GL_SILENCE_DEPRECATION=1)
+    endif()
+else()
+    message(FATAL_ERROR "Unsupported AE_PLATFORM='${AE_PLATFORM}'. Expected NDS, NULL, or SDL2.")
 endif()
 
 # ---- Host tests ----
