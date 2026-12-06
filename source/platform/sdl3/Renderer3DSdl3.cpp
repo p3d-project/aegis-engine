@@ -522,10 +522,13 @@ void initRenderer3DContext()
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, gColorTex, 0);
 
+    GLint prevRb = 0;
+    glGetIntegerv(GL_RENDERBUFFER_BINDING, &prevRb);
     glGenRenderbuffers(1, &gDepthRb);
     glBindRenderbuffer(GL_RENDERBUFFER, gDepthRb);
     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, kScreenWidth, kScreenHeight);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, gDepthRb);
+    glBindRenderbuffer(GL_RENDERBUFFER, static_cast<GLuint>(prevRb));
     glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
 
     glGenVertexArrays(1, &gBillboardVao);

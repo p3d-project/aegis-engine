@@ -634,6 +634,14 @@ void endFrame()
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     glBindVertexArray(0);
 
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    const GLuint targetRb = static_cast<GLuint>(
+        SDL_GetNumberProperty(SDL_GetWindowProperties(gWindow), SDL_PROP_WINDOW_UIKIT_OPENGL_RENDERBUFFER_NUMBER, 0));
+    if (targetRb != 0)
+    {
+        glBindRenderbuffer(GL_RENDERBUFFER, targetRb);
+    }
+#endif
     SDL_GL_SwapWindow(gWindow);
 #else
     if (gDualWindowMode)
