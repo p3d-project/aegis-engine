@@ -75,6 +75,7 @@ add_library(aegis_engine_lib STATIC
     source/ui/mainMenu.cpp
     source/ui/ui.cpp
     source/ui/widgets.cpp
+    source/utils/MathUtils.cpp
 )
 add_library(aegis::engine ALIAS aegis_engine_lib)
 add_dependencies(aegis_engine_lib aegis_flatbuffers_gen)
@@ -107,7 +108,6 @@ if(AE_BUILD_NDS)
         source/core/logger.cpp
         source/core/timer.cpp
         source/utils/IOUtils.cpp
-        source/utils/MathUtils.cpp
         source/utils/RenderUtils.cpp
         source/utils/TextUtils.cpp
         source/controllers/AnimationController.cpp

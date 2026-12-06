@@ -12,6 +12,7 @@
 #include <array>
 #include <cstdint>
 #include <entt/entt.hpp>
+#include <etl/span.h>
 #include <etl/variant.h>
 #include <etl/vector.h>
 #include <string>
@@ -35,7 +36,9 @@ using UIWidgetData = etl::variant<UIEmpty,
                                   UIProgressBar,
                                   UITouchArea,
                                   UIMenuContainer,
-                                  UIKeyboard>;
+                                  UIKeyboard,
+                                  UISpriteGroup,
+                                  UINameEntry>;
 
 /**
  * @brief Base UI widget class
@@ -121,6 +124,8 @@ class UIWidget
     void onDraw(entt::registry& registry, UITouchArea& widget);
     void onDraw(entt::registry& registry, UIMenuContainer& widget);
     void onDraw(entt::registry& registry, UIKeyboard& widget);
+    void onDraw(entt::registry& registry, UISpriteGroup& widget);
+    void onDraw(entt::registry& registry, UINameEntry& widget);
 };
 
 /**
@@ -144,6 +149,8 @@ struct LoadedUIScreen
     UIWidgetTree tree;
     bool visible = false;
     bool active = false;
+    bool clearTextOnHide = true;
+    std::vector<UISpriteTransform> affineTransforms;
 };
 
 /**
@@ -157,10 +164,13 @@ struct UIContext
 
     std::uint32_t keysDown = 0;
     std::uint32_t keysHeld = 0;
+    std::uint32_t keysConsumed = 0;
+    std::uint32_t frameCount = 0;
     ae::q20_12_t dt = ae::q20_12_t{0};
 
     std::array<int, 2> bgMain = {-1, -1};
     std::array<int, 3> bgSub = {-1, -1, -1};
+    UIWidgetTree* activeDrawingTree = nullptr;
 
 #ifdef __NDS__
     OamState* oamMainPtr = nullptr;
@@ -169,6 +179,8 @@ struct UIContext
     TextComponent* textMain = nullptr;
     TextComponent* textSub = nullptr;
     TextComponent* textSubAlt = nullptr;
+    TextComponent* textSubOptions = nullptr;
+    uint16_t* textSubVideoBuffer = nullptr;
     int nextOamIndexMain = 0;
     int nextOamIndexSub = 0;
 #endif
@@ -190,6 +202,18 @@ void showUIScreen(entt::registry& registry, const std::string& screenName, bool 
 void hideUIScreen(entt::registry& registry, const std::string& screenName, bool deferred = false);
 UIWidget* findUIWidget(entt::registry& registry, const std::string& screenName, const std::string& widgetId);
 UIWidgetTree* getUIScreenTree(entt::registry& registry, const std::string& screenName);
+
+// Input consumption & hardware UI helpers
+void consumeUIKeys(entt::registry& registry, std::uint32_t keyMask);
+void clearUIText(entt::registry& registry, bool subScreen = true);
+void showUIListAlert(UIList& list, etl::string_view message, int durationFrames = 120);
+void setUIScreenSpritePalette(entt::registry& registry, const std::string& screenName, int paletteVariant);
+void setUISpriteGroupItems(entt::registry& registry,
+                           const std::string& screenName,
+                           const std::string& widgetId,
+                           etl::span<const UISpriteGroupItem> items,
+                           bool animateFocus = true);
+void clearUISpriteGroup(entt::registry& registry, const std::string& screenName, const std::string& widgetId);
 
 /**
  * @brief ECS UI system: applies deferred VBlank screen switches, ticks UIAnimators, and draws visible screens.

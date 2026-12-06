@@ -360,24 +360,46 @@ void stopAudio(entt::registry& registry)
     ctx.startFrame = 0;
     ctx.endFrame = 0;
 
-    mmStreamClose();
-    ctx.isAudioRegistered = false;
+    if (ctx.isAudioRegistered)
+    {
+        mmStreamClose();
+        ctx.isAudioRegistered = false;
+    }
 }
 
 void registerSFX(SFXId sfx)
 {
+    if (activeAudioContext != nullptr)
+    {
+        for (SFXId existing : activeAudioContext->loadedSfx)
+        {
+            if (existing == sfx)
+            {
+                return;
+            }
+        }
+        if (!activeAudioContext->loadedSfx.full())
+        {
+            activeAudioContext->loadedSfx.push_back(sfx);
+        }
+    }
     mmLoadEffect((int)sfx);
 }
 
 void playSFX(SFXId sfx, int volume, int panning)
 {
-    mm_sound_effect effect;
+    mmEffectCancelAll();
+    mm_sound_effect effect{};
     effect.id = (int)sfx;
     effect.rate = (int)(1.0f * (1 << 10));
     effect.handle = 0;
-    effect.volume = volume;
-    effect.panning = panning;
-    mmEffectEx(&effect);
+    effect.volume = static_cast<mm_byte>(volume);
+    effect.panning = static_cast<mm_byte>(panning);
+    mm_sfxhand handle = mmEffectEx(&effect);
+    if (handle != 0)
+    {
+        mmEffectRelease(handle);
+    }
 }
 
 void stopSFX()

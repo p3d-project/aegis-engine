@@ -178,6 +178,8 @@ table TileTriggerDef {
   next_scene:string;
   event_id:string;
   event_target:string;
+  prompt_bold:bool = false;
+  prompt_color:int32 = -1;
 }
 
 // NOTE: add new components here. By default, all fields are optional

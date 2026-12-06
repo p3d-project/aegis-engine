@@ -8,6 +8,7 @@
 #include "types/AudioTypes.hpp"
 #include "types/types.hpp"
 #include <entt/entt.hpp>
+#include <etl/vector.h>
 #include <maxmod9.h>
 #include <string>
 
@@ -18,6 +19,7 @@ struct AudioContext
     bool isAudioRegistered = false;
     int startFrame = 0;
     int endFrame = 0;
+    etl::vector<SFXId, 32> loadedSfx;
 };
 
 /**
@@ -67,8 +69,8 @@ void registerSFX(SFXId sfx);
      * @brief Play the specified registered SFX
      *
      * @param sfx the SFX to play
-     * @param volume the volume of the SFX. Range is from 0-127
-     * @param panning the direction to play the sound effect (left to right). The range is 0-127 (64 plays both left and right equally)
+     * @param volume the volume of the SFX. Range is from 0-255
+     * @param panning the direction to play the sound effect (left to right). The range is 0-255 (128 plays both left and right equally)
      */
 void playSFX(SFXId sfx, int volume, int panning);
 

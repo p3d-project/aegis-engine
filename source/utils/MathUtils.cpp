@@ -1,9 +1,12 @@
 #include "MathUtils.hpp"
+#ifdef __NDS__
 #include "core/logger.hpp"
+#endif
 
 namespace aegis::math
 {
 
+#ifdef __NDS__
 ae::q20_12_t div(ae::q20_12_t num, ae::q20_12_t den)
 {
     if (den.raw_value() == 0)
@@ -142,6 +145,7 @@ u32 secondsToSamples(ae::q20_12_t seconds, u32 sampleRate)
     u32 fractionalSamples = static_cast<u32>(fractionalSeconds * sampleRate);
     return (wholeSeconds * sampleRate) + fractionalSamples;
 }
+#endif // __NDS__
 
 ae::q20_12_t clamp(ae::q20_12_t v, ae::q20_12_t lo, ae::q20_12_t hi)
 {

@@ -131,6 +131,8 @@ struct SceneRuntimeContext
     std::string promptWidget;
     std::string activePromptText;
     std::string savedDefaultLabelText;
+    int savedDefaultLabelColor = 236;
+    bool savedDefaultLabelBold = false;
 };
 
 std::string gritBaseName(const char* compiledFileName)
@@ -148,7 +150,7 @@ u32 currentKeysDown(entt::registry& registry)
 {
     if (const auto* uiCtx = registry.ctx().find<UIContext>())
     {
-        return uiCtx->keysDown;
+        return uiCtx->keysDown & ~uiCtx->keysConsumed;
     }
     return keysDown();
 }
@@ -490,16 +492,20 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
     // 1. Hardware display, VRAM, BGs, and OAM
     applySceneGraphicsData(sceneDef->graphics_data(), rt);
 
-    // 2. Bind UIContext handles
+    // 2. Bind UIContext handles (sub BGs ordered 0, 2, 1 matching EnvironmentView LRU slots)
     auto& uiCtx = getOrCreateUIContext(registry);
     uiCtx.bgMain = {rt.bgHandles[0], rt.bgHandles[1]};
-    uiCtx.bgSub = {rt.bgHandles[4], rt.bgHandles[5], rt.bgHandles[7]};
+    uiCtx.bgSub = {rt.bgHandles[4], (rt.bgHandles[6] >= 0) ? rt.bgHandles[6] : rt.bgHandles[5], rt.bgHandles[5]};
     uiCtx.oamMainPtr = &oamMain;
     uiCtx.oamSubPtr = &oamSub;
     uiCtx.graphics = &rt.graphics;
     uiCtx.textMain = nullptr;
     uiCtx.textSub = nullptr;
     uiCtx.textSubAlt = nullptr;
+    uiCtx.textSubOptions = nullptr;
+    uiCtx.textSubVideoBuffer = nullptr;
+    uiCtx.nextOamIndexMain = 0;
+    uiCtx.nextOamIndexSub = 0;
 
     // 3. 3D View, Environment, and Camera
     if (const auto* v3d = sceneDef->view_3d_config())
@@ -613,9 +619,14 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
         if (textCfg->ui_role() == 1)
             uiCtx.textMain = &tc;
         else if (textCfg->ui_role() == 2)
+        {
             uiCtx.textSub = &tc;
+            uiCtx.textSubVideoBuffer = videoBuf;
+        }
         else if (textCfg->ui_role() == 3)
             uiCtx.textSubAlt = &tc;
+        else if (textCfg->ui_role() == 4)
+            uiCtx.textSubOptions = &tc;
     }
 
     int nextMainOamId = 0;
@@ -1467,6 +1478,8 @@ void shutdownSceneHardware(entt::registry& registry)
         uiCtx->textMain = nullptr;
         uiCtx->textSub = nullptr;
         uiCtx->textSubAlt = nullptr;
+        uiCtx->textSubOptions = nullptr;
+        uiCtx->textSubVideoBuffer = nullptr;
     }
 
     unloadScene(registry);
@@ -1657,9 +1670,16 @@ void sceneSystem(entt::registry& registry)
                                     if (!rt.promptShown)
                                     {
                                         rt.savedDefaultLabelText.assign(lbl->text.data(), lbl->text.size());
+                                        rt.savedDefaultLabelColor = lbl->color;
+                                        rt.savedDefaultLabelBold = lbl->bold;
                                     }
                                     lbl->text =
                                         etl::string_view(rt.activePromptText.data(), rt.activePromptText.size());
+                                    if (trig->prompt_color() >= 0)
+                                    {
+                                        lbl->color = trig->prompt_color();
+                                    }
+                                    lbl->bold = trig->prompt_bold();
                                     lbl->dirty = true;
                                 }
                             }
@@ -1692,6 +1712,8 @@ void sceneSystem(entt::registry& registry)
                     if (auto* lbl = etl::get_if<UILabel>(&w->data()))
                     {
                         lbl->text = etl::string_view(rt.savedDefaultLabelText.data(), rt.savedDefaultLabelText.size());
+                        lbl->color = rt.savedDefaultLabelColor;
+                        lbl->bold = rt.savedDefaultLabelBold;
                         lbl->dirty = true;
                     }
                 }

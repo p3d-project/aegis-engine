@@ -4,6 +4,7 @@ add_executable(aegis_engine_test
     test_text_layout.cpp
     test_data_schemas.cpp
     test_ui_screen.cpp
+    test_ui_widgets.cpp
     test_scene_runtime.cpp
 )
 

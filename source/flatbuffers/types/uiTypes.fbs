@@ -14,6 +14,12 @@ table UILabelDef {
   text:string;
   color:int32 = 236;
   sub_screen:bool = true;
+  clear_x:int32 = 0;
+  clear_y:int32 = 0;
+  clear_w:int32 = 0;
+  clear_h:int32 = 0;
+  bold:bool = false;
+  font_role:int32 = 0;
 }
 
 table UIPanelDef {
@@ -26,6 +32,8 @@ table UIImageDef {
   height:int32 = 0;
   sub_screen:bool = false;
   bg_layer:int32 = -1;
+  copy_to_sprite_palette:bool = false;
+  alt_asset_path:string;
 }
 
 table UISpriteDef {
@@ -38,6 +46,20 @@ table UISpriteDef {
   sprite_size:int32 = 64;
   color_format:int32 = 16;
   sub_screen:bool = true;
+  sprite_width:int32 = 0;
+  sprite_height:int32 = 0;
+  palette_slot:int32 = 0;
+  copy_palette:bool = false;
+  alt_palette_path:string;
+  affine_index:int32 = -1;
+  size_double:bool = false;
+  mosaic:bool = false;
+}
+
+table UISpriteGroupDef {
+  palette_slot:int32 = 1;
+  sub_screen:bool = true;
+  max_sprites:int32 = 12;
 }
 
 table UITextBoxDef {
@@ -54,6 +76,9 @@ table UITextBoxDef {
   hyphenate:bool = false;
   sub_screen:bool = true;
   use_alt_font:bool = false;
+  bold:bool = false;
+  font_role:int32 = 0;
+  clear_before_draw:bool = true;
 }
 
 table UIListDef {
@@ -64,6 +89,19 @@ table UIListDef {
   color:int32 = 236;
   selected_color:int32 = 237;
   sub_screen:bool = true;
+  font_role:int32 = 0;
+  clear_width:int32 = 256;
+  clear_before_draw:bool = true;
+  slide_anim:bool = false;
+  slide_from_x:int32 = -8;
+  slide_duration_ms:int32 = 140;
+  header_text:string;
+  blink_header:bool = false;
+  move_sfx_id:int32 = -1;
+  select_sfx_id:int32 = -1;
+  cancel_sfx_id:int32 = -1;
+  selected_prefix:string;
+  unselected_prefix:string;
 }
 
 table UIKeyboardDef {
@@ -71,6 +109,13 @@ table UIKeyboardDef {
   shift_bg_path:string;
   caps_bg_path:string;
   max_length:int32 = 12;
+}
+
+table UINameEntryDef {
+  bg_widget_id:string;
+  touch_sfx_id:int32 = -1;
+  cursor_color:int32 = 243;
+  text_color:int32 = 236;
 }
 
 table UIProgressBarDef {
@@ -86,6 +131,7 @@ table UITouchAreaDef {
   width:int32 = 0;
   height:int32 = 0;
   action_id:string;
+  touch_sfx_id:int32 = -1;
 }
 
 table UIMenuContainerDef {
@@ -105,7 +151,15 @@ union UIWidgetKind {
   UIProgressBarDef,
   UITouchAreaDef,
   UIMenuContainerDef,
-  UIKeyboardDef
+  UIKeyboardDef,
+  UISpriteGroupDef,
+  UINameEntryDef
+}
+
+table UISpriteTransformDef {
+  angle:int32 = 0;
+  sx:int32 = 256;
+  sy:int32 = 256;
 }
 
 table UIWidgetDef {
@@ -121,6 +175,8 @@ table UIWidgetDef {
 table UIScreenDef {
   name:string;
   root:UIWidgetDef;
+  clear_text_on_hide:bool = true;
+  affine_transforms:[UISpriteTransformDef];
 }
 
 root_type UIScreenDef;
