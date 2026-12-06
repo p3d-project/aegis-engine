@@ -5,7 +5,7 @@
  */
 
 #include "MovementComponent.hpp"
-#include "core/logger.hpp"
+#include "core/Logger.hpp"
 #include <cstdint>
 
 // TODO: decouple camera with movement (so that movement can be used by other entities) (make a seperate component?)

@@ -1,5 +1,5 @@
 /**
- * @file logger.hpp
+ * @file Logger.hpp
  * @brief Util to handle error logging
  * @author Taha Rashid (TheBossT910 / thebosst)
  */

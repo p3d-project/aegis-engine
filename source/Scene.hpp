@@ -1,5 +1,5 @@
 /**
- * @file    scene.hpp
+ * @file    Scene.hpp
  * @brief   Defines Aegis Engine 2 data-driven scene loading, transitions, and events
  * @author  Taha Rashid (TheBossT910 / thebosst)
  **/

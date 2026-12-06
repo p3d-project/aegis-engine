@@ -1,13 +1,13 @@
 #include <cstdint>
 /**
- * @file    widgets.cpp
+ * @file    Widgets.cpp
  * @brief   Hardware-backed NDS 2D BG/OAM/TextComponent widget rendering + host test support
  * @author  Taha Rashid (TheBossT910 / thebosst)
  **/
 
+#include "UI.hpp"
 #include "components_generated.h"
-#include "types/uiTypes.hpp"
-#include "ui.hpp"
+#include "types/UITypes.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <string>
@@ -15,7 +15,7 @@
 #ifdef __NDS__
 #include "components/GraphicsComponent.hpp"
 #include "components/TextComponent.hpp"
-#include "core/keyboard.hpp"
+#include "core/Keyboard.hpp"
 #include "systems/AudioSystem.hpp"
 #include "utils/RenderUtils.hpp"
 #include "utils/TextUtils.hpp"

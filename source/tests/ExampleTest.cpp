@@ -5,9 +5,9 @@
 #include <flatbuffers/flatbuffers.h>
 #include <vector>
 
+#include "Scene.hpp"
 #include "components_generated.h"
-#include "scene.hpp"
-#include "types/types.hpp"
+#include "types/Types.hpp"
 
 TEST(EnTTSubmoduleTest, RegistryStoresComponent)
 {

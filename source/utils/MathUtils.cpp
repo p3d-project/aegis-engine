@@ -7,7 +7,7 @@
 #include "MathUtils.hpp"
 #include <cstdint>
 #ifdef __NDS__
-#include "core/logger.hpp"
+#include "core/Logger.hpp"
 #endif
 
 namespace aegis::math

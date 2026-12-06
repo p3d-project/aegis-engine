@@ -1,5 +1,5 @@
 /**
- * @file    uiTypes.hpp
+ * @file    UITypes.hpp
  * @brief   Defines UI widget data structs
  * @author  Taha Rashid (TheBossT910 / thebosst)
 **/

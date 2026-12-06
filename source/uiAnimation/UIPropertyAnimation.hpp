@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "core/geometry.hpp"
+#include "core/Geometry.hpp"
 #include "uiAnimation/UIAnimated.hpp"
 #include "uiAnimation/UIAnimation.hpp"
 #include "uiAnimation/UIAnimationHandle.hpp"

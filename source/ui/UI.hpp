@@ -1,13 +1,13 @@
 /**
- * @file    ui.hpp
+ * @file    UI.hpp
  * @brief   Defines UIWidget, UIWidgetTree, UIContext, and data-driven UI lifecycle.
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
 #pragma once
 
-#include "types/types.hpp"
-#include "types/uiTypes.hpp"
+#include "types/Types.hpp"
+#include "types/UITypes.hpp"
 #include "uiAnimation/UIAnimator.hpp"
 #include "uiTypes_generated.h"
 #include <array>

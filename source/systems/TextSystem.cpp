@@ -6,7 +6,7 @@
 
 #include "TextSystem.hpp"
 #include "TextLayout.hpp"
-#include "core/logger.hpp"
+#include "core/Logger.hpp"
 #include <cstdint>
 
 #include <algorithm>

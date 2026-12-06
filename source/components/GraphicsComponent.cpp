@@ -5,7 +5,7 @@
  */
 
 #include "GraphicsComponent.hpp"
-#include "core/logger.hpp"
+#include "core/Logger.hpp"
 #include <algorithm>
 
 void GraphicsComponent::destroy()

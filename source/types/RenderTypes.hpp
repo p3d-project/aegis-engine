@@ -6,8 +6,8 @@
 
 #pragma once
 
-#include "types/ndsTypes.hpp"
-#include "types/types.hpp"
+#include "types/NdsTypes.hpp"
+#include "types/Types.hpp"
 #include <fpm/fixed.hpp>
 
 #include <nds.h>

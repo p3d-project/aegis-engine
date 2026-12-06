@@ -5,7 +5,7 @@
  */
 
 #include "Environment.hpp"
-#include "core/logger.hpp"
+#include "core/Logger.hpp"
 #include "utils/IOUtils.hpp"
 #include <cstdint>
 #include <math.h>

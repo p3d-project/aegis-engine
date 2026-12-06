@@ -5,7 +5,7 @@
  */
 
 #include "VideoController.hpp"
-#include "core/logger.hpp"
+#include "core/Logger.hpp"
 #include "systems/AudioSystem.hpp"
 #include "utils/IOUtils.hpp"
 #include <cstdint>

@@ -1,14 +1,14 @@
 /**
- * @file migrationSmokeTest.cpp
+ * @file MigrationSmokeTest.cpp
  * @brief Host-side smoke tests for platform-independent migrated Aegis Engine 2 types & utilities.
  */
 
-#include "core/geometry.hpp"
-#include "scene.hpp"
+#include "Scene.hpp"
+#include "core/Geometry.hpp"
 #include "scenes_generated.h"
 #include "types/CameraTypes.hpp"
 #include "types/SaveTypes.hpp"
-#include "types/uiTypes.hpp"
+#include "types/UITypes.hpp"
 
 #include <entt/entt.hpp>
 #include <flatbuffers/flatbuffers.h>

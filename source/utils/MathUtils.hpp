@@ -6,8 +6,8 @@
  */
 
 #pragma once
-#include "types/ndsTypes.hpp"
-#include "types/types.hpp"
+#include "types/NdsTypes.hpp"
+#include "types/Types.hpp"
 #include <math.h>
 #ifdef __NDS__
 #include <nds/arm9/math.h>

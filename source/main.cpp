@@ -4,9 +4,9 @@
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
-#include "scene.hpp"
-#include "systems/systems.hpp"
-#include "ui/ui.hpp"
+#include "Scene.hpp"
+#include "systems/Systems.hpp"
+#include "ui/UI.hpp"
 #include <entt/entt.hpp>
 #include <etl/string_view.h>
 #include <filesystem.h>

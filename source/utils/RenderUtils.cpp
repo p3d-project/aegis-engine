@@ -5,7 +5,7 @@
  */
 
 #include "RenderUtils.hpp"
-#include "core/logger.hpp"
+#include "core/Logger.hpp"
 #include <nds.h>
 #include <string>
 

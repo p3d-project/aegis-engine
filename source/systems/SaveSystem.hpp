@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "core/logger.hpp"
+#include "core/Logger.hpp"
 #include "types/SaveTypes.hpp"
 #include "utils/IOUtils.hpp"
 

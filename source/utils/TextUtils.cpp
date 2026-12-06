@@ -5,7 +5,7 @@
  */
 
 #include "TextUtils.hpp"
-#include "core/logger.hpp"
+#include "core/Logger.hpp"
 #include <sstream>
 
 namespace aegis::text

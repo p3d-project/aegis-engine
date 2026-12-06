@@ -11,7 +11,7 @@
 #pragma once
 #include <cstdint>
 
-#include "core/geometry.hpp"
+#include "core/Geometry.hpp"
 #include "types/CameraTypes.hpp"
 #include "types/MovementTypes.hpp"
 #include "utils/MathUtils.hpp"

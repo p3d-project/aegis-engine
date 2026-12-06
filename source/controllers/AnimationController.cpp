@@ -5,7 +5,7 @@
  */
 
 #include "controllers/AnimationController.hpp"
-#include "core/logger.hpp"
+#include "core/Logger.hpp"
 #include <cstdint>
 #include <memory>
 #include <stdio.h>

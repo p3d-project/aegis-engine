@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "types/types.hpp"
+#include "types/Types.hpp"
 
 /**
  * @brief How an animation behaves after reaching its end.

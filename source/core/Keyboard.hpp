@@ -1,5 +1,5 @@
 /**
- * @file keyboard.hpp
+ * @file Keyboard.hpp
  * @author Gregory Munro (ggmini)
  * @brief Acts as an onscreen keyboard and converts touch inputs into characters
  */

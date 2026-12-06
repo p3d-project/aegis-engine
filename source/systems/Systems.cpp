@@ -1,27 +1,27 @@
 #include <cstdint>
 /**
- * @file    systems.cpp
+ * @file    Systems.cpp
  * @brief   Aegis Engine 2 core ECS systems & data-driven scene runtime (Nintendo DS / BlocksDS)
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
+#include "Scene.hpp"
+#include "Systems.hpp"
 #include "components/GraphicsComponent.hpp"
 #include "components/MovementComponent.hpp"
 #include "components/TextComponent.hpp"
 #include "components_generated.h"
 #include "controllers/AnimationController.hpp"
 #include "controllers/VideoController.hpp"
-#include "core/logger.hpp"
-#include "core/timer.hpp"
+#include "core/Logger.hpp"
+#include "core/Timer.hpp"
 #include "environment/Environment.hpp"
 #include "mapTypes_generated.h"
 #include "modelMeta_generated.h"
-#include "scene.hpp"
 #include "scenes_generated.h"
-#include "systems.hpp"
 #include "systems/AudioSystem.hpp"
 #include "systems/CameraSystem.hpp"
-#include "ui/ui.hpp"
+#include "ui/UI.hpp"
 #include "utils/FlatBufferLoader.hpp"
 #include "utils/IOUtils.hpp"
 #include "utils/MathUtils.hpp"

@@ -6,8 +6,8 @@
 
 #pragma once
 
-#include "types/ndsTypes.hpp"
-#include "types/types.hpp"
+#include "types/NdsTypes.hpp"
+#include "types/Types.hpp"
 #include <nds.h>
 
 struct EnvironmentTexture

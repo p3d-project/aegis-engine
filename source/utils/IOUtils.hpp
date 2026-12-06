@@ -7,7 +7,7 @@
  */
 
 #pragma once
-#include "core/logger.hpp"
+#include "core/Logger.hpp"
 #include <cstdint>
 #include <cstdlib>
 #include <nds.h>

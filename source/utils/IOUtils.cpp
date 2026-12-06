@@ -5,7 +5,7 @@
  */
 
 #include "IOUtils.hpp"
-#include "core/logger.hpp"
+#include "core/Logger.hpp"
 #include <cstdint>
 
 namespace aegis::io

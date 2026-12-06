@@ -7,9 +7,9 @@
 #pragma once
 #include "modelMeta_generated.h"
 #include "types/AnimationTypes.hpp"
-#include "types/ndsTypes.hpp"
+#include "types/NdsTypes.hpp"
 
-#include "types/types.hpp"
+#include "types/Types.hpp"
 #include <nds.h>
 #include <vector>
 

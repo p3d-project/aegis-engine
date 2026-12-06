@@ -1,11 +1,11 @@
 #include <cstdint>
 /**
- * @file    ui.cpp
+ * @file    UI.cpp
  * @brief   UI implementation, hardware screen lifecycle & FlatBuffers UIScreenDef loader
  * @author  Taha Rashid (TheBossT910 / thebosst)
  **/
 
-#include "ui.hpp"
+#include "UI.hpp"
 #include "utils/FlatBufferLoader.hpp"
 #include <cstdio>
 #include <utility>

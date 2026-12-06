@@ -1,11 +1,11 @@
 /**
- * @file timer.hpp
+ * @file Timer.hpp
  * @brief Timer util to track if a duration has passed.
  * @author Nolan Kolb (TrueGiles / themoonwalker8692)
  */
 
 #pragma once
-#include "types/types.hpp"
+#include "types/Types.hpp"
 #include <cstdint>
 
 void setTimerFrameSource(const volatile int32_t* frameSource);

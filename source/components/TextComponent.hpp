@@ -9,7 +9,7 @@
 #pragma once
 #include "systems/TextSystem.hpp"
 #include "types/TextTypes.hpp"
-#include "types/types.hpp"
+#include "types/Types.hpp"
 #include "utils/TextUtils.hpp"
 
 #include <memory>

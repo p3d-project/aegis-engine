@@ -9,8 +9,8 @@
 
 #include "types/CameraTypes.hpp"
 #include "types/MovementTypes.hpp"
-#include "types/ndsTypes.hpp"
-#include "types/types.hpp"
+#include "types/NdsTypes.hpp"
+#include "types/Types.hpp"
 
 #include "controllers/AnimationController.hpp"
 #include "systems/CameraSystem.hpp"

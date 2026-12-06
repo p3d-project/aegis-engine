@@ -6,7 +6,7 @@
 
 #define QOA_IMPLEMENTATION
 #include "AudioSystem.hpp"
-#include "core/logger.hpp"
+#include "core/Logger.hpp"
 #include "utils/MathUtils.hpp"
 
 #include <cstring>

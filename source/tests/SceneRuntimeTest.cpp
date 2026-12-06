@@ -1,9 +1,9 @@
 /**
- * @file test_scene_runtime.cpp
+ * @file SceneRuntimeTest.cpp
  * @brief Host unit tests for extended Aegis Engine 2 Scenes::SceneDef schema, transitions, and event queue.
  */
 
-#include "scene.hpp"
+#include "Scene.hpp"
 #include "scenes_generated.h"
 
 #include <entt/entt.hpp>

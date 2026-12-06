@@ -8,7 +8,7 @@
 #pragma once
 
 #include "types/GraphicsTypes.hpp"
-#include "types/types.hpp"
+#include "types/Types.hpp"
 #include "utils/IOUtils.hpp"
 
 #include <etl/vector.h>

@@ -6,7 +6,7 @@
 
 #pragma once
 #include "types/AudioTypes.hpp"
-#include "types/types.hpp"
+#include "types/Types.hpp"
 #include <entt/entt.hpp>
 #include <etl/vector.h>
 #include <maxmod9.h>

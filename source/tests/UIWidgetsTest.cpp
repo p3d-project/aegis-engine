@@ -1,4 +1,4 @@
-#include "ui/ui.hpp"
+#include "ui/UI.hpp"
 
 #include <gtest/gtest.h>
 

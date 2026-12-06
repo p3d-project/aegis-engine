@@ -5,9 +5,9 @@
  */
 
 #include "TextComponent.hpp"
-#include "core/logger.hpp"
-#include "types/ndsTypes.hpp"
-#include "types/types.hpp"
+#include "core/Logger.hpp"
+#include "types/NdsTypes.hpp"
+#include "types/Types.hpp"
 #include <algorithm>
 
 void TextComponent::update(ae::q20_12_t)

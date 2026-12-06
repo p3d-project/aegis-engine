@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "core/geometry.hpp"
+#include "core/Geometry.hpp"
 
 /**
  * @brief Static helpers for common on-screen coordinates.

@@ -1,7 +1,7 @@
 #pragma once
 
 /**
- * @file    types.hpp
+ * @file    Types.hpp
  * @brief   Defines engine-wide types
  * @author  ...
  */

@@ -1,10 +1,10 @@
 /**
- * @file    scene.cpp
+ * @file    Scene.cpp
  * @brief   Aegis Engine 2 data-driven FlatBuffers scene loader & event queue
  * @author  Taha Rashid (TheBossT910 / thebosst)
  **/
 
-#include "scene.hpp"
+#include "Scene.hpp"
 #include "components_generated.h"
 #include <cstdint>
 #include <cstdio>
