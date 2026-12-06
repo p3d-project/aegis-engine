@@ -31,6 +31,7 @@ SDL_GLContext gGlContext = nullptr;
 GLuint gDefaultFramebuffer = 0;
 GLuint gPresentProgram = 0;
 GLuint gPresentVao = 0;
+GLuint gPresentVbo = 0;
 GLuint gScreenTextures[2] = {0, 0};
 #else
 SDL_Window* gWindowBot = nullptr;
@@ -51,22 +52,12 @@ int gWindowH = sdl3::kScreenHeight * 4;
 #if AE_USE_GLES3
 constexpr const char* kPresentVertSrc = R"(#version 300 es
 precision highp float;
+layout(location = 0) in vec2 aPos;
+layout(location = 1) in vec2 aUv;
 out vec2 vUv;
 void main() {
-    const vec2 pos[4] = vec2[](
-        vec2(-1.0,  1.0),
-        vec2( 1.0,  1.0),
-        vec2(-1.0, -1.0),
-        vec2( 1.0, -1.0)
-    );
-    const vec2 uv[4] = vec2[](
-        vec2(0.0, 0.0),
-        vec2(1.0, 0.0),
-        vec2(0.0, 1.0),
-        vec2(1.0, 1.0)
-    );
-    gl_Position = vec4(pos[gl_VertexID], 0.0, 1.0);
-    vUv = uv[gl_VertexID];
+    gl_Position = vec4(aPos, 0.0, 1.0);
+    vUv = aUv;
 }
 )";
 
@@ -86,22 +77,12 @@ void main() {
 )";
 #else
 constexpr const char* kPresentVertSrc = R"(#version 330 core
+layout(location = 0) in vec2 aPos;
+layout(location = 1) in vec2 aUv;
 out vec2 vUv;
 void main() {
-    const vec2 pos[4] = vec2[](
-        vec2(-1.0,  1.0),
-        vec2( 1.0,  1.0),
-        vec2(-1.0, -1.0),
-        vec2( 1.0, -1.0)
-    );
-    const vec2 uv[4] = vec2[](
-        vec2(0.0, 0.0),
-        vec2(1.0, 0.0),
-        vec2(0.0, 1.0),
-        vec2(1.0, 1.0)
-    );
-    gl_Position = vec4(pos[gl_VertexID], 0.0, 1.0);
-    vUv = uv[gl_VertexID];
+    gl_Position = vec4(aPos, 0.0, 1.0);
+    vUv = aUv;
 }
 )";
 
@@ -148,6 +129,35 @@ void initPresentPipeline()
     glDeleteShader(fs);
 
     glGenVertexArrays(1, &gPresentVao);
+    glGenBuffers(1, &gPresentVbo);
+    static constexpr float kQuadVerts[16] = {
+        -1.0f,
+        1.0f,
+        0.0f,
+        0.0f,
+        1.0f,
+        1.0f,
+        1.0f,
+        0.0f,
+        -1.0f,
+        -1.0f,
+        0.0f,
+        1.0f,
+        1.0f,
+        -1.0f,
+        1.0f,
+        1.0f,
+    };
+    glBindVertexArray(gPresentVao);
+    glBindBuffer(GL_ARRAY_BUFFER, gPresentVbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(kQuadVerts), kQuadVerts, GL_STATIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(0));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+
     glGenTextures(2, gScreenTextures);
     for (int i = 0; i < 2; ++i)
     {
@@ -474,6 +484,11 @@ void shutdownSystem()
         gScreenTextures[0] = 0;
         gScreenTextures[1] = 0;
     }
+    if (gPresentVbo != 0)
+    {
+        glDeleteBuffers(1, &gPresentVbo);
+        gPresentVbo = 0;
+    }
     if (gPresentVao != 0)
     {
         glDeleteVertexArrays(1, &gPresentVao);
@@ -590,7 +605,13 @@ void endFrame()
     int drawableH = gWindowH;
     SDL_GetWindowSizeInPixels(gWindow, &drawableW, &drawableH);
 
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    const GLuint targetFbo = static_cast<GLuint>(SDL_GetNumberProperty(
+        SDL_GetWindowProperties(gWindow), SDL_PROP_WINDOW_UIKIT_OPENGL_FRAMEBUFFER_NUMBER, gDefaultFramebuffer));
+    glBindFramebuffer(GL_FRAMEBUFFER, targetFbo);
+#else
     glBindFramebuffer(GL_FRAMEBUFFER, gDefaultFramebuffer);
+#endif
     glViewport(0, 0, drawableW, drawableH);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
