@@ -36,10 +36,10 @@ void cleanup3DView();
      * @brief Uploads a texture to the GPU.
      *
      * @param textureID The ID of the texture to upload.
-     * @param texType The type of the texture to upload (i.e. RGB16, RGBA, ...).
+     * @param isRGBA True for RGBA16 format, false for RGB16 format.
      * @param sizeX The width of the texture in pixels.
      * @param sizeY The height of the texture in pixels.
-     * @param param The parameters of the texture.
+     * @param wrapRepeat True to repeat texture coordinates, false to clamp.
      * @param bitmap Pointer to the texture data to load.
      * @return True if the texture was successfully uploaded, false otherwise.
      *

@@ -29,7 +29,7 @@ void cleanup3DView()
     aegis::hal::shutdown3D();
 }
 
-bool uploadTexture(int& textureID, bool isRGBA, const int sizeX, const int sizeY, bool wrapRepeat, const void* texture)
+bool uploadTexture(int& textureID, bool isRGBA, const int sizeX, const int sizeY, bool wrapRepeat, const void* bitmap)
 {
     if (bitmap == nullptr)
     {
@@ -48,7 +48,7 @@ bool uploadTexture(int& textureID, bool isRGBA, const int sizeX, const int sizeY
     }
 
     textureID = aegis::hal::createTexture3D(
-        static_cast<uint16_t>(sizeX), static_cast<uint16_t>(sizeY), texture, isRGBA, wrapRepeat);
+        static_cast<uint16_t>(sizeX), static_cast<uint16_t>(sizeY), bitmap, isRGBA, wrapRepeat);
     if (textureID < 0)
     {
         logMessage(LogSeverity::ERROR, "createTexture3D failed to upload texture");
