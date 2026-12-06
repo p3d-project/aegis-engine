@@ -15,6 +15,9 @@
 #include "core/Logger.hpp"
 #include "core/Timer.hpp"
 #include "environment/Environment.hpp"
+#include "hal/Display2D.hpp"
+#include "hal/Input.hpp"
+#include "hal/Renderer3D.hpp"
 #include "mapTypes_generated.h"
 #include "modelMeta_generated.h"
 #include "scenes_generated.h"
@@ -27,47 +30,18 @@
 #include "utils/RenderUtils.hpp"
 
 #include <array>
+#include <cinttypes>
 #include <cstdint>
-#include <nds.h>
+#include <cstdio>
 #include <string>
 #include <vector>
 
 namespace
 {
-// Verify FlatBuffers Nds enums match BlocksDS libnds values at compile time.
-static_assert(static_cast<int32_t>(Nds::VideoMode_MODE_0_2D) == static_cast<int32_t>(MODE_0_2D));
-static_assert(static_cast<int32_t>(Nds::VideoMode_MODE_5_2D) == static_cast<int32_t>(MODE_5_2D));
-static_assert(static_cast<int32_t>(Nds::VideoMode_MODE_0_3D) == static_cast<int32_t>(MODE_0_3D));
-static_assert(static_cast<int32_t>(Nds::VideoMode_MODE_5_3D) == static_cast<int32_t>(MODE_5_3D));
-static_assert(static_cast<uint32_t>(Nds::DisplayFlags_BG0_ACTIVE) == static_cast<uint32_t>(DISPLAY_BG0_ACTIVE));
-static_assert(static_cast<uint32_t>(Nds::DisplayFlags_BG3_ACTIVE) == static_cast<uint32_t>(DISPLAY_BG3_ACTIVE));
-static_assert(static_cast<uint32_t>(Nds::DisplayFlags_SPR_ACTIVE) == static_cast<uint32_t>(DISPLAY_SPR_ACTIVE));
-static_assert(static_cast<int32_t>(Nds::VramBankA_MAIN_BG) == static_cast<int32_t>(VRAM_A_MAIN_BG));
-static_assert(static_cast<int32_t>(Nds::VramBankA_TEXTURE) == static_cast<int32_t>(VRAM_A_TEXTURE));
-static_assert(static_cast<int32_t>(Nds::VramBankB_MAIN_BG) == static_cast<int32_t>(VRAM_B_MAIN_BG));
-static_assert(static_cast<int32_t>(Nds::VramBankC_SUB_BG) == static_cast<int32_t>(VRAM_C_SUB_BG));
-static_assert(static_cast<int32_t>(Nds::VramBankD_SUB_SPRITE) == static_cast<int32_t>(VRAM_D_SUB_SPRITE));
-static_assert(static_cast<int32_t>(Nds::VramBankE_BG_EXT_PALETTE) == static_cast<int32_t>(VRAM_E_BG_EXT_PALETTE));
-static_assert(static_cast<int32_t>(Nds::VramBankH_SUB_BG) == static_cast<int32_t>(VRAM_H_SUB_BG));
-static_assert(static_cast<int32_t>(Nds::VramBankI_SUB_SPRITE) == static_cast<int32_t>(VRAM_I_SUB_SPRITE));
-static_assert(static_cast<int32_t>(Nds::BgType_Bmp16) == static_cast<int32_t>(BgType_Bmp16));
-static_assert(static_cast<int32_t>(Nds::BgSize_T_256x256) == static_cast<int32_t>(BgSize_T_256x256));
-static_assert(static_cast<int32_t>(Nds::BgSize_B8_256x256) == static_cast<int32_t>(BgSize_B8_256x256));
-static_assert(static_cast<int32_t>(Nds::BgSize_B16_256x256) == static_cast<int32_t>(BgSize_B16_256x256));
-static_assert(static_cast<int32_t>(Nds::OamMapping_Mapping_1D_128) == static_cast<int32_t>(SpriteMapping_1D_128));
-static_assert(static_cast<int32_t>(Nds::SpriteSizeMode_Size_64x64) == static_cast<int32_t>(SpriteSize_64x64));
-static_assert(static_cast<int32_t>(Nds::SpriteColorMode_Color_256) == static_cast<int32_t>(SpriteColorFormat_256Color));
-static_assert(static_cast<uint16_t>(Nds::BlendFlags_BLEND_ALPHA) == static_cast<uint16_t>(BLEND_ALPHA));
-static_assert(static_cast<uint16_t>(Nds::BlendFlags_BG2_SRC) == static_cast<uint16_t>(BLEND_SRC_BG2));
-static_assert(static_cast<uint16_t>(Nds::BlendFlags_BACKDROP_DST) == static_cast<uint16_t>(BLEND_DST_BACKDROP));
-static_assert(static_cast<uint32_t>(Nds::KeyFlags_KEY_A) == static_cast<uint32_t>(KEY_A));
-static_assert(static_cast<uint32_t>(Nds::KeyFlags_KEY_TOUCH) == static_cast<uint32_t>(KEY_TOUCH));
-static_assert(2031744u == ((31u << 16) | static_cast<uint32_t>(POLY_CULL_BACK)));
-
 struct AllocatedSprite
 {
     const Types::SpriteConfig* cfg = nullptr;
-    uint16_t* gfx = nullptr;
+    aegis::hal::SpriteGfxHandle gfx = nullptr;
     int oamId = 0;
     bool subScreen = false;
     bool revealed = false;
@@ -143,7 +117,7 @@ uint32_t currentKeysDown(entt::registry& registry)
     {
         return uiCtx->keysDown & ~uiCtx->keysConsumed;
     }
-    return keysDown();
+    return aegis::hal::keysDown();
 }
 
 uint32_t currentKeysHeld(entt::registry& registry)
@@ -152,7 +126,7 @@ uint32_t currentKeysHeld(entt::registry& registry)
     {
         return uiCtx->keysHeld;
     }
-    return keysHeld();
+    return aegis::hal::keysHeld();
 }
 
 CameraSystem& getOrCreateCamera(entt::registry& registry)
@@ -163,52 +137,19 @@ CameraSystem& getOrCreateCamera(entt::registry& registry)
 
 void resetHardwareRegistersAndVram(SceneRuntimeContext& rt)
 {
-    setBrightness(3, -16);
-
-    REG_BLDCNT = 0;
-    REG_BLDCNT_SUB = 0;
-    REG_BLDALPHA = 0;
-    REG_BLDALPHA_SUB = 0;
-
-    bgExtPaletteDisable();
-    bgExtPaletteDisableSub();
-
-    setBackdropColor(RGB15(0, 0, 0));
-    setBackdropColorSub(RGB15(0, 0, 0));
-
     for (auto& sp : rt.sprites)
     {
         if (sp.gfx != nullptr)
         {
-            oamFreeGfx(sp.subScreen ? &oamSub : &oamMain, sp.gfx);
+            aegis::hal::freeSpriteGfx(sp.subScreen ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN, sp.gfx);
             sp.gfx = nullptr;
         }
     }
     rt.sprites.clear();
-
-    oamClear(&oamMain, 0, 0);
-    oamClear(&oamSub, 0, 0);
-
-    vramSetPrimaryBanks(VRAM_A_LCD, VRAM_B_LCD, VRAM_C_LCD, VRAM_D_LCD);
-    vramSetBanks_EFG(VRAM_E_LCD, VRAM_F_LCD, VRAM_G_LCD);
-    vramSetBankH(VRAM_H_LCD);
-    vramSetBankI(VRAM_I_LCD);
-
-    dmaFillHalfWords(0, VRAM_A, 0x20000);
-    dmaFillHalfWords(0, VRAM_B, 0x20000);
-    dmaFillHalfWords(0, VRAM_C, 0x20000);
-    dmaFillHalfWords(0, VRAM_D, 0x20000);
-    dmaFillHalfWords(0, VRAM_E, 0x10000);
-    dmaFillHalfWords(0, VRAM_H, 0x08000);
-    dmaFillHalfWords(0, VRAM_I, 0x04000);
+    aegis::hal::resetDisplay2D();
 }
 
-void applySingleBgConfig(const Scenes::BgInitConfig* bgCfg,
-                         bool isSub,
-                         int handle,
-                         GraphicsComponent& graphics,
-                         Nds::VramBankE targetBankE,
-                         Nds::VramBankH targetBankH)
+void applySingleBgConfig(const Scenes::BgInitConfig* bgCfg, bool isSub, int handle, GraphicsComponent& graphics)
 {
     if (!bgCfg || handle < 0)
     {
@@ -217,7 +158,7 @@ void applySingleBgConfig(const Scenes::BgInitConfig* bgCfg,
 
     if (bgCfg->clear_map_bytes() > 0)
     {
-        dmaFillHalfWords(0, bgGetMapPtr(handle), static_cast<uint32_t>(bgCfg->clear_map_bytes()));
+        aegis::hal::clearBgMap(handle, static_cast<uint32_t>(bgCfg->clear_map_bytes()));
     }
 
     if (bgCfg->asset_path() && bgCfg->asset_path()->size() > 0)
@@ -225,47 +166,29 @@ void applySingleBgConfig(const Scenes::BgInitConfig* bgCfg,
         GraphicAsset asset = graphics.loadGraphic(bgCfg->asset_path()->str());
         if (asset.tiles != nullptr && asset.tilesLen > 0)
         {
-            dmaCopy(asset.tiles, bgGetGfxPtr(handle), asset.tilesLen);
+            aegis::hal::uploadBgTiles(handle, asset.tiles, asset.tilesLen);
         }
         if (asset.map != nullptr && asset.mapLen > 0)
         {
-            dmaCopy(asset.map, bgGetMapPtr(handle), asset.mapLen);
+            aegis::hal::uploadBgMap(handle, asset.map, asset.mapLen);
         }
         if (asset.pal != nullptr && asset.palLen > 0)
         {
-            const int extSlot = bgCfg->ext_palette_slot();
-            if (extSlot >= 0 && extSlot < 4)
-            {
-                if (!isSub)
-                {
-                    vramSetBankE(VRAM_E_LCD);
-                    dmaCopy(asset.pal, &VRAM_E_EXT_PALETTE[extSlot][0], asset.palLen);
-                    vramSetBankE(targetBankE != Nds::VramBankE_None ? static_cast<VRAM_E_TYPE>(targetBankE)
-                                                                    : VRAM_E_BG_EXT_PALETTE);
-                }
-                else
-                {
-                    vramSetBankH(VRAM_H_LCD);
-                    dmaCopy(asset.pal, &VRAM_H_EXT_PALETTE[extSlot][0], asset.palLen);
-                    vramSetBankH(targetBankH != Nds::VramBankH_None ? static_cast<VRAM_H_TYPE>(targetBankH)
-                                                                    : VRAM_H_SUB_BG_EXT_PALETTE);
-                }
-            }
-            else
-            {
-                dmaCopy(asset.pal, isSub ? BG_PALETTE_SUB : BG_PALETTE, asset.palLen);
-            }
+            aegis::hal::uploadBgPalette(isSub ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN,
+                                        asset.pal,
+                                        asset.palLen,
+                                        bgCfg->ext_palette_slot());
         }
         graphics.unloadGraphic(asset);
     }
 
     if (bgCfg->has_center())
     {
-        bgSetCenter(handle, bgCfg->center_x(), bgCfg->center_y());
+        aegis::hal::setBgCenter(handle, bgCfg->center_x(), bgCfg->center_y());
     }
     if (bgCfg->has_scroll())
     {
-        bgSetScroll(handle, bgCfg->scroll_x(), bgCfg->scroll_y());
+        aegis::hal::setBgScroll(handle, bgCfg->scroll_x(), bgCfg->scroll_y());
     }
     if (bgCfg->initially_hidden())
     {
@@ -275,94 +198,19 @@ void applySingleBgConfig(const Scenes::BgInitConfig* bgCfg,
 
 void applySceneGraphicsData(const Scenes::GraphicsData* gfx, SceneRuntimeContext& rt)
 {
-    for (int& handle : rt.bgHandles)
-    {
-        handle = -1;
-    }
+    aegis::hal::configureSceneGraphics(gfx, rt.bgHandles);
     if (!gfx)
     {
         return;
-    }
-
-    if (gfx->video_set_mode() != Nds::VideoMode_None)
-    {
-        videoSetMode(static_cast<uint32_t>(gfx->video_set_mode()) | static_cast<uint32_t>(gfx->video_display_flags()));
-    }
-    if (gfx->video_set_mode_sub() != Nds::VideoMode_None)
-    {
-        videoSetModeSub(static_cast<uint32_t>(gfx->video_set_mode_sub()) |
-                        static_cast<uint32_t>(gfx->video_display_flags_sub()));
-    }
-
-    if (gfx->vram_set_bank_a() != Nds::VramBankA_None)
-    {
-        vramSetBankA(static_cast<VRAM_A_TYPE>(gfx->vram_set_bank_a()));
-    }
-    if (gfx->vram_set_bank_b() != Nds::VramBankB_None)
-    {
-        vramSetBankB(static_cast<VRAM_B_TYPE>(gfx->vram_set_bank_b()));
-    }
-    if (gfx->vram_set_bank_c() != Nds::VramBankC_None)
-    {
-        vramSetBankC(static_cast<VRAM_C_TYPE>(gfx->vram_set_bank_c()));
-    }
-    if (gfx->vram_set_bank_d() != Nds::VramBankD_None)
-    {
-        vramSetBankD(static_cast<VRAM_D_TYPE>(gfx->vram_set_bank_d()));
-    }
-    if (gfx->vram_set_bank_e() != Nds::VramBankE_None)
-    {
-        vramSetBankE(static_cast<VRAM_E_TYPE>(gfx->vram_set_bank_e()));
-    }
-    if (gfx->vram_set_bank_f() != Nds::VramBankF_None)
-    {
-        vramSetBankF(static_cast<VRAM_F_TYPE>(gfx->vram_set_bank_f()));
-    }
-    if (gfx->vram_set_bank_g() != Nds::VramBankG_None)
-    {
-        vramSetBankG(static_cast<VRAM_G_TYPE>(gfx->vram_set_bank_g()));
-    }
-    if (gfx->vram_set_bank_h() != Nds::VramBankH_None)
-    {
-        vramSetBankH(static_cast<VRAM_H_TYPE>(gfx->vram_set_bank_h()));
-    }
-    if (gfx->vram_set_bank_i() != Nds::VramBankI_None)
-    {
-        vramSetBankI(static_cast<VRAM_I_TYPE>(gfx->vram_set_bank_i()));
-    }
-
-    if (gfx->bg_ext_palette_enable())
-    {
-        bgExtPaletteEnable();
-    }
-    if (gfx->bg_ext_palette_enable_sub())
-    {
-        bgExtPaletteEnableSub();
-    }
-
-    if (gfx->oam_main_mapping() != Nds::OamMapping_None)
-    {
-        oamInit(&oamMain, static_cast<SpriteMapping>(gfx->oam_main_mapping()), gfx->oam_main_ext_palette());
-    }
-    if (gfx->oam_sub_mapping() != Nds::OamMapping_None)
-    {
-        oamInit(&oamSub, static_cast<SpriteMapping>(gfx->oam_sub_mapping()), gfx->oam_sub_ext_palette());
     }
 
     if (const auto* bgInits = gfx->bg_init())
     {
         for (const auto* bgCfg : *bgInits)
         {
-            if (bgCfg && bgCfg->layer() >= 0 && bgCfg->layer() < 4 && bgCfg->type() != Nds::BgType_None &&
-                bgCfg->size() != Nds::BgSize_None)
+            if (bgCfg && bgCfg->layer() >= 0 && bgCfg->layer() < 4 && rt.bgHandles[bgCfg->layer()] >= 0)
             {
-                const int handle = bgInit(bgCfg->layer(),
-                                          static_cast<BgType>(bgCfg->type()),
-                                          static_cast<BgSize>(bgCfg->size()),
-                                          bgCfg->map_base(),
-                                          bgCfg->tile_base());
-                rt.bgHandles[bgCfg->layer()] = handle;
-                applySingleBgConfig(bgCfg, false, handle, rt.graphics, gfx->vram_set_bank_e(), gfx->vram_set_bank_h());
+                applySingleBgConfig(bgCfg, false, rt.bgHandles[bgCfg->layer()], rt.graphics);
             }
         }
     }
@@ -371,67 +219,11 @@ void applySceneGraphicsData(const Scenes::GraphicsData* gfx, SceneRuntimeContext
     {
         for (const auto* bgCfg : *bgInitsSub)
         {
-            if (bgCfg && bgCfg->layer() >= 0 && bgCfg->layer() < 4 && bgCfg->type() != Nds::BgType_None &&
-                bgCfg->size() != Nds::BgSize_None)
+            if (bgCfg && bgCfg->layer() >= 0 && bgCfg->layer() < 4 && rt.bgHandles[4 + bgCfg->layer()] >= 0)
             {
-                const int handle = bgInitSub(bgCfg->layer(),
-                                             static_cast<BgType>(bgCfg->type()),
-                                             static_cast<BgSize>(bgCfg->size()),
-                                             bgCfg->map_base(),
-                                             bgCfg->tile_base());
-                rt.bgHandles[4 + bgCfg->layer()] = handle;
-                applySingleBgConfig(bgCfg, true, handle, rt.graphics, gfx->vram_set_bank_e(), gfx->vram_set_bank_h());
+                applySingleBgConfig(bgCfg, true, rt.bgHandles[4 + bgCfg->layer()], rt.graphics);
             }
         }
-    }
-
-    if (const auto* bgPriorities = gfx->bg_set_priority())
-    {
-        for (const auto* prio : *bgPriorities)
-        {
-            if (!prio || prio->bg_id() < 0 || prio->bg_id() >= 8)
-            {
-                continue;
-            }
-            const int handle = rt.bgHandles[prio->bg_id()];
-            if (handle >= 0)
-            {
-                bgSetPriority(handle, static_cast<unsigned int>(prio->priority()));
-            }
-            else if (prio->bg_id() == 0)
-            {
-                // In 3D modes, main BG0 is the 3D engine layer (handle 0)
-                bgSetPriority(0, static_cast<unsigned int>(prio->priority()));
-            }
-        }
-    }
-
-    if (gfx->backdrop_color() != 0)
-    {
-        setBackdropColor(gfx->backdrop_color());
-    }
-    if (gfx->backdrop_color_sub() != 0)
-    {
-        setBackdropColorSub(gfx->backdrop_color_sub());
-    }
-
-    if (gfx->initial_bldcnt() != 0)
-    {
-        REG_BLDCNT = static_cast<uint16_t>(gfx->initial_bldcnt());
-        REG_BLDALPHA =
-            static_cast<uint16_t>((gfx->initial_bldalpha_eva() & 31) | ((gfx->initial_bldalpha_evb() & 31) << 8));
-    }
-    if (gfx->initial_bldcnt_sub() != 0)
-    {
-        REG_BLDCNT_SUB = static_cast<uint16_t>(gfx->initial_bldcnt_sub());
-        REG_BLDALPHA_SUB = static_cast<uint16_t>((gfx->initial_bldalpha_sub_eva() & 31) |
-                                                 ((gfx->initial_bldalpha_sub_evb() & 31) << 8));
-    }
-
-    if (const auto* brightness = gfx->set_brightness();
-        brightness != nullptr && brightness->screen() != Nds::ScreenTarget_None)
-    {
-        setBrightness(static_cast<int>(brightness->screen()), brightness->level());
     }
 }
 
@@ -441,25 +233,26 @@ void revealSpriteInOam(AllocatedSprite& sp)
     {
         return;
     }
-    OamState* oam = sp.subScreen ? &oamSub : &oamMain;
-    oamSet(oam,
-           sp.oamId,
-           sp.cfg->x(),
-           sp.cfg->y(),
-           sp.cfg->priority(),
-           sp.cfg->palette_alpha(),
-           static_cast<SpriteSize>(sp.cfg->sprite_size()),
-           static_cast<SpriteColorFormat>(sp.cfg->color_format()),
-           sp.gfx,
-           sp.cfg->affine_index(),
-           sp.cfg->size_double(),
-           sp.cfg->hide(),
-           sp.cfg->hflip(),
-           sp.cfg->vflip(),
-           sp.cfg->mosaic());
+    const aegis::hal::Screen screenTarget = sp.subScreen ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN;
+    aegis::hal::SpriteDrawDesc desc{};
+    desc.x = static_cast<int16_t>(sp.cfg->x());
+    desc.y = static_cast<int16_t>(sp.cfg->y());
+    desc.priority = static_cast<uint8_t>(sp.cfg->priority());
+    desc.paletteSlot = static_cast<uint8_t>(sp.cfg->palette_alpha());
+    desc.dims = aegis::hal::resolveSpriteDimsFromNdsSize(static_cast<int>(sp.cfg->sprite_size()));
+    desc.depth = (sp.cfg->color_format() == Nds::SpriteColorMode_Color_256) ? aegis::hal::SpriteColorDepth::COLOR_256
+                                                                            : aegis::hal::SpriteColorDepth::COLOR_16;
+    desc.gfx = sp.gfx;
+    desc.affineIndex = static_cast<int8_t>(sp.cfg->affine_index());
+    desc.sizeDouble = sp.cfg->size_double();
+    desc.hidden = sp.cfg->hide();
+    desc.hflip = sp.cfg->hflip();
+    desc.vflip = sp.cfg->vflip();
+    desc.mosaic = sp.cfg->mosaic();
+    aegis::hal::setSprite(screenTarget, sp.oamId, desc);
     if (sp.cfg->blended())
     {
-        oam->oamMemory[sp.oamId].attribute[0] |= ATTR0_TYPE_BLENDED;
+        aegis::hal::setSpriteBlended(screenTarget, sp.oamId, true);
     }
     sp.revealed = true;
 }
@@ -498,7 +291,7 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
     }
 
     rt.graphics.init();
-    setBrightness(3, -16);
+    aegis::hal::setBrightness(aegis::hal::Screen::BOTH, -16);
 
     // 1. Hardware display, VRAM, BGs, and OAM
     applySceneGraphicsData(sceneDef->graphics_data(), rt);
@@ -507,8 +300,6 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
     auto& uiCtx = getOrCreateUIContext(registry);
     uiCtx.bgMain = {rt.bgHandles[0], rt.bgHandles[1]};
     uiCtx.bgSub = {rt.bgHandles[4], (rt.bgHandles[6] >= 0) ? rt.bgHandles[6] : rt.bgHandles[5], rt.bgHandles[5]};
-    uiCtx.oamMainPtr = &oamMain;
-    uiCtx.oamSubPtr = &oamSub;
     uiCtx.graphics = &rt.graphics;
     uiCtx.textMain = nullptr;
     uiCtx.textSub = nullptr;
@@ -533,7 +324,7 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
         cfg.aspect = ae::q20_12_t::from_raw_value(v3d->aspect());
         cfg.nearPlane = ae::q20_12_t::from_raw_value(v3d->near_plane());
         cfg.farPlane = v3d->far_plane();
-        cfg.outlineColor = static_cast<rgb>(v3d->outline_color());
+        cfg.outlineColor = static_cast<int16_t>(v3d->outline_color());
         if (v3d->fog_enabled() && v3d->fog_color())
         {
             const auto* fc = v3d->fog_color();
@@ -613,10 +404,10 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
         {
             continue;
         }
-        uint16_t* videoBuf = bgGetGfxPtr(handle);
+        uint16_t* videoBuf = aegis::hal::getBitmapSurface(handle);
         if (!clearedTextBg[textCfg->bg_id()])
         {
-            dmaFillHalfWords(0, videoBuf, 256 * 192);
+            aegis::hal::clearBitmapSurface(handle, 256 * 192);
             clearedTextBg[textCfg->bg_id()] = true;
         }
 
@@ -654,17 +445,26 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
         {
             continue;
         }
-        OamState* oam = spCfg->sub_screen() ? &oamSub : &oamMain;
-        uint16_t* gfxMem = oamAllocateGfx(
-            oam, static_cast<SpriteSize>(spCfg->sprite_size()), static_cast<SpriteColorFormat>(spCfg->color_format()));
+        const aegis::hal::Screen screenTarget =
+            spCfg->sub_screen() ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN;
+        const aegis::hal::SpriteDims dims =
+            aegis::hal::resolveSpriteDimsFromNdsSize(static_cast<int>(spCfg->sprite_size()));
+        const aegis::hal::SpriteColorDepth depth = (spCfg->color_format() == Nds::SpriteColorMode_Color_256)
+                                                       ? aegis::hal::SpriteColorDepth::COLOR_256
+                                                       : aegis::hal::SpriteColorDepth::COLOR_16;
+        aegis::hal::SpriteGfxHandle gfxMem = aegis::hal::allocSpriteGfx(screenTarget, dims, depth);
         GraphicAsset asset = rt.graphics.loadGraphic(spCfg->asset_path()->str());
         if (asset.tiles && gfxMem)
         {
-            dmaCopy(asset.tiles, gfxMem, asset.tilesLen);
+            aegis::hal::uploadSpriteTiles(gfxMem, asset.tiles, asset.tilesLen);
         }
         if (asset.pal && spCfg->copy_palette())
         {
-            dmaCopy(asset.pal, spCfg->sub_screen() ? SPRITE_PALETTE_SUB : SPRITE_PALETTE, asset.palLen);
+            aegis::hal::uploadSpritePalette(screenTarget,
+                                            asset.pal,
+                                            asset.palLen,
+                                            static_cast<uint8_t>(spCfg->palette_alpha()),
+                                            depth == aegis::hal::SpriteColorDepth::COLOR_256);
         }
         rt.graphics.unloadGraphic(asset);
 
@@ -678,7 +478,7 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
         {
             if (gfxMem != nullptr)
             {
-                oamFreeGfx(oam, gfxMem);
+                aegis::hal::freeSpriteGfx(screenTarget, gfxMem);
             }
             logMessage(LogSeverity::WARNING, "sceneSystem: sprite capacity exceeded");
             break;
@@ -901,11 +701,11 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
     {
         VideoController::getInstance()->init(
             vid->filename()->str(), ae::q20_12_t::from_raw_value(vid->fps_raw()), &registry);
-        setBrightness(1, 0);
-        setBrightness(2, -16);
+        aegis::hal::setBrightness(aegis::hal::Screen::MAIN, 0);
+        aegis::hal::setBrightness(aegis::hal::Screen::SUB, -16);
     }
 
-    bgUpdate();
+    aegis::hal::commitDisplay2D();
     pushSceneEvent(registry, "scene_loaded", relPath);
     logMessage(LogSeverity::DEBUG, "sceneSystem: loaded " + relPath);
     return true;
@@ -940,7 +740,8 @@ void stepTimeline(entt::registry& registry,
         {
             rt.stepStarted = true;
             rt.stepValue = step->start_value();
-            setBrightness(static_cast<int>(step->screen()), rt.stepValue);
+            aegis::hal::setBrightness(static_cast<aegis::hal::Screen>(step->screen()),
+                                      static_cast<int8_t>(rt.stepValue));
             if (step->duration_raw() > 0)
             {
                 rt.stepTimer.start(ae::q20_12_t::from_raw_value(step->duration_raw()));
@@ -951,7 +752,8 @@ void stepTimeline(entt::registry& registry,
         {
             if (rt.stepTimer.isFinished())
             {
-                setBrightness(static_cast<int>(step->screen()), step->end_value());
+                aegis::hal::setBrightness(static_cast<aegis::hal::Screen>(step->screen()),
+                                          static_cast<int8_t>(step->end_value()));
                 ++rt.timelineIndex;
                 rt.stepStarted = false;
             }
@@ -959,7 +761,8 @@ void stepTimeline(entt::registry& registry,
             {
                 const int span = step->end_value() - step->start_value();
                 const int delta = (rt.stepTimer.getProgress().raw_value() * span) >> 12;
-                setBrightness(static_cast<int>(step->screen()), step->start_value() + delta);
+                aegis::hal::setBrightness(static_cast<aegis::hal::Screen>(step->screen()),
+                                          static_cast<int8_t>(step->start_value() + delta));
             }
         }
         else
@@ -975,7 +778,8 @@ void stepTimeline(entt::registry& registry,
                 {
                     --rt.stepValue;
                 }
-                setBrightness(static_cast<int>(step->screen()), rt.stepValue);
+                aegis::hal::setBrightness(static_cast<aegis::hal::Screen>(step->screen()),
+                                          static_cast<int8_t>(rt.stepValue));
             }
             if (rt.stepValue == step->end_value())
             {
@@ -1006,6 +810,7 @@ void stepTimeline(entt::registry& registry,
 
     case Scenes::TimelineStepKind_BlendFade:
     {
+        const aegis::hal::Screen blendScreen = step->sub_screen() ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN;
         if (!rt.stepStarted)
         {
             rt.stepStarted = true;
@@ -1017,8 +822,11 @@ void stepTimeline(entt::registry& registry,
                     revealSpriteInOam(sp);
                 }
                 // Match IntroView: simultaneously fade in sub attribution layer
-                REG_BLDCNT_SUB = BLEND_ALPHA | BLEND_SRC_BG0 | BLEND_DST_BG1 | BLEND_DST_BACKDROP;
-                REG_BLDALPHA_SUB = 0 | (16 << 8);
+                constexpr uint16_t kIntroSubBldcnt = static_cast<uint16_t>(Nds::BlendFlags_BLEND_ALPHA) |
+                                                     static_cast<uint16_t>(Nds::BlendFlags_BG0_SRC) |
+                                                     static_cast<uint16_t>(Nds::BlendFlags_BG1_DST) |
+                                                     static_cast<uint16_t>(Nds::BlendFlags_BACKDROP_DST);
+                aegis::hal::setBlend(aegis::hal::Screen::SUB, kIntroSubBldcnt, 0, 16);
             }
             if (step->show_bg() && step->bg_id() >= 0 && step->bg_id() < 8 && rt.bgHandles[step->bg_id()] >= 0)
             {
@@ -1026,23 +834,15 @@ void stepTimeline(entt::registry& registry,
             }
             if (step->bldcnt() != 0)
             {
-                if (step->sub_screen())
-                {
-                    REG_BLDCNT_SUB = static_cast<uint16_t>(step->bldcnt());
-                }
-                else
-                {
-                    REG_BLDCNT = static_cast<uint16_t>(step->bldcnt());
-                }
-            }
-            const uint16_t initAlpha = static_cast<uint16_t>((rt.stepValue & 31) | (((16 - rt.stepValue) & 31) << 8));
-            if (step->sub_screen())
-            {
-                REG_BLDALPHA_SUB = initAlpha;
+                aegis::hal::setBlend(blendScreen,
+                                     static_cast<uint16_t>(step->bldcnt()),
+                                     static_cast<uint8_t>(rt.stepValue),
+                                     static_cast<uint8_t>(16 - rt.stepValue));
             }
             else
             {
-                REG_BLDALPHA = initAlpha;
+                aegis::hal::setBlendAlpha(
+                    blendScreen, static_cast<uint8_t>(rt.stepValue), static_cast<uint8_t>(16 - rt.stepValue));
             }
 
             if (step->duration_raw() > 0)
@@ -1056,26 +856,18 @@ void stepTimeline(entt::registry& registry,
             if (rt.stepTimer.isFinished())
             {
                 rt.stepValue = step->end_value();
-                const uint16_t endAlpha =
-                    static_cast<uint16_t>((rt.stepValue & 31) | (((16 - rt.stepValue) & 31) << 8));
-                if (step->sub_screen())
-                {
-                    REG_BLDALPHA_SUB = endAlpha;
-                }
-                else
-                {
-                    REG_BLDALPHA = endAlpha;
-                }
+                aegis::hal::setBlendAlpha(
+                    blendScreen, static_cast<uint8_t>(rt.stepValue), static_cast<uint8_t>(16 - rt.stepValue));
                 if (step->also_fade_sub_brightness())
                 {
-                    setBrightness(2, 0);
+                    aegis::hal::setBrightness(aegis::hal::Screen::SUB, 0);
                 }
                 if (step->clear_sprite_blend_on_end())
                 {
                     for (auto& sp : rt.sprites)
                     {
-                        OamState* oam = sp.subScreen ? &oamSub : &oamMain;
-                        oam->oamMemory[sp.oamId].attribute[0] &= ~ATTR0_TYPE_BLENDED;
+                        aegis::hal::setSpriteBlended(
+                            sp.subScreen ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN, sp.oamId, false);
                     }
                 }
                 ++rt.timelineIndex;
@@ -1085,18 +877,10 @@ void stepTimeline(entt::registry& registry,
             {
                 const int span = step->end_value() - step->start_value();
                 const int val = step->start_value() + ((rt.stepTimer.getProgress().raw_value() * span) >> 12);
-                const uint16_t alpha = static_cast<uint16_t>((val & 31) | (((16 - val) & 31) << 8));
-                if (step->sub_screen())
-                {
-                    REG_BLDALPHA_SUB = alpha;
-                }
-                else
-                {
-                    REG_BLDALPHA = alpha;
-                }
+                aegis::hal::setBlendAlpha(blendScreen, static_cast<uint8_t>(val), static_cast<uint8_t>(16 - val));
                 if (step->also_fade_sub_brightness())
                 {
-                    setBrightness(2, -16 + val);
+                    aegis::hal::setBrightness(aegis::hal::Screen::SUB, static_cast<int8_t>(-16 + val));
                 }
             }
         }
@@ -1114,18 +898,13 @@ void stepTimeline(entt::registry& registry,
                     --rt.stepValue;
                 }
 
-                const uint16_t alpha = static_cast<uint16_t>((rt.stepValue & 31) | (((16 - rt.stepValue) & 31) << 8));
-                if (step->sub_screen())
+                aegis::hal::setBlendAlpha(
+                    blendScreen, static_cast<uint8_t>(rt.stepValue), static_cast<uint8_t>(16 - rt.stepValue));
+                if (!step->sub_screen() && step->reveal_sprites())
                 {
-                    REG_BLDALPHA_SUB = alpha;
-                }
-                else
-                {
-                    REG_BLDALPHA = alpha;
-                    if (step->reveal_sprites())
-                    {
-                        REG_BLDALPHA_SUB = alpha;
-                    }
+                    aegis::hal::setBlendAlpha(aegis::hal::Screen::SUB,
+                                              static_cast<uint8_t>(rt.stepValue),
+                                              static_cast<uint8_t>(16 - rt.stepValue));
                 }
             }
             if (rt.stepValue == step->end_value())
@@ -1134,8 +913,8 @@ void stepTimeline(entt::registry& registry,
                 {
                     for (auto& sp : rt.sprites)
                     {
-                        OamState* oam = sp.subScreen ? &oamSub : &oamMain;
-                        oam->oamMemory[sp.oamId].attribute[0] &= ~ATTR0_TYPE_BLENDED;
+                        aegis::hal::setSpriteBlended(
+                            sp.subScreen ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN, sp.oamId, false);
                     }
                 }
                 ++rt.timelineIndex;
@@ -1201,7 +980,7 @@ void stepTimeline(entt::registry& registry,
 
         if (step->bg_id() >= 0 && step->bg_id() < 8 && rt.bgHandles[step->bg_id()] >= 0)
         {
-            bgSetScroll(rt.bgHandles[step->bg_id()], -rt.scrollX, -rt.scrollY);
+            aegis::hal::setBgScroll(rt.bgHandles[step->bg_id()], -rt.scrollX, -rt.scrollY);
         }
 
         if (rt.scrollX == step->target_x() && rt.scrollY == step->target_y())
@@ -1272,6 +1051,7 @@ void updateSceneEffects(SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDe
         {
         case Scenes::SceneEffectKind_AlphaPulse:
         {
+            const aegis::hal::Screen fxScreen = fx->sub_screen() ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN;
             if (!st.initialized)
             {
                 st.initialized = true;
@@ -1280,24 +1060,15 @@ void updateSceneEffects(SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDe
                 st.tickCounter = 0;
                 if (fx->bldcnt() != 0)
                 {
-                    if (fx->sub_screen())
-                    {
-                        REG_BLDCNT_SUB = static_cast<uint16_t>(fx->bldcnt());
-                    }
-                    else
-                    {
-                        REG_BLDCNT = static_cast<uint16_t>(fx->bldcnt());
-                    }
-                }
-                const uint16_t alpha =
-                    static_cast<uint16_t>((st.currentAlpha & 31) | (((16 - st.currentAlpha) & 31) << 8));
-                if (fx->sub_screen())
-                {
-                    REG_BLDALPHA_SUB = alpha;
+                    aegis::hal::setBlend(fxScreen,
+                                         static_cast<uint16_t>(fx->bldcnt()),
+                                         static_cast<uint8_t>(st.currentAlpha),
+                                         static_cast<uint8_t>(16 - st.currentAlpha));
                 }
                 else
                 {
-                    REG_BLDALPHA = alpha;
+                    aegis::hal::setBlendAlpha(
+                        fxScreen, static_cast<uint8_t>(st.currentAlpha), static_cast<uint8_t>(16 - st.currentAlpha));
                 }
             }
 
@@ -1319,24 +1090,15 @@ void updateSceneEffects(SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDe
 
                 if (fx->bldcnt() != 0)
                 {
-                    if (fx->sub_screen())
-                    {
-                        REG_BLDCNT_SUB = static_cast<uint16_t>(fx->bldcnt());
-                    }
-                    else
-                    {
-                        REG_BLDCNT = static_cast<uint16_t>(fx->bldcnt());
-                    }
-                }
-                const uint16_t alpha =
-                    static_cast<uint16_t>((st.currentAlpha & 31) | (((16 - st.currentAlpha) & 31) << 8));
-                if (fx->sub_screen())
-                {
-                    REG_BLDALPHA_SUB = alpha;
+                    aegis::hal::setBlend(fxScreen,
+                                         static_cast<uint16_t>(fx->bldcnt()),
+                                         static_cast<uint8_t>(st.currentAlpha),
+                                         static_cast<uint8_t>(16 - st.currentAlpha));
                 }
                 else
                 {
-                    REG_BLDALPHA = alpha;
+                    aegis::hal::setBlendAlpha(
+                        fxScreen, static_cast<uint8_t>(st.currentAlpha), static_cast<uint8_t>(16 - st.currentAlpha));
                 }
             }
             break;
@@ -1344,30 +1106,17 @@ void updateSceneEffects(SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDe
 
         case Scenes::SceneEffectKind_BgSineRotation:
         {
+            const aegis::hal::Screen fxScreen = fx->sub_screen() ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN;
             if (!st.initialized)
             {
                 st.initialized = true;
                 st.currentAlpha = fx->min_eva();
                 if (fx->bldcnt() != 0)
                 {
-                    if (fx->sub_screen())
-                    {
-                        REG_BLDCNT_SUB = static_cast<uint16_t>(fx->bldcnt());
-                    }
-                    else
-                    {
-                        REG_BLDCNT = static_cast<uint16_t>(fx->bldcnt());
-                    }
-                    const uint16_t alpha =
-                        static_cast<uint16_t>((st.currentAlpha & 31) | (((16 - st.currentAlpha) & 31) << 8));
-                    if (fx->sub_screen())
-                    {
-                        REG_BLDALPHA_SUB = alpha;
-                    }
-                    else
-                    {
-                        REG_BLDALPHA = alpha;
-                    }
+                    aegis::hal::setBlend(fxScreen,
+                                         static_cast<uint16_t>(fx->bldcnt()),
+                                         static_cast<uint8_t>(st.currentAlpha),
+                                         static_cast<uint8_t>(16 - st.currentAlpha));
                 }
                 if (fx->show_bg() && fx->bg_id() >= 0 && fx->bg_id() < 8 && rt.bgHandles[fx->bg_id()] >= 0)
                 {
@@ -1381,16 +1130,8 @@ void updateSceneEffects(SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDe
                 if (fx->bldcnt() != 0 && st.currentAlpha < fx->max_eva())
                 {
                     ++st.currentAlpha;
-                    const uint16_t alpha =
-                        static_cast<uint16_t>((st.currentAlpha & 31) | (((16 - st.currentAlpha) & 31) << 8));
-                    if (fx->sub_screen())
-                    {
-                        REG_BLDALPHA_SUB = alpha;
-                    }
-                    else
-                    {
-                        REG_BLDALPHA = alpha;
-                    }
+                    aegis::hal::setBlendAlpha(
+                        fxScreen, static_cast<uint8_t>(st.currentAlpha), static_cast<uint8_t>(16 - st.currentAlpha));
                 }
 
                 st.waveAngle += static_cast<uint16_t>(fx->wave_step());
@@ -1400,7 +1141,10 @@ void updateSceneEffects(SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDe
 
                 if (fx->bg_id() >= 0 && fx->bg_id() < 8 && rt.bgHandles[fx->bg_id()] >= 0)
                 {
-                    bgSetRotateScale(rt.bgHandles[fx->bg_id()], st.currentRotation, fx->scale_x(), fx->scale_y());
+                    aegis::hal::setBgRotateScale(rt.bgHandles[fx->bg_id()],
+                                                 static_cast<int16_t>(st.currentRotation),
+                                                 fx->scale_x(),
+                                                 fx->scale_y());
                 }
             }
             break;
@@ -1497,7 +1241,7 @@ void sceneSystem(entt::registry& registry)
     {
         if (rt.fadeOutTimer.isFinished())
         {
-            setBrightness(3, -16);
+            aegis::hal::setBrightness(aegis::hal::Screen::BOTH, -16);
             rt.fadingOut = false;
             if (!rt.fadeOutTargetScene.empty())
             {
@@ -1507,7 +1251,7 @@ void sceneSystem(entt::registry& registry)
         else
         {
             const int fadeVal = rt.fadeOutTimer.getProgress().raw_value() >> 8;
-            setBrightness(3, -fadeVal);
+            aegis::hal::setBrightness(aegis::hal::Screen::BOTH, static_cast<int8_t>(-fadeVal));
         }
         return;
     }
@@ -1708,17 +1452,8 @@ void sceneSystem(entt::registry& registry)
             camSys.setCharacterPosition(pos);
             const CameraPosition camPos = camSys.getCameraPosition();
 
-            glMatrixMode(GL_MODELVIEW);
-            glLoadIdentity();
-            gluLookAtf32(camPos.eye.x.raw_value(),
-                         (camPos.eye.y + rt.cameraYOffset).raw_value(),
-                         camPos.eye.z.raw_value(),
-                         camPos.target.x.raw_value(),
-                         camPos.target.y.raw_value(),
-                         camPos.target.z.raw_value(),
-                         camPos.up.x.raw_value(),
-                         camPos.up.y.raw_value(),
-                         camPos.up.z.raw_value());
+            const Vec3<ae::q20_12_t> eye{camPos.eye.x, camPos.eye.y + rt.cameraYOffset, camPos.eye.z};
+            aegis::hal::setCamera3D(eye, camPos.target, camPos.up);
 
             rt.env.draw();
             if (renderSettings.enableBillboards)
@@ -1726,15 +1461,15 @@ void sceneSystem(entt::registry& registry)
                 rt.env.drawBillboards(true, camPos.eye.x, camPos.eye.y, camPos.eye.z);
             }
 
-            glPushMatrix();
-            glTranslatef32(pos.x.raw_value(), pos.y.raw_value(), pos.z.raw_value());
-            glRotateYi(degreesToAngle(static_cast<int>(pos.facingAngle)));
+            aegis::hal::pushMatrix3D();
+            aegis::hal::translate3D(pos.x, pos.y, pos.z);
+            aegis::hal::rotateY3D(aegis::hal::degreesToAngle15(static_cast<int>(pos.facingAngle)));
             auto* animCtrl = AnimationController::getInstance();
             animCtrl->update();
             animCtrl->render();
-            glPopMatrix(1);
+            aegis::hal::popMatrix3D();
 
-            glFlush(0);
+            aegis::hal::flush3D();
         }
     }
 }

@@ -10,6 +10,7 @@
 #include <cstdint>
 
 #include <algorithm>
+#include <cstring>
 
 void TextSystem::drawText(const std::string& text,
                           Font* font,
@@ -220,7 +221,7 @@ void TextSystem::clearArea(uint16_t* videoBuffer, int x, int y, int width, int h
                 drawPixel(videoBuffer, rowEnd, pixelY, static_cast<int>(TextColor::TRANSPARENT));
             }
 
-            dmaFillHalfWords(0, videoBuffer + (pixelY * 256 + rowStart) / 2, static_cast<uint32_t>(rowEnd - rowStart));
+            std::memset(videoBuffer + (pixelY * 256 + rowStart) / 2, 0, static_cast<std::size_t>(rowEnd - rowStart));
         }
     }
 }
@@ -269,7 +270,7 @@ void TextSystem::drawNextFromText(Text* text)
             {
                 text->activeColor = text->baseColor;
             }
-            else if (c < 256) /// bg palette only has 256 colors
+            else /// bg palette has 256 colors (uint8_t range 0..255)
             {
                 text->activeColor = static_cast<int>(c);
             }

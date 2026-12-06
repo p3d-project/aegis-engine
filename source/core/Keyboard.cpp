@@ -7,7 +7,7 @@
 #include "Keyboard.hpp"
 #include <cctype>
 
-int OnScreenKeyboard::evaluateInput(touchPosition* touch)
+int OnScreenKeyboard::evaluateInput(const aegis::hal::TouchPoint* touch)
 {
     if (touch == nullptr)
     {

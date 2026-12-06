@@ -6,9 +6,9 @@
 
 #pragma once
 
+#include <cstdint>
 #include <etl/vector.h>
 #include <memory>
-#include <nds.h>
 
 /**
  * @brief Represents a texture used in a 3D model.

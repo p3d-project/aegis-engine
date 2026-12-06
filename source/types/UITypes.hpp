@@ -12,11 +12,9 @@
 #include <etl/string_view.h>
 #include <etl/vector.h>
 
-#ifdef __NDS__
 #include "core/Keyboard.hpp"
+#include "hal/Display2D.hpp"
 #include "types/GraphicsTypes.hpp"
-#include <nds.h>
-#endif
 
 inline constexpr std::size_t maxUIWidgets = 64;
 inline constexpr std::size_t maxUIListItems = 32;
@@ -120,11 +118,9 @@ struct UISprite
     int oamIndex = -1;
     bool loaded = false;
     bool paletteDirty = false;
-#ifdef __NDS__
-    uint16_t* gfx = nullptr;
+    aegis::hal::SpriteGfxHandle gfx = nullptr;
     GraphicAsset asset{};
     GraphicAsset altPalAsset{};
-#endif
 };
 
 /**
@@ -158,9 +154,7 @@ struct UISpriteGroup
     bool dirty = false;
     bool clearRequested = false;
     etl::vector<UISpriteGroupItem, maxUISpriteGroupItems> items;
-#ifdef __NDS__
-    uint16_t* gfxSlots[maxUISpriteGroupItems] = {};
-#endif
+    aegis::hal::SpriteGfxHandle gfxSlots[maxUISpriteGroupItems] = {};
 };
 
 /**
@@ -262,9 +256,7 @@ struct UINameEntry
     bool bgDirty = false;
     bool cursorDirty = true;
 
-#ifdef __NDS__
     OnScreenKeyboard keyboard;
-#endif
 
     etl::delegate<void(etl::string_view, etl::string_view)> onConfirm;
 
@@ -307,9 +299,7 @@ struct UINameEntry
                 firstName[i] = '\0';
             }
         }
-#ifdef __NDS__
         keyboard.reset();
-#endif
         isShift = false;
         isCapsLock = false;
         isLastName = true;

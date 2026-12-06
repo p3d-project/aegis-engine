@@ -9,7 +9,6 @@
 #include "types/Types.hpp"
 #include <entt/entt.hpp>
 #include <etl/vector.h>
-#include <maxmod9.h>
 #include <string>
 
 /**
@@ -38,12 +37,12 @@ void audioSystem(entt::registry& registry);
 namespace aegis::audio
 {
 /**
- * @brief Initializes Maxmod and attaches an AudioContext to the registry.
+ * @brief Initializes audio and attaches an AudioContext to the registry.
  *
  * @param registry     the ECS registry owning AudioContext
- * @param soundbankBin optional Maxmod soundbank binary pointer (nullptr for streaming-only)
+ * @param soundbankBin optional soundbank binary pointer (nullptr for streaming-only)
  */
-void init(entt::registry& registry, mm_addr soundbankBin = nullptr);
+void init(entt::registry& registry, const void* soundbankBin = nullptr);
 
 /**
  * @brief Stops active audio streaming and detaches the active AudioContext.

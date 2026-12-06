@@ -5,12 +5,11 @@
  */
 
 #pragma once
+#include "hal/Renderer3D.hpp"
 #include "modelMeta_generated.h"
 #include "types/AnimationTypes.hpp"
 #include "types/NdsTypes.hpp"
-
 #include "types/Types.hpp"
-#include <nds.h>
 #include <vector>
 
 /**
@@ -114,15 +113,16 @@ class AnimationController
 
     void renderNode(int nodeId);
     Keyframe getInterpolatedFrame(const AnimTrack& track, int timeFP, int nodeId);
-    static int textureSizeToEnum(int px);
+    void releaseModelDisplayLists();
 
     std::vector<AnimNode> modelNodes;
+    std::vector<std::vector<aegis::hal::DisplayListHandle>> nodeDlHandles;
     std::vector<Animation> animations;
     std::vector<int> trackIndices; // Per-node cached search position.
     std::vector<int> rootNodes;
 
-    // One GL texture ID per texture slot; empty when no textures are loaded.
-    std::vector<int> textureIDs;
+    // One HAL texture handle per texture slot; empty when no textures are loaded.
+    std::vector<aegis::hal::TextureHandle> textureIDs;
 
     int currentAnimIndex = -1;
     int currentFrameFP = 0;

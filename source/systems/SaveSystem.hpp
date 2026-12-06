@@ -53,7 +53,12 @@ bool readSave(SaveT* saveData, const GameVersion& currentVersion, std::string sa
     bool success = aegis::io::readFile<SaveT>(saveData, savePath);
     if (!success)
     {
-        logMessage(LogSeverity::FATAL, "Failed to read save data!");
+        logMessage(LogSeverity::WARNING,
+                   "Save file not found at " + aegis::io::getBasePath() + savePath + "; using default save data");
+        if (saveData != nullptr)
+        {
+            saveData->header.version = currentVersion;
+        }
         return false;
     }
     logMessage(LogSeverity::DEBUG, "Save data loaded successfully");
@@ -90,7 +95,7 @@ bool writeSave(SaveT* saveData, std::string savePath = "save/save.sav")
     bool success = aegis::io::writeFile<SaveT>(saveData, savePath);
     if (!success)
     {
-        logMessage(LogSeverity::FATAL, "Failed to write save data!");
+        logMessage(LogSeverity::ERROR, "Failed to write save data to " + aegis::io::getBasePath() + savePath);
         return false;
     }
     logMessage(LogSeverity::DEBUG, "Save data written successfully");

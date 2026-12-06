@@ -16,14 +16,21 @@ namespace
 {
 std::string basePath;
 
-void* readFileToBuffer(const std::string& resolvedPath, uint32_t* outSize)
+FILE* openWithBasePath(const std::string& filePath, std::string& outResolvedPath)
+{
+    outResolvedPath = (!basePath.empty() && filePath.rfind(basePath, 0) != 0) ? (basePath + filePath) : filePath;
+    return std::fopen(outResolvedPath.c_str(), "rb");
+}
+
+void* readFileToBuffer(const std::string& filePath, uint32_t* outSize)
 {
     if (outSize)
     {
         *outSize = 0;
     }
 
-    FILE* file = std::fopen(resolvedPath.c_str(), "rb");
+    std::string resolvedPath;
+    FILE* file = openWithBasePath(filePath, resolvedPath);
     if (!file)
     {
         return nullptr;
@@ -100,12 +107,13 @@ void unloadFromRAM(void* buffer)
 
 std::string getAssetFilePath(const std::string& path, const char* suffix)
 {
-    std::string directPath = basePath + path + suffix;
+    const std::string prefix = (!basePath.empty() && path.rfind(basePath, 0) != 0) ? basePath : std::string{};
+    std::string directPath = prefix + path + suffix;
 
-    FILE* file = fopen(directPath.c_str(), "rb");
+    FILE* file = std::fopen(directPath.c_str(), "rb");
     if (file)
     {
-        fclose(file);
+        std::fclose(file);
         return directPath;
     }
 
@@ -118,24 +126,25 @@ std::string getAssetFilePath(const std::string& path, const char* suffix)
     size_t slash = path.find_last_of('/', end);
     std::string leaf =
         path.substr(slash == std::string::npos ? 0 : slash + 1, end - (slash == std::string::npos ? 0 : slash + 1) + 1);
-    return path.substr(0, end + 1) + "/" + leaf + suffix;
+    return prefix + path.substr(0, end + 1) + "/" + leaf + suffix;
 }
 
 // TODO: update to not use malloc/free
 void* openFile(const std::string& filePath)
 {
-    return readFileToBuffer(basePath + filePath, nullptr);
+    return readFileToBuffer(filePath, nullptr);
 }
 
 // TODO: update to not use malloc/free
 void* openFile(const std::string& filePath, uint32_t& size)
 {
-    return readFileToBuffer(basePath + filePath, &size);
+    return readFileToBuffer(filePath, &size);
 }
 
 FileBuffer openFileBuffer(const std::string& filePath)
 {
     uint32_t size = 0;
-    return FileBuffer(openFile(filePath, size), size);
+    void* ptr = openFile(filePath, size);
+    return FileBuffer(ptr, size);
 }
 } // namespace aegis::io

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.25)
+cmake_minimum_required(VERSION 3.28)
 project(aegis_engine LANGUAGES C CXX)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -8,24 +8,53 @@ option(AE_BUILD_NDS      "Build Nintendo DS engine sources"               ON)
 option(AE_BUILD_DEMO_ROM "Build the standalone Aegis Engine demo NDS ROM" ${PROJECT_IS_TOP_LEVEL})
 option(AE_BUILD_TESTS    "Build host unit tests"                          OFF)
 
+set(AE_PLATFORM "" CACHE STRING "Target HAL platform: NDS, NULL, or SDL3")
+if("${AE_PLATFORM}" STREQUAL "")
+    if(AE_BUILD_NDS)
+        set(AE_PLATFORM "NDS")
+    else()
+        set(AE_PLATFORM "NULL")
+    endif()
+endif()
+string(TOUPPER "${AE_PLATFORM}" AE_PLATFORM_UPPER)
+
 # ---- Dependencies ----
 add_subdirectory(libs/entt EXCLUDE_FROM_ALL)
+add_subdirectory(libs/p3d-qoa EXCLUDE_FROM_ALL)
 
 # ---- Host flatc ----
 # flatc always runs on the build machine, so build it separately from the
-# vendored source (keeps it in sync with the headers we compile against).
+# vendored source with the host toolchain (keeps it runnable during cross-compilation).
 include(ExternalProject)
-set(AE_FLATC "${CMAKE_CURRENT_BINARY_DIR}/host-flatc/flatc" CACHE INTERNAL "Path to host-built flatc")
+if(CMAKE_HOST_WIN32)
+    set(_AE_HOST_EXE_SUFFIX ".exe")
+else()
+    set(_AE_HOST_EXE_SUFFIX "")
+endif()
+if(CMAKE_CONFIGURATION_TYPES)
+    set(_AE_FLATC_PATH "${CMAKE_CURRENT_BINARY_DIR}/host-flatc/Release/flatc${_AE_HOST_EXE_SUFFIX}")
+else()
+    set(_AE_FLATC_PATH "${CMAKE_CURRENT_BINARY_DIR}/host-flatc/flatc${_AE_HOST_EXE_SUFFIX}")
+endif()
+set(AE_FLATC "${_AE_FLATC_PATH}" CACHE INTERNAL "Path to host-built flatc")
+set(_AE_FLATC_CMAKE_ARGS
+    -DCMAKE_BUILD_TYPE=Release
+    -DFLATBUFFERS_BUILD_FLATC=ON
+    -DFLATBUFFERS_BUILD_FLATLIB=OFF
+    -DFLATBUFFERS_BUILD_TESTS=OFF
+    -DFLATBUFFERS_INSTALL=OFF
+)
+if(CMAKE_CROSSCOMPILING)
+    list(APPEND _AE_FLATC_CMAKE_ARGS -DCMAKE_TOOLCHAIN_FILE=)
+endif()
+if(CMAKE_MAKE_PROGRAM)
+    list(APPEND _AE_FLATC_CMAKE_ARGS "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}")
+endif()
 ExternalProject_Add(host_flatc
     SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs/flatbuffers"
     BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/host-flatc"
-    CMAKE_ARGS
-        -DCMAKE_BUILD_TYPE=Release
-        -DFLATBUFFERS_BUILD_FLATC=ON
-        -DFLATBUFFERS_BUILD_FLATLIB=OFF
-        -DFLATBUFFERS_BUILD_TESTS=OFF
-        -DFLATBUFFERS_INSTALL=OFF
-    BUILD_COMMAND "${CMAKE_COMMAND}" --build <BINARY_DIR> --target flatc
+    CMAKE_ARGS ${_AE_FLATC_CMAKE_ARGS}
+    BUILD_COMMAND "${CMAKE_COMMAND}" --build <BINARY_DIR> --config Release --target flatc
     INSTALL_COMMAND ""
     BUILD_BYPRODUCTS "${AE_FLATC}"
 )
@@ -69,12 +98,28 @@ foreach(schema IN LISTS FB_SCHEMAS)
 endforeach()
 add_custom_target(aegis_flatbuffers_gen DEPENDS ${FB_OUTPUTS})
 
-# ---- Engine static library (shared by standalone ROM, host tests, and game subprojects) ----
+# ---- Engine static library (portable across NDS, NULL, and SDL3) ----
 add_library(aegis_engine_lib STATIC
     source/Scene.cpp
+    source/core/Keyboard.cpp
+    source/core/Logger.cpp
+    source/core/Timer.cpp
+    source/utils/IOUtils.cpp
+    source/utils/MathUtils.cpp
+    source/utils/RenderUtils.cpp
+    source/utils/TextUtils.cpp
+    source/controllers/AnimationController.cpp
+    source/controllers/VideoController.cpp
+    source/environment/Environment.cpp
+    source/components/GraphicsComponent.cpp
+    source/components/MovementComponent.cpp
+    source/components/TextComponent.cpp
+    source/systems/AudioSystem.cpp
+    source/systems/CameraSystem.cpp
+    source/systems/TextSystem.cpp
+    source/systems/Systems.cpp
     source/ui/UI.cpp
     source/ui/Widgets.cpp
-    source/utils/MathUtils.cpp
 )
 add_library(aegis::engine ALIAS aegis_engine_lib)
 add_dependencies(aegis_engine_lib aegis_flatbuffers_gen)
@@ -83,44 +128,33 @@ target_compile_features(aegis_engine_lib PUBLIC cxx_std_23)
 target_compile_definitions(aegis_engine_lib PUBLIC
     ENTT_SPARSE_PAGE=256
     ENTT_PACKED_PAGE=256
+    AE_PLATFORM_${AE_PLATFORM_UPPER}=1
 )
 target_include_directories(aegis_engine_lib PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/source"
+    "${FB_HDR_DIR}"
+)
+target_include_directories(aegis_engine_lib SYSTEM PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/libs/etl/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/libs/fpm/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/libs/flatbuffers/include"
-    "${FB_HDR_DIR}"
 )
-target_link_libraries(aegis_engine_lib PUBLIC EnTT::EnTT)
+target_link_libraries(aegis_engine_lib PUBLIC EnTT::EnTT p3d::qoa)
 
-# ---- NDS engine sources & optional standalone demo ROM ----
-if(AE_BUILD_NDS)
-    add_subdirectory(libs/p3d-qoa EXCLUDE_FROM_ALL)
-
-    # DS-only flags
+# ---- Platform HAL backend selection ----
+if(AE_PLATFORM_UPPER STREQUAL "NDS")
     target_compile_options(aegis_engine_lib PUBLIC
+        -Wno-psabi
         $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>
     )
-
     target_sources(aegis_engine_lib PRIVATE
-        source/core/Keyboard.cpp
-        source/core/Logger.cpp
-        source/core/Timer.cpp
-        source/utils/IOUtils.cpp
-        source/utils/RenderUtils.cpp
-        source/utils/TextUtils.cpp
-        source/controllers/AnimationController.cpp
-        source/controllers/VideoController.cpp
-        source/environment/Environment.cpp
-        source/components/GraphicsComponent.cpp
-        source/components/MovementComponent.cpp
-        source/components/TextComponent.cpp
-        source/systems/AudioSystem.cpp
-        source/systems/CameraSystem.cpp
-        source/systems/TextSystem.cpp
-        source/systems/Systems.cpp
+        source/platform/nds/SystemNds.cpp
+        source/platform/nds/InputNds.cpp
+        source/platform/nds/AudioNds.cpp
+        source/platform/nds/Display2DNds.cpp
+        source/platform/nds/Renderer3DNds.cpp
     )
-    target_link_libraries(aegis_engine_lib PUBLIC p3d::qoa nds9 mm9)
+    target_link_libraries(aegis_engine_lib PUBLIC nds9 mm9)
 
     if(AE_BUILD_DEMO_ROM)
         add_executable(aegis_engine
@@ -136,6 +170,71 @@ if(AE_BUILD_NDS)
             NITROFS "${FB_DATA_DIR}"
         )
     endif()
+elseif(AE_PLATFORM_UPPER STREQUAL "NULL")
+    target_sources(aegis_engine_lib PRIVATE
+        source/platform/null/SystemNull.cpp
+        source/platform/null/InputNull.cpp
+        source/platform/null/AudioNull.cpp
+        source/platform/null/Display2DNull.cpp
+        source/platform/null/Renderer3DNull.cpp
+    )
+elseif(AE_PLATFORM_UPPER STREQUAL "SDL3")
+    list(LENGTH CMAKE_OSX_ARCHITECTURES _AE_OSX_ARCH_COUNT)
+    if((NOT CMAKE_CROSSCOMPILING OR DEFINED SDL3_DIR) AND NOT _AE_OSX_ARCH_COUNT GREATER 1)
+        find_package(SDL3 QUIET)
+    endif()
+    if(NOT SDL3_FOUND)
+        include(FetchContent)
+        set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+        set(SDL_STATIC ON CACHE BOOL "" FORCE)
+        set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+        set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+        set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+        FetchContent_Declare(
+            SDL3
+            GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+            GIT_TAG release-3.2.10
+            GIT_SHALLOW TRUE
+        )
+        FetchContent_MakeAvailable(SDL3)
+    endif()
+
+    target_sources(aegis_engine_lib PRIVATE
+        source/platform/sdl3/SystemSdl3.cpp
+        source/platform/sdl3/InputSdl3.cpp
+        source/platform/sdl3/AudioSdl3.cpp
+        source/platform/sdl3/Display2DSdl3.cpp
+        source/platform/sdl3/Renderer3DSdl3.cpp
+    )
+
+    if(TARGET SDL3::SDL3-static)
+        target_link_libraries(aegis_engine_lib PUBLIC SDL3::SDL3-static)
+    elseif(TARGET SDL3::SDL3)
+        target_link_libraries(aegis_engine_lib PUBLIC SDL3::SDL3)
+    else()
+        target_include_directories(aegis_engine_lib PUBLIC ${SDL3_INCLUDE_DIRS})
+        target_link_libraries(aegis_engine_lib PUBLIC ${SDL3_LIBRARIES})
+    endif()
+
+    if(EMSCRIPTEN)
+        target_link_options(aegis_engine_lib PUBLIC -sUSE_WEBGL2=1 -sFULL_ES3=1)
+    else()
+        find_package(OpenGL REQUIRED)
+        target_link_libraries(aegis_engine_lib PUBLIC OpenGL::GL)
+        if(APPLE)
+            target_compile_definitions(aegis_engine_lib PRIVATE GL_SILENCE_DEPRECATION=1)
+        endif()
+    endif()
+
+    if(WIN32)
+        target_compile_definitions(aegis_engine_lib PUBLIC SDL_MAIN_HANDLED NOMINMAX WIN32_LEAN_AND_MEAN)
+        if(MINGW)
+            target_link_options(aegis_engine_lib PUBLIC -static-libgcc -static-libstdc++)
+            target_link_libraries(aegis_engine_lib PUBLIC -Wl,-Bstatic winpthread -Wl,-Bdynamic)
+        endif()
+    endif()
+else()
+    message(FATAL_ERROR "Unsupported AE_PLATFORM='${AE_PLATFORM}'. Expected NDS, NULL, or SDL3.")
 endif()
 
 # ---- Host tests ----

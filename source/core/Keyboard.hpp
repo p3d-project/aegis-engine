@@ -6,8 +6,8 @@
 
 #pragma once
 
+#include "hal/Input.hpp"
 #include <etl/vector.h>
-#include <nds.h>
 
 /**
  * @brief Collection of keycodes for special keys on the keyboard
@@ -83,7 +83,7 @@ class OnScreenKeyboard
      * @param touch The touch position input to evaluate
      * @return int Character corresponding to the touch input, or 0 if no key was hit
      */
-    int evaluateInput(touchPosition* touch);
+    int evaluateInput(const aegis::hal::TouchPoint* touch);
 
     /**
      * @brief Resets all internal variables to their defaults.

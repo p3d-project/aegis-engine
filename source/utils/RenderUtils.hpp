@@ -45,12 +45,7 @@ void cleanup3DView();
      *
      * @note Will delete old texture if textureID is not -1, and will set textureID to the new texture ID.
      */
-bool uploadTexture(int& textureID,
-                   const GL_TEXTURE_TYPE_ENUM texType,
-                   const int sizeX,
-                   const int sizeY,
-                   int param,
-                   const void* bitmap);
+bool uploadTexture(int& textureID, bool isRGBA, const int sizeX, const int sizeY, bool wrapRepeat, const void* bitmap);
 
 /**
      * @brief Renders a MDL3 model.

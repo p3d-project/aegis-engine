@@ -6,15 +6,15 @@
 
 #include "VideoController.hpp"
 #include "core/Logger.hpp"
+#include "hal/Audio.hpp"
+#include "hal/Display2D.hpp"
+#include "hal/System.hpp"
 #include "systems/AudioSystem.hpp"
 #include "utils/IOUtils.hpp"
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <malloc.h>
-#include <maxmod9.h>
-#include <nds.h>
 #include <new>
 #include <p3d-qoa>
 
@@ -29,10 +29,9 @@ static_assert(AUDIO_CHUNK_MAX <= RING_SIZE, "audio ring must hold at least one a
 } // namespace
 
 // ===========================================================================
-// Internal QOA player: compressed ring -> QOA decode -> maxmod stream
+// Internal QOA player: compressed ring -> QOA decode -> HAL audio stream
 // ===========================================================================
-static mm_word videoAudioCallback(mm_word length, mm_addr dest, mm_stream_formats);
-static VideoAudio* g_audio = nullptr;
+static uint32_t videoAudioCallback(uint32_t length, int16_t* dest, uint8_t channels, void* userData);
 
 struct VideoAudio
 {
@@ -84,19 +83,13 @@ struct VideoAudio
 
     bool start()
     {
-        mm_stream stream;
-        stream.sampling_rate = rate;
-        stream.buffer_length = streamSamples;
-        stream.callback = videoAudioCallback;
-        stream.format = (channels == 1) ? MM_STREAM_16BIT_MONO : MM_STREAM_16BIT_STEREO;
-        stream.timer = MM_TIMER0;
-        stream.manual = true;
-
-        g_audio = this;
-        mmStreamOpen(&stream);
+        if (!aegis::hal::openAudioStream(rate, static_cast<uint8_t>(channels), streamSamples, videoAudioCallback, this))
+        {
+            return false;
+        }
         streamOpen = true;
-        mmStreamUpdate(); // prime the buffer
-        mmResume();       // harmless if not paused; covers a leftover mmPause()
+        aegis::hal::updateAudioStream(); // prime the buffer
+        aegis::hal::resumeAudioStream(); // harmless if not paused; covers a leftover pause
         return true;
     }
 
@@ -104,10 +97,9 @@ struct VideoAudio
     {
         if (streamOpen)
         {
-            mmStreamClose();
+            aegis::hal::closeAudioStream();
             streamOpen = false;
         }
-        g_audio = nullptr;
         free(ring);
         free(pcm);
         free(scratch);
@@ -120,7 +112,7 @@ struct VideoAudio
     {
         if (streamOpen)
         {
-            mmStreamUpdate();
+            aegis::hal::updateAudioStream();
         }
     }
 
@@ -217,15 +209,15 @@ struct VideoAudio
     }
 };
 
-static mm_word videoAudioCallback(mm_word length, mm_addr dest, mm_stream_formats)
+static uint32_t videoAudioCallback(uint32_t length, int16_t* dest, uint8_t, void* userData)
 {
-    VideoAudio* a = g_audio;
+    VideoAudio* a = static_cast<VideoAudio*>(userData);
     if (!a)
     {
         return 0;
     }
 
-    short* out = (short*)dest;
+    short* out = dest;
     const uint32_t ch = a->channels;
     uint32_t done = 0;
 
@@ -365,14 +357,7 @@ void VideoController::init(std::string iFileName, ae::q20_12_t iFps, entt::regis
 
     std::string videoPath = aegis::io::getBasePath() + "video/" + iFileName;
 
-    videoSetMode(MODE_5_2D | DISPLAY_BG3_ACTIVE);
-    videoSetModeSub(MODE_0_2D);
-
-    vramSetBankA(VRAM_A_MAIN_BG_0x06000000);
-    vramSetBankD(VRAM_D_MAIN_BG_0x06020000);
-    vramSetBankC(VRAM_C_SUB_BG);
-
-    // maxmod supports one stream at a time: release any music stream first.
+    // Only one audio stream is active at a time: release any music stream first.
     if (audioRegistry != nullptr)
     {
         aegis::audio::stopAudio(*audioRegistry);
@@ -430,10 +415,9 @@ void VideoController::init(std::string iFileName, ae::q20_12_t iFps, entt::regis
     bufferSize = frameSize * FRAMES_TO_BUFFER;
 
     // Select the background format from the parsed bit depth.
+    bg = static_cast<int8_t>(aegis::hal::initVideoDisplay(bpp));
     if (bpp == 1)
     {
-        bg = bgInit(3, BgType_Bmp8, BgSize_B8_256x256, 0, 0);
-
         uint16_t palette[256];
         size_t palRead = std::fread(palette, 2, 256, videoFile);
         if (palRead != 256)
@@ -444,21 +428,13 @@ void VideoController::init(std::string iFileName, ae::q20_12_t iFps, entt::regis
             return;
         }
 
-        for (int i = 0; i < 256; i++)
-        {
-            BG_PALETTE[i] = palette[i];
-        }
-    }
-    else
-    {
-        bgExtPaletteEnable();
-        bg = bgInit(3, BgType_Bmp16, BgSize_B16_256x256, 0, 0);
+        aegis::hal::uploadBgPalette(aegis::hal::Screen::MAIN, palette, sizeof(palette));
     }
 
     // Clear the first frame target before playback.
-    dmaFillWords(0, bgGetGfxPtr(bg), frameSize);
+    aegis::hal::clearBitmapSurface(bg, frameSize);
 
-    ramBuffer = (uint8_t*)memalign(32, bufferSize);
+    ramBuffer = static_cast<uint8_t*>(std::malloc(bufferSize));
     if (!ramBuffer)
     {
         std::fclose(videoFile);
@@ -490,7 +466,10 @@ void VideoController::init(std::string iFileName, ae::q20_12_t iFps, entt::regis
     // Display frame 0 right as audio starts to eliminate 1-frame startup skew.
     if (framesAvailable > 0)
     {
-        dmaCopy(&ramBuffer[readIndex * frameSize], bgGetGfxPtr(bg), frameSize);
+        if (uint16_t* dst = aegis::hal::getBitmapSurface(bg))
+        {
+            std::memcpy(dst, &ramBuffer[readIndex * frameSize], frameSize);
+        }
         readIndex = (readIndex + 1) % FRAMES_TO_BUFFER;
         framesAvailable--;
         currentFrame++;
@@ -571,7 +550,7 @@ bool VideoController::refillBuffer()
         return false;
     }
 
-    DC_FlushRange(dest, frameSize);
+    aegis::hal::flushDataCache(dest, frameSize);
     writeIndex = (writeIndex + 1) % FRAMES_TO_BUFFER;
     framesAvailable++;
     return true;
@@ -613,7 +592,10 @@ VideoPlaybackState VideoController::update()
     if (framesAvailable > 0 && currentFrame <= expected)
     {
         pumpAudio();
-        dmaCopy(&ramBuffer[readIndex * frameSize], bgGetGfxPtr(bg), frameSize);
+        if (uint16_t* dst = aegis::hal::getBitmapSurface(bg))
+        {
+            std::memcpy(dst, &ramBuffer[readIndex * frameSize], frameSize);
+        }
         readIndex = (readIndex + 1) % FRAMES_TO_BUFFER;
         framesAvailable--;
         currentFrame++;
@@ -644,7 +626,7 @@ void VideoController::cleanup()
     {
         if (bg >= 0)
         {
-            dmaFillWords(0, bgGetGfxPtr(bg), frameSize);
+            aegis::hal::clearBitmapSurface(bg, frameSize);
         }
         free(ramBuffer);
         ramBuffer = nullptr;

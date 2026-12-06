@@ -7,10 +7,10 @@
 #define QOA_IMPLEMENTATION
 #include "AudioSystem.hpp"
 #include "core/Logger.hpp"
+#include "hal/Audio.hpp"
 #include "utils/MathUtils.hpp"
 
 #include <cstring>
-#include <nds.h>
 #include <p3d-qoa>
 
 namespace
@@ -169,31 +169,19 @@ uint32_t decode(AudioContext& ctx, short* sample_data, int num_samples)
     return num_samples;
 }
 
-mm_word processStream(AudioContext& ctx, mm_word length, mm_addr dest, mm_stream_formats format)
+uint32_t audioStreamBridge(uint32_t length, int16_t* dest, uint8_t channels, void* userData)
 {
-    if (!ctx.qp)
+    auto* ctx = static_cast<AudioContext*>(userData);
+    if (ctx == nullptr || ctx->qp == nullptr)
     {
         return 0;
     }
-
-    if (((ctx.qp->info.channels == 1) && (format != MM_STREAM_16BIT_MONO)) ||
-        ((ctx.qp->info.channels == 2) && (format != MM_STREAM_16BIT_STEREO)))
+    if (ctx->qp->info.channels != channels)
     {
         logMessage(LogSeverity::FATAL,
                    "Audio format from the current audio track does not match the original audio format");
     }
-
-    uint32_t decoded = decode(ctx, (short*)dest, length);
-    return decoded;
-}
-
-mm_word audioCallback(mm_word length, mm_addr dest, mm_stream_formats format)
-{
-    if (activeAudioContext == nullptr)
-    {
-        return 0;
-    }
-    return processStream(*activeAudioContext, length, dest, format);
+    return decode(*ctx, dest, static_cast<int>(length));
 }
 } // namespace
 
@@ -201,7 +189,7 @@ AudioContext::~AudioContext()
 {
     if (isAudioRegistered)
     {
-        mmStreamClose();
+        aegis::hal::closeAudioStream();
         isAudioRegistered = false;
     }
 
@@ -231,37 +219,24 @@ void audioSystem(entt::registry& registry)
     auto& ctx = registry.ctx().get<AudioContext>();
     if (ctx.isAudioRegistered)
     {
-        mmStreamUpdate();
+        aegis::hal::updateAudioStream();
     }
 }
 
 namespace aegis::audio
 {
-void init(entt::registry& registry, mm_addr soundbankBin)
+void init(entt::registry& registry, const void* soundbankBin)
 {
     auto& ctx = getAudioContext(registry);
     activeAudioContext = &ctx;
-
-    // initialize maxmod (for sfx or audio streaming)
-    if (soundbankBin != nullptr)
-    {
-        mmInitDefaultMem(soundbankBin);
-    }
-    else
-    {
-        mm_ds_system sys{};
-        sys.mod_count = 0;
-        sys.samp_count = 0;
-        sys.mem_bank = 0;
-        sys.fifo_channel = FIFO_MAXMOD;
-        mmInit(&sys);
-    }
+    aegis::hal::initAudio(soundbankBin);
     ctx.isAudioRegistered = false;
 }
 
 void shutdown(entt::registry& registry)
 {
     stopAudio(registry);
+    aegis::hal::shutdownAudio();
     activeAudioContext = nullptr;
 }
 
@@ -359,28 +334,26 @@ void registerAudio(entt::registry& registry, std::string path, ae::q20_12_t loop
     // set loop
     setLoop(ctx, loopStartTime, loopEndTime);
 
-    // setup maxmod audio
-    mm_stream stream;
-    stream.sampling_rate = qoa.samplerate;
-    stream.buffer_length = bufferSize;
-    stream.callback = audioCallback;
-    stream.format = (qoa.channels == 1) ? MM_STREAM_16BIT_MONO : MM_STREAM_16BIT_STEREO;
-    stream.timer = MM_TIMER0;
-    stream.manual = true;
-
-    mmStreamOpen(&stream);
-    mmPause();
+    // setup platform audio stream
+    if (!aegis::hal::openAudioStream(
+            qoa.samplerate, static_cast<uint8_t>(qoa.channels), bufferSize, audioStreamBridge, &ctx))
+    {
+        logMessage(LogSeverity::ERROR, "Failed to open audio stream: " + path);
+        stopAudio(registry);
+        return;
+    }
+    aegis::hal::pauseAudioStream();
     ctx.isAudioRegistered = true;
 }
 
 void playAudio()
 {
-    mmResume();
+    aegis::hal::resumeAudioStream();
 }
 
 void pauseAudio()
 {
-    mmPause();
+    aegis::hal::pauseAudioStream();
 }
 
 void stopAudio(entt::registry& registry)
@@ -388,7 +361,7 @@ void stopAudio(entt::registry& registry)
     auto& ctx = getAudioContext(registry);
     if (ctx.isAudioRegistered)
     {
-        mmStreamClose();
+        aegis::hal::closeAudioStream();
         ctx.isAudioRegistered = false;
     }
 
@@ -425,27 +398,16 @@ void registerSFX(SFXId sfx)
             activeAudioContext->loadedSfx.push_back(sfx);
         }
     }
-    mmLoadEffect((int)sfx);
+    aegis::hal::loadSfx(static_cast<uint16_t>(sfx));
 }
 
 void playSFX(SFXId sfx, int volume, int panning)
 {
-    mmEffectCancelAll();
-    mm_sound_effect effect{};
-    effect.id = (int)sfx;
-    effect.rate = (int)(1.0f * (1 << 10));
-    effect.handle = 0;
-    effect.volume = static_cast<mm_byte>(volume);
-    effect.panning = static_cast<mm_byte>(panning);
-    mm_sfxhand handle = mmEffectEx(&effect);
-    if (handle != 0)
-    {
-        mmEffectRelease(handle);
-    }
+    aegis::hal::playSfx(static_cast<uint16_t>(sfx), static_cast<uint8_t>(volume), static_cast<uint8_t>(panning));
 }
 
 void stopSFX()
 {
-    mmEffectCancelAll();
+    aegis::hal::stopAllSfx();
 }
 } // namespace aegis::audio

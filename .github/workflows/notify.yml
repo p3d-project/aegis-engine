@@ -2,7 +2,7 @@ name: Discord Notification
 
 on:
   workflow_run:
-    workflows: ["my-deploy-name"]
+    workflows: ["CI (NDS + Null + SDL3)"]
     types: [completed]
 
   # Fires when a PR is opened, closed, or reopened.
