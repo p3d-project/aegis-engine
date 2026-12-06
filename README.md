@@ -1,6 +1,6 @@
 # Aegis Engine
 
-Aegis Engine is a lightweight, data-driven C++23 Entity-Component-System (ECS) game framework targeting the Nintendo DS platform via **BlocksDS**.
+Aegis Engine is a lightweight, data-driven C++23 Entity-Component-System (ECS) game framework targeting the **Nintendo DS** (via **BlocksDS**) and **native PC** (Windows, Linux, macOS — x86_64 & ARM64 via **SDL2 + OpenGL 3.3**) through a zero-overhead compile-time Hardware Abstraction Layer (HAL).
 
 Built for highly constrained embedded environments (67 MHz ARM946E-S, 4 MB EWRAM, no FPU), Aegis pairs a sparse-set ECS with binary FlatBuffers schemas, fixed-capacity embedded containers, and Q20.12 fixed-point math to maximize cache locality and avoid software floating-point overhead.
 
@@ -21,30 +21,35 @@ The Aegis engine was named as such for two reasons:
 
 ## Architecture
 
-Aegis uses EnTT's entity-component registry, FlatBuffers scene data, and fixed-capacity ETL containers for the UI. The current executable is an early framework/demo: the systems report sample data to the console, and a complete game renderer and gameplay update are not implemented yet.
+Aegis pairs **EnTT**'s sparse-set ECS with **FlatBuffers** data-driven scenes/UI, fixed-capacity **ETL** containers, Q20.12 fixed-point math (**fpm**), and a compile-time **Hardware Abstraction Layer (`aegis::hal`)** that keeps all engine subsystems 100% platform-independent.
 
-* **Entities and components:** The registry stores scene entities. The FlatBuffers schemas in `source/flatbuffers/` define `Position`, `Velocity`, and `Input`; generated mutable component views are attached to entities rather than copied into separate component objects. Component coordinates and velocities are stored as raw integers, with `ae::q20_12_t` available for Q20.12 fixed-point operations.
-* **Scene loading:** CMake generates C++ headers from `.fbs` schemas and generates `scenes.bin` from the matching `scenes.json`. The file-based loader reads the binary into a retained `std::vector` buffer and points ECS components into that buffer. Debug builds verify the FlatBuffer before replacing the current scene. The overload accepting a mutable FlatBuffers root does not own its memory; that buffer must outlive the loaded scene.
-* **Systems:** `inputSystem` polls DS keys and updates each scene `Input` component. `renderSystem` applies supported video, VRAM, and brightness settings, initializes the console, waits for VBlank, and clears the console; it does not yet draw scene entities. `exampleSystem` prints position and velocity data.
-* **UI:** The UI code builds a widget tree in place, using ETL fixed-capacity containers and an `etl::variant` for widget data. Only `UIScreenId::MainMenu` is currently defined. The widgets print labels, panels, and buttons to the console.
-
-### Main loop
-
-`main()` initializes NitroFS and attempts to load `nitro:/scenes.bin`, then loads the main menu. Each iteration waits for VBlank, polls input, runs `renderSystem`, runs `exampleSystem`, and renders the UI. `renderSystem` also waits for VBlank, so the current loop contains two VBlank waits per iteration.
+* **Compile-Time HAL (`AE_PLATFORM`):** Selected at CMake configure time with zero virtual dispatch overhead on DS:
+  * `NDS` — Direct BlocksDS (`libnds`, `maxmod9`, `libfat`) implementation for Nintendo DS hardware.
+  * `NULL` — Headless backend for fast host-side GoogleTest unit tests.
+  * `SDL2` — Cross-platform PC backend (Windows, Linux, macOS; x86_64 & ARM64) featuring a dual-screen software NDS 2D compositor (4bpp/8bpp/bitmap BGs, 128 OAM sprites, affine transforms, alpha blend, brightness), SDL2 PCM streaming + SFX mixer, and an OpenGL 3.3 Core 3D renderer with a pre-baked NDS GX display-list decoder.
+* **Data-Driven Scenes & UI:** CMake compiles `.fbs` schemas into C++ headers and `.json` definitions into `.bin` FlatBuffers binaries loaded into ECS context/components. UI screens are built in-place using ETL fixed-capacity containers and `etl::variant`.
 
 ### Project layout
 
-* `source/main.cpp` — Nintendo DS entry point and main loop.
-* `source/scene.hpp` and `source/scene.cpp` — scene load and unload functions.
-* `source/systems/` — input, console/render setup, and example systems.
-* `source/ui/` — UI widget tree and main menu.
-* `source/types/` — engine fixed-point and UI types.
+* `source/hal/` — Platform-independent HAL headers (`System.hpp`, `Input.hpp`, `Audio.hpp`, `Display2D.hpp`, `Renderer3D.hpp`).
+* `source/platform/nds/` — Nintendo DS (BlocksDS) HAL backend.
+* `source/platform/null/` — Headless host-test HAL backend.
+* `source/platform/sdl2/` — Native PC (SDL2 + OpenGL 3.3 Core + GX display-list decoder) HAL backend.
+* `source/systems/`, `source/components/`, `source/controllers/`, `source/environment/`, `source/ui/` — Portable ECS runtime, 2D/3D rendering, audio/video streaming, camera, movement, text, and UI widgets.
 * `source/flatbuffers/` — FlatBuffers schemas and scene JSON source.
-* `source/tests/` — host-side unit tests.
+* `source/tests/` — Host-side unit tests.
 
 ---
 
-## Quick Start
+## Build Options & Presets
+
+| Preset | `AE_PLATFORM` | Target | Notes |
+| --- | --- | --- | --- |
+| `default` / `debug` | `NDS` | Nintendo DS (Debug) | Requires BlocksDS toolchain (`out/build/debug/aegis_engine.nds`) |
+| `release` | `NDS` | Nintendo DS (Release) | Optimized NDS ROM (`out/build/release/aegis_engine.nds`) |
+| `host-test` | `NULL` | Host Unit Tests | No BlocksDS required; runs GoogleTest suite |
+| `pc-debug` | `SDL2` | Native PC (Debug) | Windows, Linux, or macOS (x86_64 / ARM64); auto-fetches SDL2 if not installed |
+| `pc-release` | `SDL2` | Native PC (Release) | Optimized native PC static library (`aegis::engine`) |
 
 ### Build the Nintendo DS ROM
 
@@ -53,7 +58,7 @@ cmake --preset debug
 cmake --build --preset debug --parallel
 ```
 
-The ROM is written to `out/build/debug/aegis_engine.nds`. To build an optimized ROM, replace `debug` with `release`.
+The ROM is written to `out/build/debug/aegis_engine.nds`. Replace `debug` with `release` for an optimized ROM.
 
 ### Build and run host tests
 
@@ -65,7 +70,16 @@ cmake --build --preset host-test --parallel
 ctest --preset host-test
 ```
 
-The host test target covers the EnTT/ETL/FlatBuffers integrations, fixed-point basics, and scene loading. It does not build or emulate the Nintendo DS.
+### Build the PC (`SDL2`) library
+
+Works natively on **Windows (MSVC/MinGW)**, **Linux**, and **macOS** (`x86_64` or `arm64`). If SDL2 is not installed via your system package manager, CMake automatically fetches and builds `SDL2` statically via `FetchContent`:
+
+```bash
+cmake --preset pc-debug
+cmake --build --preset pc-debug --parallel
+```
+
+You can also override the backend manually on any CMake configure invocation with `-DAE_PLATFORM=NDS|NULL|SDL2`.
 
 ---
 

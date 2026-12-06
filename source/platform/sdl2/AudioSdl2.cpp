@@ -110,9 +110,10 @@ void scanSfxDirectory()
 {
     namespace fs = std::filesystem;
     gSfxPaths.clear();
-    const std::string candidates[] = {
-        gDataBasePath + "../assets/sfx",
-        gDataBasePath + "sfx",
+    const fs::path base(gDataBasePath);
+    const fs::path candidates[] = {
+        base / ".." / "assets" / "sfx",
+        base / "sfx",
     };
     for (const auto& dir : candidates)
     {
@@ -124,7 +125,7 @@ void scanSfxDirectory()
         {
             if (entry.is_regular_file() && entry.path().extension() == ".wav")
             {
-                gSfxPaths.push_back(entry.path().string());
+                gSfxPaths.push_back(entry.path().generic_string());
             }
         }
         if (!gSfxPaths.empty())

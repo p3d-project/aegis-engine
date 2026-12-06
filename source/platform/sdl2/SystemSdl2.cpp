@@ -123,7 +123,7 @@ std::string resolveDataPath(int argc, char* argv[])
     {
         if (argv[i] != nullptr && std::string(argv[i]) == "--data" && argv[i + 1] != nullptr)
         {
-            std::string p(argv[i + 1]);
+            std::string p = fs::path(argv[i + 1]).generic_string();
             if (!p.empty() && p.back() != '/')
             {
                 p.push_back('/');
@@ -142,7 +142,7 @@ std::string resolveDataPath(int argc, char* argv[])
     {
         if (fs::exists(cand) && fs::is_directory(cand))
         {
-            return fs::canonical(cand).string() + "/";
+            return fs::canonical(cand).generic_string() + "/";
         }
     }
 
@@ -154,7 +154,7 @@ std::string resolveDataPath(int argc, char* argv[])
             fs::path cand = exeDir / "data";
             if (fs::exists(cand) && fs::is_directory(cand))
             {
-                return fs::canonical(cand).string() + "/";
+                return fs::canonical(cand).generic_string() + "/";
             }
             exeDir = exeDir.parent_path();
         }
@@ -165,6 +165,7 @@ std::string resolveDataPath(int argc, char* argv[])
 
 bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
 {
+    SDL_SetMainReady();
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_TIMER) != 0)
     {
         std::fprintf(stderr, "[SystemSdl2] SDL_Init failed: %s\n", SDL_GetError());
@@ -195,6 +196,12 @@ bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
     if (gGlContext == nullptr)
     {
         std::fprintf(stderr, "[SystemSdl2] SDL_GL_CreateContext failed: %s\n", SDL_GetError());
+        return false;
+    }
+
+    if (!sdl2::loadGlFunctions())
+    {
+        std::fprintf(stderr, "[SystemSdl2] OpenGL 3.3 Core functions unavailable.\n");
         return false;
     }
 

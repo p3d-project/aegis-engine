@@ -24,19 +24,34 @@ add_subdirectory(libs/p3d-qoa EXCLUDE_FROM_ALL)
 
 # ---- Host flatc ----
 # flatc always runs on the build machine, so build it separately from the
-# vendored source (keeps it in sync with the headers we compile against).
+# vendored source with the host toolchain (keeps it runnable during cross-compilation).
 include(ExternalProject)
-set(AE_FLATC "${CMAKE_CURRENT_BINARY_DIR}/host-flatc/flatc" CACHE INTERNAL "Path to host-built flatc")
+if(CMAKE_HOST_WIN32)
+    set(_AE_HOST_EXE_SUFFIX ".exe")
+else()
+    set(_AE_HOST_EXE_SUFFIX "")
+endif()
+if(CMAKE_CONFIGURATION_TYPES)
+    set(_AE_FLATC_PATH "${CMAKE_CURRENT_BINARY_DIR}/host-flatc/Release/flatc${_AE_HOST_EXE_SUFFIX}")
+else()
+    set(_AE_FLATC_PATH "${CMAKE_CURRENT_BINARY_DIR}/host-flatc/flatc${_AE_HOST_EXE_SUFFIX}")
+endif()
+set(AE_FLATC "${_AE_FLATC_PATH}" CACHE INTERNAL "Path to host-built flatc")
+set(_AE_FLATC_CMAKE_ARGS
+    -DCMAKE_BUILD_TYPE=Release
+    -DFLATBUFFERS_BUILD_FLATC=ON
+    -DFLATBUFFERS_BUILD_FLATLIB=OFF
+    -DFLATBUFFERS_BUILD_TESTS=OFF
+    -DFLATBUFFERS_INSTALL=OFF
+)
+if(CMAKE_CROSSCOMPILING)
+    list(APPEND _AE_FLATC_CMAKE_ARGS -DCMAKE_TOOLCHAIN_FILE=)
+endif()
 ExternalProject_Add(host_flatc
     SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs/flatbuffers"
     BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/host-flatc"
-    CMAKE_ARGS
-        -DCMAKE_BUILD_TYPE=Release
-        -DFLATBUFFERS_BUILD_FLATC=ON
-        -DFLATBUFFERS_BUILD_FLATLIB=OFF
-        -DFLATBUFFERS_BUILD_TESTS=OFF
-        -DFLATBUFFERS_INSTALL=OFF
-    BUILD_COMMAND "${CMAKE_COMMAND}" --build <BINARY_DIR> --target flatc
+    CMAKE_ARGS ${_AE_FLATC_CMAKE_ARGS}
+    BUILD_COMMAND "${CMAKE_COMMAND}" --build <BINARY_DIR> --config Release --target flatc
     INSTALL_COMMAND ""
     BUILD_BYPRODUCTS "${AE_FLATC}"
 )
@@ -158,7 +173,9 @@ elseif(AE_PLATFORM_UPPER STREQUAL "NULL")
         source/platform/null/Renderer3DNull.cpp
     )
 elseif(AE_PLATFORM_UPPER STREQUAL "SDL2")
-    find_package(SDL2 QUIET)
+    if(NOT CMAKE_CROSSCOMPILING OR DEFINED SDL2_DIR)
+        find_package(SDL2 QUIET)
+    endif()
     if(NOT SDL2_FOUND)
         include(FetchContent)
         set(SDL_SHARED OFF CACHE BOOL "" FORCE)
@@ -192,6 +209,12 @@ elseif(AE_PLATFORM_UPPER STREQUAL "SDL2")
     endif()
     if(APPLE)
         target_compile_definitions(aegis_engine_lib PRIVATE GL_SILENCE_DEPRECATION=1)
+    endif()
+    if(WIN32)
+        target_compile_definitions(aegis_engine_lib PUBLIC SDL_MAIN_HANDLED NOMINMAX WIN32_LEAN_AND_MEAN)
+        if(MINGW)
+            target_link_options(aegis_engine_lib PUBLIC -static-libgcc -static-libstdc++ -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic)
+        endif()
     endif()
 else()
     message(FATAL_ERROR "Unsupported AE_PLATFORM='${AE_PLATFORM}'. Expected NDS, NULL, or SDL2.")

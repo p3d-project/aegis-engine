@@ -47,10 +47,21 @@
         {
             "name": "pc-debug",
             "displayName": "PC Debug (SDL2 + OpenGL 3.3)",
-            "generator": "Unix Makefiles",
             "binaryDir": "${sourceDir}/out/build/${presetName}",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Debug",
+                "AE_PLATFORM": "SDL2",
+                "AE_BUILD_NDS": "OFF",
+                "AE_BUILD_DEMO_ROM": "OFF",
+                "AE_BUILD_TESTS": "OFF"
+            }
+        },
+        {
+            "name": "pc-release",
+            "displayName": "PC Release (SDL2 + OpenGL 3.3)",
+            "binaryDir": "${sourceDir}/out/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
                 "AE_PLATFORM": "SDL2",
                 "AE_BUILD_NDS": "OFF",
                 "AE_BUILD_DEMO_ROM": "OFF",
@@ -83,6 +94,11 @@
             "name": "pc-debug",
             "displayName": "PC Debug (SDL2 + OpenGL 3.3)",
             "configurePreset": "pc-debug"
+        },
+        {
+            "name": "pc-release",
+            "displayName": "PC Release (SDL2 + OpenGL 3.3)",
+            "configurePreset": "pc-release"
         }
     ],
     "testPresets": [
