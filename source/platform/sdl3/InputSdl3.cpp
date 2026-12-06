@@ -94,7 +94,7 @@ uint32_t mapGamepadButton(uint8_t btn)
     }
 }
 
-void updateTouchNormalized(float normX, float normY, bool pressed)
+void updateTouchNormalized(float normX, float normY, bool pressed, int windowW = 0, int windowH = 0)
 {
     if (!pressed)
     {
@@ -103,10 +103,29 @@ void updateTouchNormalized(float normX, float normY, bool pressed)
         return;
     }
 
-    if (normY >= 0.5f)
+    float u = normX;
+    float v = normY;
+    if (windowW > 0 && windowH > 0)
     {
-        const int px = static_cast<int>(normX * static_cast<float>(sdl3::kScreenWidth));
-        const int py = static_cast<int>(((normY - 0.5f) * 2.0f) * static_cast<float>(sdl3::kScreenHeight));
+        const float w = static_cast<float>(windowW);
+        const float h = static_cast<float>(windowH);
+        float vpW = w;
+        float vpH = w * 1.5f;
+        if (vpH > h)
+        {
+            vpH = h;
+            vpW = h * (2.0f / 3.0f);
+        }
+        const float vpX = (w - vpW) * 0.5f;
+        const float vpY = (h - vpH) * 0.5f;
+        u = (normX * w - vpX) / vpW;
+        v = (normY * h - vpY) / vpH;
+    }
+
+    if (u >= 0.0f && u <= 1.0f && v >= 0.5f && v <= 1.0f)
+    {
+        const int px = static_cast<int>(u * static_cast<float>(sdl3::kScreenWidth));
+        const int py = static_cast<int>(((v - 0.5f) * 2.0f) * static_cast<float>(sdl3::kScreenHeight));
         gTouch.px = static_cast<int16_t>(std::clamp(px, 0, sdl3::kScreenWidth - 1));
         gTouch.py = static_cast<int16_t>(std::clamp(py, 0, sdl3::kScreenHeight - 1));
         gTouch.active = true;
@@ -178,15 +197,21 @@ void handleInputEvent(const SDL_Event& event, int windowW, int windowH)
         resumeAudioOnGesture();
         if (event.button.button == SDL_BUTTON_LEFT && windowW > 0 && windowH > 0)
         {
-            updateTouchNormalized(
-                event.button.x / static_cast<float>(windowW), event.button.y / static_cast<float>(windowH), true);
+            updateTouchNormalized(event.button.x / static_cast<float>(windowW),
+                                  event.button.y / static_cast<float>(windowH),
+                                  true,
+                                  windowW,
+                                  windowH);
         }
         break;
     case SDL_EVENT_MOUSE_MOTION:
         if ((event.motion.state & SDL_BUTTON_LMASK) != 0 && windowW > 0 && windowH > 0)
         {
-            updateTouchNormalized(
-                event.motion.x / static_cast<float>(windowW), event.motion.y / static_cast<float>(windowH), true);
+            updateTouchNormalized(event.motion.x / static_cast<float>(windowW),
+                                  event.motion.y / static_cast<float>(windowH),
+                                  true,
+                                  windowW,
+                                  windowH);
         }
         break;
     case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -199,7 +224,7 @@ void handleInputEvent(const SDL_Event& event, int windowW, int windowH)
         resumeAudioOnGesture();
         [[fallthrough]];
     case SDL_EVENT_FINGER_MOTION:
-        updateTouchNormalized(event.tfinger.x, event.tfinger.y, true);
+        updateTouchNormalized(event.tfinger.x, event.tfinger.y, true, windowW, windowH);
         break;
     case SDL_EVENT_FINGER_UP:
     case SDL_EVENT_FINGER_CANCELED:

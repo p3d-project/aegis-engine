@@ -487,6 +487,20 @@ void endFrame()
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     glDisable(GL_BLEND);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    // Preserve exact 2:3 dual-DS aspect ratio (256x384) via centered letterboxing/pillarboxing.
+    int vpW = drawableW;
+    int vpH = (drawableW * 3) / 2;
+    if (vpH > drawableH)
+    {
+        vpH = drawableH;
+        vpW = (drawableH * 2) / 3;
+    }
+    const int vpX = (drawableW - vpW) / 2;
+    const int vpY = (drawableH - vpH) / 2;
+    glViewport(vpX, vpY, vpW, vpH);
 
     glUseProgram(gPresentProgram);
     glActiveTexture(GL_TEXTURE0);

@@ -55,17 +55,21 @@ void SDLCALL sdlMusicStreamCallback(void*, SDL_AudioStream* stream, int addition
     {
         return;
     }
-    const size_t sampleCount = static_cast<size_t>(additionalAmount) / sizeof(int16_t);
     {
         std::lock_guard<std::mutex> lock(gAudioMutex);
-        gMusicScratch.assign(sampleCount, 0);
-        if (gStreamCb != nullptr && !gStreamPaused && gStreamChannels > 0)
+        if (gStreamChannels == 0)
         {
-            const uint32_t framesRequested = static_cast<uint32_t>(sampleCount) / gStreamChannels;
-            if (framesRequested > 0)
-            {
-                gStreamCb(framesRequested, gMusicScratch.data(), gStreamChannels, gStreamUserData);
-            }
+            return;
+        }
+        const uint32_t bytesPerFrame = static_cast<uint32_t>(sizeof(int16_t)) * gStreamChannels;
+        const uint32_t minFrames = (static_cast<uint32_t>(additionalAmount) + bytesPerFrame - 1u) / bytesPerFrame;
+        // Pre-buffer at least 2048 frames (~64ms @ 32kHz) into SDL_AudioStream to prevent AAudio/emulator underruns.
+        const uint32_t framesToPull = std::max<uint32_t>(minFrames, 2048u);
+        const size_t sampleCount = static_cast<size_t>(framesToPull) * gStreamChannels;
+        gMusicScratch.assign(sampleCount, 0);
+        if (gStreamCb != nullptr && !gStreamPaused)
+        {
+            gStreamCb(framesToPull, gMusicScratch.data(), gStreamChannels, gStreamUserData);
         }
         SDL_PutAudioStreamData(stream, gMusicScratch.data(), static_cast<int>(sampleCount * sizeof(int16_t)));
     }
