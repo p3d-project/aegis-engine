@@ -63,5 +63,5 @@ class GraphicsComponent
     int id = -1;
 
     // TODO: set vector size to something appropriate
-    etl::vector<GraphicAsset, 32> loadedGraphics;
+    etl::vector<GraphicAsset, 64> loadedGraphics;
 };

@@ -331,6 +331,12 @@ void UIWidget::onDraw(entt::registry& registry, UISprite& widget)
         {
             dmaCopy(widget.asset.tiles, widget.gfx, widget.asset.tilesLen);
         }
+        // Only retain RAM GraphicAsset when palette reloading is needed; otherwise free immediately.
+        if (!widget.copyPalette && widget.asset.id > -1)
+        {
+            ctx->graphics->unloadGraphic(widget.asset);
+            widget.asset = {};
+        }
         widget.paletteDirty = true;
         widget.loaded = true;
     }
@@ -736,6 +742,10 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
             if (widget.onSelect.is_valid())
             {
                 widget.onSelect(widget.selectedIndex);
+                if (ctx && ctx->activeDrawingScreen && !ctx->activeDrawingScreen->visible)
+                {
+                    return;
+                }
             }
         }
     }
@@ -747,6 +757,10 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
             playWidgetSfx(widget.cancelSfxId);
             widget.dirty = true;
             widget.onCancel();
+            if (ctx && ctx->activeDrawingScreen && !ctx->activeDrawingScreen->visible)
+            {
+                return;
+            }
         }
     }
 
@@ -776,6 +790,11 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
         TextComponent* hdrTc = widget.subScreen ? ctx->textSub : ctx->textMain;
         if (hdrTc)
         {
+            const int hdrH = hdrTc->getFontSize() + hdrTc->getLineSpacing();
+            if (widget.dirty)
+            {
+                hdrTc->clearArea(0, 0, 256, hdrH);
+            }
             if ((ctx->frameCount % 60u) < 30u)
             {
                 hdrTc->drawText(
@@ -783,7 +802,7 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
             }
             else
             {
-                hdrTc->clearArea(0, 0, 256, hdrTc->getFontSize() + hdrTc->getLineSpacing());
+                hdrTc->clearArea(0, 0, 256, hdrH);
             }
         }
     }
@@ -927,9 +946,10 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
     auto* ctx = registry.ctx().find<UIContext>();
     const std::uint32_t keys = readInputKeys(registry);
 
-    // Hardware buttons (exact SignContractScreen::update() behavior)
+    // Hardware buttons (exact SignContractScreen::update() behavior + SFX)
     if ((keys & kKeyA) != 0)
     {
+        playWidgetSfx(widget.touchSfxId);
         if (widget.confirmAction())
         {
             return;
@@ -937,14 +957,17 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
     }
     if ((keys & kKeyB) != 0)
     {
+        playWidgetSfx(widget.touchSfxId);
         widget.backSpaceAction();
     }
     if ((keys & kKeyL) != 0)
     {
+        playWidgetSfx(widget.touchSfxId);
         widget.moveCursorLeft();
     }
     if ((keys & kKeyR) != 0)
     {
+        playWidgetSfx(widget.touchSfxId);
         widget.moveCursorRight();
     }
 
@@ -1025,7 +1048,7 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
     // Status prompt at (10, 5)
     if (widget.statusDirty)
     {
-        text->clearArea(10, 5, 105, fontSize + lineSpacing);
+        text->clearArea(10, 5, 246, fontSize + lineSpacing);
         text->drawText(widget.isLastName ? "Enter your last name" : "Enter your first name", 10, 5, TextColor::White);
         widget.statusDirty = false;
     }
@@ -1033,7 +1056,7 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
     // Render 10+10 bold character grid at (65 + 13*i, 31/48 - lineSpacing)
     if (widget.dirty)
     {
-        text->clearArea(65, 31, 125, 30);
+        text->clearArea(65, 31 - lineSpacing, 132, 34 + lineSpacing);
         for (int i = 0; i < 10; ++i)
         {
             if (widget.lastName[i] == '\0' || widget.lastName[i] == ' ')

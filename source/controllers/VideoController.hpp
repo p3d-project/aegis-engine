@@ -31,15 +31,16 @@ constexpr uint16_t AUDIO_CHUNK_MAX = 16384;
 constexpr uint16_t VIDEO_READ_SLICE = 16384;
 
 /** @brief Length of the maxmod audio stream buffer in ms. Larger tolerates slower SD reads. */
-constexpr uint8_t VIDEO_AUDIO_STREAM_MS = 100;
+constexpr uint8_t VIDEO_AUDIO_STREAM_MS = 64;
 
 /**
  * @brief Fine A/V sync offset in ms.
  *
  * Positive delays the picture (use if the picture leads the sound),
  * negative advances it (use if the picture lags the sound).
+ * Compensates average maxmod half-buffer refill step + 1-frame VBlank display latency.
  */
-constexpr int8_t VIDEO_SYNC_OFFSET_MS = 0;
+constexpr int8_t VIDEO_SYNC_OFFSET_MS = -40;
 
 /** @brief Internal QOA/maxmod audio player, defined in VideoController.cpp. */
 struct VideoAudio;

@@ -293,6 +293,8 @@ void applyScreenShow(UIContext& ctx, LoadedUIScreen& screen)
 #ifdef __NDS__
     if (ctx.oamSubPtr != nullptr)
     {
+        // Slot 0 is the default identity affine matrix so affine_index = 0 renders cleanly.
+        oamRotateScale(ctx.oamSubPtr, 0, 0, intToFixed(1, 8), intToFixed(1, 8));
         int slot = 1;
         for (const auto& t : screen.affineTransforms)
         {
@@ -365,7 +367,8 @@ void applyScreenHide(UIContext& ctx, LoadedUIScreen& screen)
             OamState* oam = sp->subScreen ? ctx.oamSubPtr : ctx.oamMainPtr;
             if (oam && sp->oamIndex >= 0)
             {
-                oamSetHidden(oam, sp->oamIndex, true);
+                // oamClearSprite disables both normal and affine sprites (oamSetHidden fails on affine sprites).
+                oamClearSprite(oam, sp->oamIndex);
             }
 #endif
         }
@@ -492,10 +495,25 @@ void UIWidget::draw(entt::registry& registry)
         return;
     }
 
+    auto* uiCtx = registry.ctx().find<UIContext>();
+    if (uiCtx && uiCtx->activeDrawingScreen && !uiCtx->activeDrawingScreen->visible)
+    {
+        return;
+    }
+
     etl::visit([this, &registry](auto& widget) { onDraw(registry, widget); }, data_);
+
+    if (uiCtx && uiCtx->activeDrawingScreen && !uiCtx->activeDrawingScreen->visible)
+    {
+        return;
+    }
 
     for (UIWidget* child : children_)
     {
+        if (uiCtx && uiCtx->activeDrawingScreen && !uiCtx->activeDrawingScreen->visible)
+        {
+            return;
+        }
         if (child != nullptr)
         {
             child->draw(registry);
@@ -843,8 +861,10 @@ void uiSystem(entt::registry& registry)
             continue;
         }
         ctx->activeDrawingTree = &screen.tree;
+        ctx->activeDrawingScreen = &screen;
         screen.tree.animator_.update(ctx->dt);
         screen.tree.root_->draw(registry);
     }
     ctx->activeDrawingTree = nullptr;
+    ctx->activeDrawingScreen = nullptr;
 }

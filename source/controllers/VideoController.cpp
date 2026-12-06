@@ -468,6 +468,15 @@ void VideoController::init(std::string iFileName, ae::q20_12_t iFps, entt::regis
         }
     }
 
+    // Display frame 0 right as audio starts to eliminate 1-frame startup skew.
+    if (framesAvailable > 0)
+    {
+        dmaCopy(&ramBuffer[readIndex * frameSize], bgGetGfxPtr(bg), frameSize);
+        readIndex = (readIndex + 1) % FRAMES_TO_BUFFER;
+        framesAvailable--;
+        currentFrame++;
+    }
+
     if (aud)
     {
         aud->start();

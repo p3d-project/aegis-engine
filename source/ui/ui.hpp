@@ -171,6 +171,7 @@ struct UIContext
     std::array<int, 2> bgMain = {-1, -1};
     std::array<int, 3> bgSub = {-1, -1, -1};
     UIWidgetTree* activeDrawingTree = nullptr;
+    LoadedUIScreen* activeDrawingScreen = nullptr;
 
 #ifdef __NDS__
     OamState* oamMainPtr = nullptr;
