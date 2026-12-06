@@ -272,9 +272,6 @@ void emscriptenFrameTrampoline(void* arg)
 
 bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
 {
-#ifdef SDL_MAIN_HANDLED
-    SDL_SetMainReady();
-#endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD))
     {
         std::fprintf(stderr, "[SystemSdl3] SDL_Init failed: %s\n", SDL_GetError());
