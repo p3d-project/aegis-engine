@@ -30,7 +30,17 @@ if(CMAKE_VERSION VERSION_LESS 3.28)
 else()
     add_subdirectory(libs/entt EXCLUDE_FROM_ALL)
 endif()
-add_subdirectory(libs/p3d-qoa EXCLUDE_FROM_ALL)
+if(CMAKE_VERSION VERSION_LESS 3.23)
+    add_library(p3d_qoa INTERFACE)
+    add_library(p3d::qoa ALIAS p3d_qoa)
+    target_include_directories(p3d_qoa SYSTEM INTERFACE
+        "${CMAKE_CURRENT_SOURCE_DIR}/libs/p3d-qoa"
+        "${CMAKE_CURRENT_SOURCE_DIR}/libs/p3d-qoa/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/libs/p3d-qoa/source"
+    )
+else()
+    add_subdirectory(libs/p3d-qoa EXCLUDE_FROM_ALL)
+endif()
 
 # ---- Host flatc ----
 # flatc always runs on the build machine, so build it separately from the
