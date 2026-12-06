@@ -1,0 +1,67 @@
+name: CI (NDS + Null + SDL3)
+
+on:
+  push:
+    branches: [main, master, "features/**"]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host-tests:
+    name: Host Unit Tests (NULL HAL)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
+      - name: Configure, build, and test
+        run: |
+          cmake --preset host-test
+          cmake --build --preset host-test --parallel
+          ctest --preset host-test
+
+  nds-build:
+    name: Nintendo DS ROM (NDS HAL)
+    runs-on: ubuntu-latest
+    container:
+      image: skylyrac/blocksds:dev-v1.23.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install CMake & Ninja
+        run: apt-get update && apt-get install -y --no-install-recommends cmake ninja-build
+      - name: Build NDS ROM
+        run: |
+          cmake --preset debug
+          cmake --build --preset debug --parallel
+
+  sdl3-desktop:
+    name: SDL3 Library (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install Linux GL/Audio headers
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+            libgl-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxi-dev libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev \
+            libasound2-dev libpulse-dev libdbus-1-dev libudev-dev pkg-config
+      - name: Build aegis_engine (SDL3)
+        run: |
+          cmake --preset pc-debug
+          cmake --build --preset pc-debug --parallel
