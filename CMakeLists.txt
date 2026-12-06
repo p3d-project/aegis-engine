@@ -220,6 +220,7 @@ elseif(AE_PLATFORM_UPPER STREQUAL "3DS")
             "${_AE_3DS_SHBIN}" "${_AE_3DS_SHBIN_H}"
         DEPENDS "${_AE_3DS_PICA}"
         COMMENT "Assembling PICA200 vertex shader aegis_3d.v.pica"
+        VERBATIM
     )
     add_custom_target(aegis_3ds_shaders DEPENDS "${_AE_3DS_SHBIN_H}")
     add_dependencies(aegis_engine_lib aegis_3ds_shaders)
