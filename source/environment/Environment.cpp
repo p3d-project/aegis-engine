@@ -70,7 +70,7 @@ bool Environment::loadEnvBinary(const std::string& fullBinaryPath, int maxTextur
 
         if (dlSizes[i] > 0)
         {
-            if (dlSizes[i] > (SIZE_MAX / sizeof(uint32_t)) - 1)
+            if (static_cast<size_t>(dlSizes[i]) > (SIZE_MAX / sizeof(uint32_t)) - 1)
             {
                 logMessage(LogSeverity::ERROR, "Display list size overflow in: " + fullBinaryPath);
                 std::fclose(file);

@@ -31,7 +31,7 @@ void cleanup3DView()
 
 bool uploadTexture(int& textureID, bool isRGBA, const int sizeX, const int sizeY, bool wrapRepeat, const void* texture)
 {
-    if (texture == nullptr)
+    if (bitmap == nullptr)
     {
         logMessage(LogSeverity::WARNING, "Called with null texture data");
         return false;
