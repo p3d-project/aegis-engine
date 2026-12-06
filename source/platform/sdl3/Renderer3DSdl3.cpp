@@ -159,6 +159,7 @@ Mat4 matScale(float s)
 
 bool gContextReady = false;
 bool g3DActive = false;
+bool gFrameStarted = false;
 float gClearColor[4] = {0.0f, 0.0f, 0.0f, 1.0f};
 bool gFogEnabled = false;
 float gFogColor[3] = {0.0f, 0.0f, 0.0f};
@@ -328,7 +329,16 @@ void begin3DPassIfNeeded()
     glViewport(0, 0, sdl3::kScreenWidth, sdl3::kScreenHeight);
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
+    glDepthMask(GL_TRUE);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glDisable(GL_CULL_FACE);
     glDisable(GL_BLEND);
+    if (!gFrameStarted)
+    {
+        glClearColor(gClearColor[0], gClearColor[1], gClearColor[2], gClearColor[3]);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        gFrameStarted = true;
+    }
 }
 
 void bindCommonUniforms()
@@ -648,12 +658,12 @@ void init3D(const View3DConfig& config)
     }
 
 #if AE_USE_OPENGL
+    gFrameStarted = false;
     GLint prevFbo = 0;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFbo);
     begin3DPassIfNeeded();
-    glClearColor(gClearColor[0], gClearColor[1], gClearColor[2], gClearColor[3]);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
+    gFrameStarted = false;
 #else
     swClear();
 #endif
@@ -996,9 +1006,14 @@ void flush3D()
         return;
     }
 #if AE_USE_OPENGL
+    if (!gFrameStarted)
+    {
+        return;
+    }
     GLint prevFbo = 0;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFbo);
     glBindFramebuffer(GL_FRAMEBUFFER, gFbo);
+    glFinish();
     glReadPixels(0, 0, sdl3::kScreenWidth, sdl3::kScreenHeight, GL_RGBA, GL_UNSIGNED_BYTE, gReadbackTmp);
 
     // Flip vertically from OpenGL bottom-up to NDS top-down
@@ -1010,8 +1025,7 @@ void flush3D()
                     static_cast<size_t>(sdl3::kScreenWidth) * sizeof(uint32_t));
     }
 
-    glClearColor(gClearColor[0], gClearColor[1], gClearColor[2], gClearColor[3]);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    gFrameStarted = false;
     glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
 #else
     std::memcpy(gFramebufferRgba, gSwBackBuf, sizeof(gFramebufferRgba));

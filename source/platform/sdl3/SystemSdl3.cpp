@@ -187,12 +187,34 @@ std::string resolveDataPath(int argc, char* argv[])
     (void)argv;
     return "/data/";
 #elif defined(__3DS__)
-    (void)argc;
-    (void)argv;
+    const char* candidates[] = {
+        "romfs:/data/",
+        "sdmc:/3ds/persona-3-dual/data/",
+        "sdmc:/data/",
+        "./data/",
+    };
     struct stat st{};
-    if (stat("romfs:/data", &st) == 0)
+    for (const char* cand : candidates)
     {
-        return "romfs:/data/";
+        const std::string probe = std::string(cand) + "db/assets_db.bin";
+        if (stat(probe.c_str(), &st) == 0)
+        {
+            return cand;
+        }
+    }
+    if (argc > 0 && argv != nullptr && argv[0] != nullptr)
+    {
+        std::string exe(argv[0]);
+        const size_t slash = exe.find_last_of('/');
+        if (slash != std::string::npos)
+        {
+            const std::string beside = exe.substr(0, slash + 1) + "data/";
+            const std::string probe = beside + "db/assets_db.bin";
+            if (stat(probe.c_str(), &st) == 0)
+            {
+                return beside;
+            }
+        }
     }
     return "sdmc:/3ds/persona-3-dual/data/";
 #else
