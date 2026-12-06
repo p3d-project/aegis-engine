@@ -225,16 +225,17 @@ ae::q20_12_t randFrac();
 /**
      * @brief Easing curves for fixed-point interpolation (t in [0, 1]).
      */
-enum class EaseMode
+enum class EaseMode : uint8_t
 {
-    Linear,
-    InQuad,
-    OutQuad,
-    InOutQuad,
-    InCubic,
-    OutCubic,
-    InBack,
-    OutBack,
+    LINEAR,
+    IN_QUAD,
+    OUT_QUAD,
+    IN_OUT_QUAD,
+    IN_CUBIC,
+    OUT_CUBIC,
+    IN_OUT_CUBIC,
+    OUT_BACK,
+    IN_BACK
 };
 
 /**

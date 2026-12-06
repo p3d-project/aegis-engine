@@ -1,4 +1,11 @@
+/**
+ * @file    CameraSystem.cpp
+ * @brief   Implements 3D camera modes (Free, Static, CCTV, Follow, Path).
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #include "CameraSystem.hpp"
+#include <cstdint>
 
 void CameraSystem::configure(const CameraConfig& config)
 {
@@ -17,13 +24,13 @@ void CameraSystem::configure(const CameraConfig& config)
 void CameraSystem::setMode(CameraMode newMode)
 {
     mode = newMode;
-    if (newMode == CameraMode::Path)
+    if (newMode == CameraMode::PATH)
     {
         pathFrame = 0;
         pathKeyIndex = 0;
         pathDone = false;
     }
-    if (newMode == CameraMode::Free)
+    if (newMode == CameraMode::FREE)
     {
         freeInitialised = false;
     }
@@ -57,7 +64,7 @@ ae::q20_12_t CameraSystem::getMovementAngle() const
     switch (mode)
     {
     case CameraMode::CCTV:
-    case CameraMode::Static:
+    case CameraMode::STATIC:
         return ae::math::atan2(ae::q20_12_t{currentPos.x - charPos.x}, ae::q20_12_t{charPos.z - currentPos.z});
     default:
         return angle;
@@ -74,13 +81,13 @@ void CameraSystem::shutdown()
     active = false;
 }
 
-void CameraSystem::update(ae::q20_12_t, u32 keysHeld)
+void CameraSystem::update(ae::q20_12_t, uint32_t keysHeld)
 {
     camPos.up.y = ae::q20_12_t{1};
 
     switch (mode)
     {
-    case CameraMode::Static:
+    case CameraMode::STATIC:
     {
         camPos.eye.x = currentPos.x;
         camPos.eye.y = currentPos.y;
@@ -102,7 +109,7 @@ void CameraSystem::update(ae::q20_12_t, u32 keysHeld)
         break;
     }
 
-    case CameraMode::Follow:
+    case CameraMode::FOLLOW:
     {
         if (!isRotationLocked && (keysHeld & KEY_L))
         {
@@ -124,7 +131,7 @@ void CameraSystem::update(ae::q20_12_t, u32 keysHeld)
         break;
     }
 
-    case CameraMode::Free:
+    case CameraMode::FREE:
     {
         if (!freeInitialised)
         {
@@ -178,10 +185,12 @@ void CameraSystem::update(ae::q20_12_t, u32 keysHeld)
         break;
     }
 
-    case CameraMode::Path:
+    case CameraMode::PATH:
     {
         if (!path || path->keyframes.size() < 2)
+        {
             break;
+        }
 
         pathFrame++;
 
@@ -197,7 +206,7 @@ void CameraSystem::update(ae::q20_12_t, u32 keysHeld)
         if (pathFrame >= kf1.time && pathKeyIndex + 2 >= static_cast<int>(path->keyframes.size()))
         {
             pathDone = true;
-            mode = CameraMode::Follow;
+            mode = CameraMode::FOLLOW;
             camPos.eye.x = kf1.eye.x;
             camPos.eye.y = kf1.eye.y;
             camPos.eye.z = kf1.eye.z;

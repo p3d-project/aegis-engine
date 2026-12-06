@@ -1,3 +1,9 @@
+/**
+ * @file    VideoController.hpp
+ * @brief   Declares the streaming video and audio playback controller.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #pragma once
 
 #include "types/ndsTypes.hpp"
@@ -8,10 +14,10 @@
 #include <stdio.h>
 #include <string>
 
-enum class VideoPlaybackState
+enum class VideoPlaybackState : uint8_t
 {
-    Playing,
-    Finished
+    PLAYING,
+    FINISHED
 };
 
 /** @brief Number of decoded video frames held in the RAM ring buffer. */
@@ -82,7 +88,7 @@ class VideoController
 
     /**
      * @brief Advances playback: pumps audio, displays the next due frame and reads ahead.
-     * @return VideoPlaybackState::Playing while playing, or VideoPlaybackState::Finished once finished.
+     * @return VideoPlaybackState::PLAYING while playing, or VideoPlaybackState::FINISHED once finished.
      */
     VideoPlaybackState update();
 

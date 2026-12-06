@@ -1,10 +1,11 @@
 /**
  * @file    systems.hpp
- * @brief   Aegis Engine 2 core ECS systems (Nintendo DS / BlocksDS)
+ * @brief   Aegis Engine 2 core ECS systems (Nintendo DS / BlocksDS).
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
 #pragma once
+
 #include <entt/entt.hpp>
 
 /**
@@ -12,40 +13,25 @@
  */
 struct SceneRenderSettings
 {
-    bool enableBillboards = true;
-    bool enableCharacterAnim = true;
+    bool enableBillboards = true;    ///< Whether to draw 3D environment billboards.
+    bool enableCharacterAnim = true; ///< Whether to drive walk/idle character animations.
 };
 
 /**
- * @brief Access mutable 3D render settings stored in registry context.
+ * @brief Access mutable 3D render settings stored in the registry context.
+ * @param registry Active EnTT registry.
+ * @return Reference to the SceneRenderSettings singleton in registry context.
  */
 SceneRenderSettings& getSceneRenderSettings(entt::registry& registry);
 
 /**
- * @brief Example system
- * @param registry EnTT registry
- */
-void exampleSystem(entt::registry& registry);
-
-/**
- * @brief Renders graphics (legacy demo system)
- * @param registry EnTT registry
- */
-void renderSystem(entt::registry& registry);
-
-/**
- * @brief Polls inputs
- * @param registry EnTT registry
- */
-void inputSystem(entt::registry& registry);
-
-/**
- * @brief Data-driven Aegis Engine 2 scene lifecycle, 2D timeline/effects, video,
- *        input transitions, 3D environment/character rendering, and tile triggers.
+ * @brief Runs the data-driven scene lifecycle, 2D timelines/effects, video, input, 3D rendering, and tile triggers.
+ * @param registry Active EnTT registry.
  */
 void sceneSystem(entt::registry& registry);
 
 /**
- * @brief Unload active scene and reset all NDS 2D/3D/audio/VRAM hardware state.
+ * @brief Unloads the active scene and resets all NDS 2D, 3D, audio, and VRAM hardware state.
+ * @param registry Active EnTT registry.
  */
 void shutdownSceneHardware(entt::registry& registry);

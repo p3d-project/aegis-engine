@@ -1,6 +1,13 @@
+/**
+ * @file    TextSystem.cpp
+ * @brief   Implements bitmap glyph blitting and text formatting commands.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #include "TextSystem.hpp"
 #include "TextLayout.hpp"
 #include "core/logger.hpp"
+#include <cstdint>
 
 #include <algorithm>
 
@@ -197,13 +204,13 @@ void TextSystem::clearArea(uint16_t* videoBuffer, int x, int y, int width, int h
             // Clear unaligned edge pixels individually, then fill the aligned span with DMA.
             if (rowStart % 2 != 0)
             {
-                drawPixel(videoBuffer, rowStart, pixelY, TextColor::Transparent);
+                drawPixel(videoBuffer, rowStart, pixelY, static_cast<int>(TextColor::TRANSPARENT));
                 ++rowStart;
             }
             if (rowEnd % 2 != 0)
             {
                 --rowEnd;
-                drawPixel(videoBuffer, rowEnd, pixelY, TextColor::Transparent);
+                drawPixel(videoBuffer, rowEnd, pixelY, static_cast<int>(TextColor::TRANSPARENT));
             }
 
             dmaFillHalfWords(0, videoBuffer + (pixelY * 256 + rowStart) / 2, static_cast<uint32_t>(rowEnd - rowStart));
@@ -248,10 +255,10 @@ void TextSystem::drawNextFromText(Text* text)
     else if (c == TextInstructionMarker) /// Handle special instructions for text formatting
     {
         c = getNextChar(text);
-        if (c == TextInstruction::ColorChange) /// Color change
+        if (c == static_cast<unsigned char>(TextInstruction::COLOR_CHANGE)) /// Color change
         {
             c = getNextChar(text);
-            if (c == TextInstruction::Reset) /// Reset to base color
+            if (c == static_cast<unsigned char>(TextInstruction::RESET)) /// Reset to base color
             {
                 text->activeColor = text->baseColor;
             }
@@ -260,7 +267,7 @@ void TextSystem::drawNextFromText(Text* text)
                 text->activeColor = static_cast<int>(c);
             }
         }
-        else if (c == TextInstruction::StyleChange)
+        else if (c == static_cast<unsigned char>(TextInstruction::STYLE_CHANGE))
         {
             c = getNextChar(text);
             TextLayout::applyStyle(*text->font, c, text->bold, text->italic, text->underline);
@@ -368,7 +375,7 @@ char TextSystem::getNextChar(Text* text)
 void TextSystem::drawPixel(uint16_t* videoBuffer, int x, int y, int paletteValue)
 {
     int wordIndex = (y * 256 + x) / 2;
-    u16 currentWord = videoBuffer[wordIndex];
+    uint16_t currentWord = videoBuffer[wordIndex];
     if (x % 2 == 0) //Clear the lower 8 bits, then inject our 8-bit color index
     {
         videoBuffer[wordIndex] = (currentWord & 0xFF00) | (paletteValue & 0xFF);
@@ -401,7 +408,7 @@ void TextSystem::testBitmap(Font* font, uint16_t* videoBuffer)
             int pixelValue = font->bitmap[index];
             if (pixelValue > 0)
             {
-                drawPixel(videoBuffer, x, y, DualGreen);
+                drawPixel(videoBuffer, x, y, static_cast<int>(TextColor::DUAL_GREEN));
             }
         }
     }

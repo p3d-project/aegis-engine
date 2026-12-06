@@ -1,3 +1,4 @@
+#include <cstdint>
 /**
  * @file    widgets.cpp
  * @brief   Hardware-backed NDS 2D BG/OAM/TextComponent widget rendering + host test support
@@ -7,7 +8,6 @@
 #include "components_generated.h"
 #include "types/uiTypes.hpp"
 #include "ui.hpp"
-#include "uiDetail.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <string>
@@ -85,25 +85,45 @@ SpriteSize resolveSpriteSize(int w, int h, int fallbackSquare)
         h = fallbackSquare;
     }
     if (w == 16 && h == 16)
+    {
         return SpriteSize_16x16;
+    }
     if (w == 32 && h == 16)
+    {
         return SpriteSize_32x16;
+    }
     if (w == 16 && h == 32)
+    {
         return SpriteSize_16x32;
+    }
     if (w == 32 && h == 32)
+    {
         return SpriteSize_32x32;
+    }
     if (w == 64 && h == 32)
+    {
         return SpriteSize_64x32;
+    }
     if (w == 32 && h == 64)
+    {
         return SpriteSize_32x64;
+    }
     if (w == 64 && h == 64)
+    {
         return SpriteSize_64x64;
+    }
     if (w == 8 && h == 8)
+    {
         return SpriteSize_8x8;
+    }
     if (w == 16 && h == 8)
+    {
         return SpriteSize_16x8;
+    }
     if (w == 8 && h == 16)
+    {
         return SpriteSize_8x16;
+    }
     return SpriteSize_32x32;
 }
 
@@ -127,14 +147,14 @@ void drawPixel8bpp(uint16_t* videoBuffer, int x, int y, int paletteValue)
         return;
     }
     const int wordIndex = (y * 256 + x) / 2;
-    const u16 currentWord = videoBuffer[wordIndex];
+    const uint16_t currentWord = videoBuffer[wordIndex];
     if ((x & 1) == 0)
     {
-        videoBuffer[wordIndex] = static_cast<u16>((currentWord & 0xFF00) | (paletteValue & 0xFF));
+        videoBuffer[wordIndex] = static_cast<uint16_t>((currentWord & 0xFF00) | (paletteValue & 0xFF));
     }
     else
     {
-        videoBuffer[wordIndex] = static_cast<u16>((currentWord & 0x00FF) | ((paletteValue & 0xFF) << 8));
+        videoBuffer[wordIndex] = static_cast<uint16_t>((currentWord & 0x00FF) | ((paletteValue & 0xFF) << 8));
     }
 }
 #else
@@ -163,7 +183,7 @@ void UIWidget::onDraw(entt::registry& registry, UIButton& widget)
 #ifdef __NDS__
     if (auto* ctx = registry.ctx().find<UIContext>(); ctx && ctx->textSub && !widget.label.empty())
     {
-        ctx->textSub->drawText(std::string(widget.label.data(), widget.label.size()), x_, y_, TextColor::White);
+        ctx->textSub->drawText(std::string(widget.label.data(), widget.label.size()), x_, y_, TextColor::WHITE);
     }
 #endif
     if ((keys & kKeyA) != 0 && widget.onClick.is_valid())
@@ -352,10 +372,10 @@ void UIWidget::onDraw(entt::registry& registry, UISprite& widget)
             (widget.activePalette == 1 && widget.altPalAsset.pal != nullptr) ? widget.altPalAsset : widget.asset;
         if (palSrc.pal != nullptr)
         {
-            u16* dstPal = widget.subScreen ? SPRITE_PALETTE_SUB : SPRITE_PALETTE;
+            uint16_t* dstPal = widget.subScreen ? SPRITE_PALETTE_SUB : SPRITE_PALETTE;
             if (fmt == SpriteColorFormat_16Color)
             {
-                dmaCopy(palSrc.pal, dstPal + (widget.paletteSlot * 16), 16 * sizeof(u16));
+                dmaCopy(palSrc.pal, dstPal + (widget.paletteSlot * 16), 16 * sizeof(uint16_t));
             }
             else
             {
@@ -423,7 +443,7 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
         }
         if (widget.subScreen && widget.paletteSlot >= 0 && widget.paletteSlot < 16)
         {
-            dmaFillHalfWords(0, SPRITE_PALETTE_SUB + (widget.paletteSlot * 16), 16 * sizeof(u16));
+            dmaFillHalfWords(0, SPRITE_PALETTE_SUB + (widget.paletteSlot * 16), 16 * sizeof(uint16_t));
         }
         widget.activeCount = 0;
         widget.clearRequested = false;
@@ -447,7 +467,7 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
         }
         if (widget.subScreen && widget.paletteSlot >= 0 && widget.paletteSlot < 16)
         {
-            dmaFillHalfWords(0, SPRITE_PALETTE_SUB + (widget.paletteSlot * 16), 16 * sizeof(u16));
+            dmaFillHalfWords(0, SPRITE_PALETTE_SUB + (widget.paletteSlot * 16), 16 * sizeof(uint16_t));
         }
 
         int placed = 0;
@@ -461,7 +481,7 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
             }
             const SpriteSize sz = resolveSpriteSize(item.width, item.height, 64);
             const SpriteColorFormat fmt = resolveColorFormat(item.colorFormat);
-            u16* gfx = oamAllocateGfx(oam, sz, fmt);
+            uint16_t* gfx = oamAllocateGfx(oam, sz, fmt);
             if (!gfx)
             {
                 continue;
@@ -472,10 +492,10 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
                 dmaCopy(asset.tiles, gfx, asset.tilesLen);
                 if (!paletteCopied && asset.pal != nullptr)
                 {
-                    u16* dstPal = widget.subScreen ? SPRITE_PALETTE_SUB : SPRITE_PALETTE;
+                    uint16_t* dstPal = widget.subScreen ? SPRITE_PALETTE_SUB : SPRITE_PALETTE;
                     if (fmt == SpriteColorFormat_16Color)
                     {
-                        dmaCopy(asset.pal, dstPal + (widget.paletteSlot * 16), 16 * sizeof(u16));
+                        dmaCopy(asset.pal, dstPal + (widget.paletteSlot * 16), 16 * sizeof(uint16_t));
                     }
                     else
                     {
@@ -594,7 +614,7 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
                 {
                     alertTc->clearScreen();
                     alertTc->drawText(
-                        std::string(widget.alertText.data(), widget.alertText.size()), 0, 0, TextColor::White);
+                        std::string(widget.alertText.data(), widget.alertText.size()), 0, 0, TextColor::WHITE);
                 }
             }
 #endif
@@ -662,7 +682,7 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
                 .from(widget.slideFromX)
                 .to(0)
                 .duration(widget.slideDurationMs)
-                .ease(UIEase::OutBack)
+                .ease(UIEase::OUT_BACK)
                 .start();
         }
         const bool isMoving = (widget.slideOffsetX != 0);
@@ -696,7 +716,7 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
                     .from(widget.slideFromX)
                     .to(0)
                     .duration(widget.slideDurationMs)
-                    .ease(UIEase::OutBack)
+                    .ease(UIEase::OUT_BACK)
                     .start();
                 widget.slideWasMoving = true;
             }
@@ -725,7 +745,7 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
                     .from(widget.slideFromX)
                     .to(0)
                     .duration(widget.slideDurationMs)
-                    .ease(UIEase::OutBack)
+                    .ease(UIEase::OUT_BACK)
                     .start();
                 widget.slideWasMoving = true;
             }
@@ -775,7 +795,7 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
             {
                 alertTc->clearScreen();
                 alertTc->drawText(
-                    std::string(widget.alertText.data(), widget.alertText.size()), 0, 0, TextColor::White);
+                    std::string(widget.alertText.data(), widget.alertText.size()), 0, 0, TextColor::WHITE);
             }
         }
 #endif
@@ -798,7 +818,7 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
             if ((ctx->frameCount % 60u) < 30u)
             {
                 hdrTc->drawText(
-                    std::string(widget.headerText.data(), widget.headerText.size()), 0, 0, TextColor::White);
+                    std::string(widget.headerText.data(), widget.headerText.size()), 0, 0, TextColor::WHITE);
             }
             else
             {
@@ -878,62 +898,6 @@ void UIWidget::onDraw(entt::registry& registry, UITouchArea& widget)
 #else
     (void)registry;
 #endif
-}
-
-void UIWidget::onDraw(entt::registry& registry, UIMenuContainer& widget)
-{
-    if (!widget.active || !widget.onCancel.is_valid())
-    {
-        return;
-    }
-
-    const std::uint32_t keys = readInputKeys(registry);
-    if ((keys & kKeyB) != 0)
-    {
-        widget.onCancel();
-    }
-}
-
-void UIWidget::onDraw(entt::registry& registry, UIKeyboard& widget)
-{
-    if (!widget.active)
-    {
-        return;
-    }
-
-    const std::uint32_t keys = readInputKeys(registry);
-#ifdef __NDS__
-    if ((keys & kKeyTouch) != 0)
-    {
-        static OnScreenKeyboard keyboard;
-        touchPosition touch{};
-        touchRead(&touch);
-        const int ch = keyboard.evaluateInput(&touch);
-        if (ch == static_cast<int>(KEYCODES::BACKSPACE))
-        {
-            if (!widget.buffer.empty())
-            {
-                widget.buffer.pop_back();
-            }
-        }
-        else if (ch == static_cast<int>(KEYCODES::CONFIRM))
-        {
-            if (widget.onSubmit.is_valid())
-            {
-                widget.onSubmit(etl::string_view(widget.buffer.data(), widget.buffer.size()));
-            }
-        }
-        else if (ch >= 32 && ch < 127 && static_cast<int>(widget.buffer.size()) < widget.maxLength &&
-                 !widget.buffer.full())
-        {
-            widget.buffer.push_back(static_cast<char>(ch));
-        }
-    }
-#endif
-    if ((keys & kKeyB) != 0 && widget.onCancel.is_valid())
-    {
-        widget.onCancel();
-    }
 }
 
 void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
@@ -1049,7 +1013,7 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
     if (widget.statusDirty)
     {
         text->clearArea(10, 5, 246, fontSize + lineSpacing);
-        text->drawText(widget.isLastName ? "Enter your last name" : "Enter your first name", 10, 5, TextColor::White);
+        text->drawText(widget.isLastName ? "Enter your last name" : "Enter your first name", 10, 5, TextColor::WHITE);
         widget.statusDirty = false;
     }
 
@@ -1101,7 +1065,7 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
         {
             if (widget.index >= 20)
             {
-                text->drawText("End", 197, 48 - lineSpacing, TextColor::White);
+                text->drawText("End", 197, 48 - lineSpacing, TextColor::WHITE);
             }
             else if (ctx->textSubVideoBuffer != nullptr)
             {

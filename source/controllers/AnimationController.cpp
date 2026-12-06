@@ -1,5 +1,12 @@
+/**
+ * @file    AnimationController.cpp
+ * @brief   Implements skeletal model loading, animation playback, and rendering.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #include "controllers/AnimationController.hpp"
 #include "core/logger.hpp"
+#include <cstdint>
 #include <memory>
 #include <stdio.h>
 #include <string.h>
@@ -112,14 +119,14 @@ bool AnimationController::loadModel(const char* filepath)
         return false;
     }
 
-    u32 numNodes, numAnims;
-    fread(&numNodes, sizeof(u32), 1, file);
-    fread(&numAnims, sizeof(u32), 1, file);
+    uint32_t numNodes, numAnims;
+    fread(&numNodes, sizeof(uint32_t), 1, file);
+    fread(&numAnims, sizeof(uint32_t), 1, file);
 
     if (version == ModelVersion::MDL2)
     {
-        u32 texCount;
-        fread(&texCount, sizeof(u32), 1, file);
+        uint32_t texCount;
+        fread(&texCount, sizeof(uint32_t), 1, file);
         // Texture metadata is supplied by the generated model header.
         fseek(file, (long)(texCount * 72), SEEK_CUR);
     }
@@ -127,18 +134,18 @@ bool AnimationController::loadModel(const char* filepath)
     modelNodes.resize(numNodes);
     rootNodes.clear();
 
-    for (u32 i = 0; i < numNodes; i++)
+    for (uint32_t i = 0; i < numNodes; i++)
     {
         AnimNode& node = modelNodes[i];
         node.id = i;
         node.children.clear();
         node.subLists.clear();
 
-        s32 pid, px, py, pz;
-        fread(&pid, sizeof(s32), 1, file);
-        fread(&px, sizeof(s32), 1, file);
-        fread(&py, sizeof(s32), 1, file);
-        fread(&pz, sizeof(s32), 1, file);
+        int32_t pid, px, py, pz;
+        fread(&pid, sizeof(int32_t), 1, file);
+        fread(&px, sizeof(int32_t), 1, file);
+        fread(&py, sizeof(int32_t), 1, file);
+        fread(&pz, sizeof(int32_t), 1, file);
 
         node.parentId = pid;
         node.pivotX = (v16)px;
@@ -147,17 +154,17 @@ bool AnimationController::loadModel(const char* filepath)
 
         if (version == ModelVersion::MDL2)
         {
-            u32 subListCount;
-            fread(&subListCount, sizeof(u32), 1, file);
+            uint32_t subListCount;
+            fread(&subListCount, sizeof(uint32_t), 1, file);
             node.subLists.resize(subListCount);
 
-            for (u32 s = 0; s < subListCount; s++)
+            for (uint32_t s = 0; s < subListCount; s++)
             {
                 SubList& sl = node.subLists[s];
-                s32 texSlot;
-                u32 dlSize;
-                fread(&texSlot, sizeof(s32), 1, file);
-                fread(&dlSize, sizeof(u32), 1, file);
+                int32_t texSlot;
+                uint32_t dlSize;
+                fread(&texSlot, sizeof(int32_t), 1, file);
+                fread(&dlSize, sizeof(uint32_t), 1, file);
 
                 sl.texSlot = (int)texSlot;
                 sl.displayListSize = dlSize;
@@ -165,15 +172,15 @@ bool AnimationController::loadModel(const char* filepath)
                 sl.displayList[0] = dlSize;
                 if (dlSize > 0)
                 {
-                    fread(&sl.displayList[1], sizeof(u32), dlSize, file);
+                    fread(&sl.displayList[1], sizeof(uint32_t), dlSize, file);
                 }
             }
         }
         else
         {
             // Legacy models contain one untextured display list per node.
-            u32 dlSize;
-            fread(&dlSize, sizeof(u32), 1, file);
+            uint32_t dlSize;
+            fread(&dlSize, sizeof(uint32_t), 1, file);
 
             SubList sl;
             sl.texSlot = -1;
@@ -182,7 +189,7 @@ bool AnimationController::loadModel(const char* filepath)
             sl.displayList[0] = dlSize;
             if (dlSize > 0)
             {
-                fread(&sl.displayList[1], sizeof(u32), dlSize, file);
+                fread(&sl.displayList[1], sizeof(uint32_t), dlSize, file);
             }
             node.subLists.push_back(sl);
         }
@@ -198,18 +205,18 @@ bool AnimationController::loadModel(const char* filepath)
     }
 
     animations.resize(numAnims);
-    for (u32 i = 0; i < numAnims; i++)
+    for (uint32_t i = 0; i < numAnims; i++)
     {
         Animation& anim = animations[i];
         fseek(file, 32, SEEK_CUR); // skip the 32-byte name string
-        fread(&anim.duration, sizeof(u32), 1, file);
+        fread(&anim.duration, sizeof(uint32_t), 1, file);
 
         anim.nodeTracks.resize(numNodes);
-        for (u32 n = 0; n < numNodes; n++)
+        for (uint32_t n = 0; n < numNodes; n++)
         {
             AnimTrack& track = anim.nodeTracks[n];
-            u32 numFrames;
-            fread(&numFrames, sizeof(u32), 1, file);
+            uint32_t numFrames;
+            fread(&numFrames, sizeof(uint32_t), 1, file);
             track.frames.resize(numFrames);
             if (numFrames > 0)
             {

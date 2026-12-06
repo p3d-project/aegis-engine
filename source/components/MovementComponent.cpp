@@ -1,5 +1,12 @@
+/**
+ * @file    MovementComponent.cpp
+ * @brief   Implements 3D character movement, collision, and stair traversal.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #include "MovementComponent.hpp"
 #include "core/logger.hpp"
+#include <cstdint>
 
 // TODO: decouple camera with movement (so that movement can be used by other entities) (make a seperate component?)
 // TODO: decouple animation controller with movement (make a seperate component?)
@@ -20,7 +27,7 @@ void MovementComponent::destroy()
     active = false;
 }
 
-void MovementComponent::update(ae::q20_12_t, u32 keysHeld, CameraSystem* camera, bool enableCharacterAnim)
+void MovementComponent::update(ae::q20_12_t, uint32_t keysHeld, CameraSystem* camera, bool enableCharacterAnim)
 {
     ae::q20_12_t cameraAngle = camera != nullptr ? camera->getMovementAngle() : ae::q20_12_t{0};
     ae::q20_12_t forwardX;

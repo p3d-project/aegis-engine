@@ -72,7 +72,6 @@ add_custom_target(aegis_flatbuffers_gen DEPENDS ${FB_OUTPUTS})
 # ---- Engine static library (shared by standalone ROM, host tests, and game subprojects) ----
 add_library(aegis_engine_lib STATIC
     source/scene.cpp
-    source/ui/mainMenu.cpp
     source/ui/ui.cpp
     source/ui/widgets.cpp
     source/utils/MathUtils.cpp
@@ -114,12 +113,8 @@ if(AE_BUILD_NDS)
         source/controllers/VideoController.cpp
         source/environment/Environment.cpp
         source/components/GraphicsComponent.cpp
-        source/components/ModelComponent.cpp
         source/components/MovementComponent.cpp
-        source/components/MusicComponent.cpp
-        source/components/SFXComponent.cpp
         source/components/TextComponent.cpp
-        source/components/UIAnimationComponent.cpp
         source/systems/AudioSystem.cpp
         source/systems/CameraSystem.cpp
         source/systems/TextSystem.cpp

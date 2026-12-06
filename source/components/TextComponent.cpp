@@ -1,3 +1,9 @@
+/**
+ * @file    TextComponent.cpp
+ * @brief   Implements 8bpp bitmap text rendering and typewriter effects.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #include "TextComponent.hpp"
 #include "core/logger.hpp"
 #include "types/ndsTypes.hpp"
@@ -25,7 +31,9 @@ void TextComponent::update(ae::q20_12_t)
                 appearingText->counter = ts.APPEAR_DELAY; // Reset the counter for the next character
             }
             else
+            {
                 appearingText->counter--;
+            }
         }
         else //this text has finished appearing, so we can clear the storage
         {
@@ -87,17 +95,27 @@ void TextComponent::configureText(const TextConfig& config, bool loadDefaultPale
     }
 }
 
-void TextComponent::drawText(const std::string& text, int x, int y, int color, int xBoundary)
+void TextComponent::drawText(const std::string& text, int x, int y, TextColor color, int xBoundary)
 {
     if (!font || !videoBuffer)
     {
         logMessage(LogSeverity::WARNING, "Called without font or videoBuffer");
         return;
     }
-    ts.drawText(text, font.get(), videoBuffer, x, y, color, letterSpacing, lineSpacing, spaceWidth, xBoundary);
+    ts.drawText(text,
+                font.get(),
+                videoBuffer,
+                x,
+                y,
+                static_cast<int>(color),
+                letterSpacing,
+                lineSpacing,
+                spaceWidth,
+                xBoundary);
 }
 
-void TextComponent::appearText(const std::string& text, int x, int y, int color, int maxX, int maxY, bool hyphenate)
+void TextComponent::appearText(
+    const std::string& text, int x, int y, TextColor color, int maxX, int maxY, bool hyphenate)
 {
     if (!font || !videoBuffer)
     {
@@ -110,7 +128,7 @@ void TextComponent::appearText(const std::string& text, int x, int y, int color,
                   videoBuffer,
                   x,
                   y,
-                  color,
+                  static_cast<int>(color),
                   letterSpacing,
                   lineSpacing,
                   spaceWidth,

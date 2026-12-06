@@ -1,4 +1,11 @@
+/**
+ * @file    GraphicsTypes.hpp
+ * @brief   Defines 2D graphic asset handles and sprite metadata types.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #pragma once
+#include <cstdint>
 
 #include <nds.h>
 #include <string>
@@ -10,11 +17,11 @@ struct GraphicAsset
 {
     int id = -1;
     void* tiles = nullptr;
-    u32 tilesLen = -1;
+    uint32_t tilesLen = -1;
     void* pal = nullptr;
-    u32 palLen = -1;
+    uint32_t palLen = -1;
     void* map = nullptr;
-    u32 mapLen = -1;
+    uint32_t mapLen = -1;
 };
 
 /**
@@ -25,7 +32,7 @@ struct Sprite
     SpriteSize size;
     SpriteColorFormat format;
     int paletteAlpha;
-    u16* gfx; // default = 0?
+    uint16_t* gfx; // default = 0?
 };
 
 /**

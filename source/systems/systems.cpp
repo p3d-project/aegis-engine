@@ -1,10 +1,10 @@
+#include <cstdint>
 /**
  * @file    systems.cpp
  * @brief   Aegis Engine 2 core ECS systems & data-driven scene runtime (Nintendo DS / BlocksDS)
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
-#include "systems.hpp"
 #include "components/GraphicsComponent.hpp"
 #include "components/MovementComponent.hpp"
 #include "components/TextComponent.hpp"
@@ -18,6 +18,7 @@
 #include "modelMeta_generated.h"
 #include "scene.hpp"
 #include "scenes_generated.h"
+#include "systems.hpp"
 #include "systems/AudioSystem.hpp"
 #include "systems/CameraSystem.hpp"
 #include "ui/ui.hpp"
@@ -65,18 +66,10 @@ static_assert(static_cast<uint32_t>(Nds::KeyFlags_KEY_A) == static_cast<uint32_t
 static_assert(static_cast<uint32_t>(Nds::KeyFlags_KEY_TOUCH) == static_cast<uint32_t>(KEY_TOUCH));
 static_assert(2031744u == ((31u << 16) | static_cast<uint32_t>(POLY_CULL_BACK)));
 
-struct RenderContext
-{
-    const Scenes::GraphicsData* appliedGraphics = nullptr;
-    bool consoleInitialized = false;
-    bool useDebugConsole = true;
-    int bgHandles[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
-};
-
 struct AllocatedSprite
 {
     const Types::SpriteConfig* cfg = nullptr;
-    u16* gfx = nullptr;
+    uint16_t* gfx = nullptr;
     int oamId = 0;
     bool subScreen = false;
     bool revealed = false;
@@ -88,8 +81,8 @@ struct EffectRuntimeState
     int currentAlpha = 0;
     int alphaDirection = 1;
     int tickCounter = 0;
-    u16 waveAngle = 0;
-    u16 currentRotation = 0;
+    uint16_t waveAngle = 0;
+    uint16_t currentRotation = 0;
 };
 
 struct SceneRuntimeContext
@@ -100,11 +93,11 @@ struct SceneRuntimeContext
 
     GraphicsComponent graphics;
     Environment env;
-    std::vector<std::uint8_t> envMetaBuffer;
-    std::vector<std::uint8_t> collisionMapBuffer;
-    std::vector<StairSegment> stairsStorage;
-    std::vector<HeightRegion> landingsStorage;
-    std::vector<AllocatedSprite> sprites;
+    std::vector<uint8_t> envMetaBuffer;
+    std::vector<uint8_t> collisionMapBuffer;
+    etl::vector<StairSegment, 16> stairsStorage;
+    etl::vector<HeightRegion, 8> landingsStorage;
+    etl::vector<AllocatedSprite, 16> sprites;
 
     entt::entity playerEntity = entt::null;
     ae::q20_12_t cameraYOffset{0};
@@ -123,7 +116,7 @@ struct SceneRuntimeContext
     std::string fadeOutTargetScene;
 
     // Continuous effects state
-    std::vector<EffectRuntimeState> effectStates;
+    etl::vector<EffectRuntimeState, 8> effectStates;
 
     // Prompt state for tile triggers
     bool promptShown = false;
@@ -146,7 +139,7 @@ std::string gritBaseName(const char* compiledFileName)
     return name;
 }
 
-u32 currentKeysDown(entt::registry& registry)
+uint32_t currentKeysDown(entt::registry& registry)
 {
     if (const auto* uiCtx = registry.ctx().find<UIContext>())
     {
@@ -155,7 +148,7 @@ u32 currentKeysDown(entt::registry& registry)
     return keysDown();
 }
 
-u32 currentKeysHeld(entt::registry& registry)
+uint32_t currentKeysHeld(entt::registry& registry)
 {
     if (const auto* uiCtx = registry.ctx().find<UIContext>())
     {
@@ -295,31 +288,50 @@ void applySceneGraphicsData(const Scenes::GraphicsData* gfx, SceneRuntimeContext
 
     if (gfx->video_set_mode() != Nds::VideoMode_None)
     {
-        videoSetMode(static_cast<u32>(gfx->video_set_mode()) | static_cast<u32>(gfx->video_display_flags()));
+        videoSetMode(static_cast<uint32_t>(gfx->video_set_mode()) | static_cast<uint32_t>(gfx->video_display_flags()));
     }
     if (gfx->video_set_mode_sub() != Nds::VideoMode_None)
     {
-        videoSetModeSub(static_cast<u32>(gfx->video_set_mode_sub()) | static_cast<u32>(gfx->video_display_flags_sub()));
+        videoSetModeSub(static_cast<uint32_t>(gfx->video_set_mode_sub()) |
+                        static_cast<uint32_t>(gfx->video_display_flags_sub()));
     }
 
     if (gfx->vram_set_bank_a() != Nds::VramBankA_None)
+    {
         vramSetBankA(static_cast<VRAM_A_TYPE>(gfx->vram_set_bank_a()));
+    }
     if (gfx->vram_set_bank_b() != Nds::VramBankB_None)
+    {
         vramSetBankB(static_cast<VRAM_B_TYPE>(gfx->vram_set_bank_b()));
+    }
     if (gfx->vram_set_bank_c() != Nds::VramBankC_None)
+    {
         vramSetBankC(static_cast<VRAM_C_TYPE>(gfx->vram_set_bank_c()));
+    }
     if (gfx->vram_set_bank_d() != Nds::VramBankD_None)
+    {
         vramSetBankD(static_cast<VRAM_D_TYPE>(gfx->vram_set_bank_d()));
+    }
     if (gfx->vram_set_bank_e() != Nds::VramBankE_None)
+    {
         vramSetBankE(static_cast<VRAM_E_TYPE>(gfx->vram_set_bank_e()));
+    }
     if (gfx->vram_set_bank_f() != Nds::VramBankF_None)
+    {
         vramSetBankF(static_cast<VRAM_F_TYPE>(gfx->vram_set_bank_f()));
+    }
     if (gfx->vram_set_bank_g() != Nds::VramBankG_None)
+    {
         vramSetBankG(static_cast<VRAM_G_TYPE>(gfx->vram_set_bank_g()));
+    }
     if (gfx->vram_set_bank_h() != Nds::VramBankH_None)
+    {
         vramSetBankH(static_cast<VRAM_H_TYPE>(gfx->vram_set_bank_h()));
+    }
     if (gfx->vram_set_bank_i() != Nds::VramBankI_None)
+    {
         vramSetBankI(static_cast<VRAM_I_TYPE>(gfx->vram_set_bank_i()));
+    }
 
     if (gfx->bg_ext_palette_enable())
     {
@@ -483,7 +495,8 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
     rt.effectStates.clear();
     if (sceneDef->effects())
     {
-        rt.effectStates.resize(sceneDef->effects()->size());
+        const std::size_t count = std::min<std::size_t>(sceneDef->effects()->size(), rt.effectStates.max_size());
+        rt.effectStates.resize(count);
     }
 
     rt.graphics.init();
@@ -617,16 +630,22 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
                          textCfg->load_default_palette());
 
         if (textCfg->ui_role() == 1)
+        {
             uiCtx.textMain = &tc;
+        }
         else if (textCfg->ui_role() == 2)
         {
             uiCtx.textSub = &tc;
             uiCtx.textSubVideoBuffer = videoBuf;
         }
         else if (textCfg->ui_role() == 3)
+        {
             uiCtx.textSubAlt = &tc;
+        }
         else if (textCfg->ui_role() == 4)
+        {
             uiCtx.textSubOptions = &tc;
+        }
     }
 
     int nextMainOamId = 0;
@@ -639,7 +658,7 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
             continue;
         }
         OamState* oam = spCfg->sub_screen() ? &oamSub : &oamMain;
-        u16* gfxMem = oamAllocateGfx(
+        uint16_t* gfxMem = oamAllocateGfx(
             oam, static_cast<SpriteSize>(spCfg->sprite_size()), static_cast<SpriteColorFormat>(spCfg->color_format()));
         GraphicAsset asset = rt.graphics.loadGraphic(spCfg->asset_path()->str());
         if (asset.tiles && gfxMem)
@@ -776,14 +795,16 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
 
         if (animCfg->meta_file_path() && animCfg->meta_file_path()->size() > 0)
         {
-            std::vector<std::uint8_t> metaBuf;
+            std::vector<uint8_t> metaBuf;
             const auto* meta = aegis::io::loadFlatBuffer<Types::ModelMeta>(
                 basePath + animCfg->meta_file_path()->str(), Types::VerifyModelMetaBuffer, metaBuf);
             if (meta && meta->textures())
             {
-                const std::size_t count = meta->textures()->size();
-                std::vector<GraphicAsset> assets(count);
-                std::vector<const unsigned int*> bitmaps(count, nullptr);
+                const std::size_t count = std::min<std::size_t>(meta->textures()->size(), 16);
+                etl::vector<GraphicAsset, 16> assets;
+                etl::vector<const unsigned int*, 16> bitmaps;
+                assets.resize(count);
+                bitmaps.resize(count, nullptr);
                 for (std::size_t i = 0; i < count; ++i)
                 {
                     const auto* slot = meta->textures()->Get(static_cast<flatbuffers::uoffset_t>(i));
@@ -884,7 +905,10 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
     return true;
 }
 
-void stepTimeline(entt::registry& registry, SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDef, u32 keysPressed)
+void stepTimeline(entt::registry& registry,
+                  SceneRuntimeContext& rt,
+                  const Scenes::SceneDef* sceneDef,
+                  uint32_t keysPressed)
 {
     const auto* timeline = sceneDef->timeline();
     if (!timeline || rt.timelineIndex >= timeline->size())
@@ -938,9 +962,13 @@ void stepTimeline(entt::registry& registry, SceneRuntimeContext& rt, const Scene
             if (curFrame % static_cast<uint32_t>(interval) == 0)
             {
                 if (rt.stepValue < step->end_value())
+                {
                     ++rt.stepValue;
+                }
                 else if (rt.stepValue > step->end_value())
+                {
                     --rt.stepValue;
+                }
                 setBrightness(static_cast<int>(step->screen()), rt.stepValue);
             }
             if (rt.stepValue == step->end_value())
@@ -959,7 +987,7 @@ void stepTimeline(entt::registry& registry, SceneRuntimeContext& rt, const Scene
             rt.stepStarted = true;
             rt.stepTimer.start(ae::q20_12_t::from_raw_value(step->duration_raw()));
         }
-        const u32 skipMask = static_cast<u32>(step->skip_keys());
+        const uint32_t skipMask = static_cast<uint32_t>(step->skip_keys());
         const bool skipped =
             step->skippable() && ((skipMask != 0) ? ((keysPressed & skipMask) != 0) : (keysPressed != 0));
         if (rt.stepTimer.isFinished() || skipped)
@@ -993,15 +1021,23 @@ void stepTimeline(entt::registry& registry, SceneRuntimeContext& rt, const Scene
             if (step->bldcnt() != 0)
             {
                 if (step->sub_screen())
+                {
                     REG_BLDCNT_SUB = static_cast<uint16_t>(step->bldcnt());
+                }
                 else
+                {
                     REG_BLDCNT = static_cast<uint16_t>(step->bldcnt());
+                }
             }
             const uint16_t initAlpha = static_cast<uint16_t>((rt.stepValue & 31) | (((16 - rt.stepValue) & 31) << 8));
             if (step->sub_screen())
+            {
                 REG_BLDALPHA_SUB = initAlpha;
+            }
             else
+            {
                 REG_BLDALPHA = initAlpha;
+            }
 
             if (step->duration_raw() > 0)
             {
@@ -1017,9 +1053,13 @@ void stepTimeline(entt::registry& registry, SceneRuntimeContext& rt, const Scene
                 const uint16_t endAlpha =
                     static_cast<uint16_t>((rt.stepValue & 31) | (((16 - rt.stepValue) & 31) << 8));
                 if (step->sub_screen())
+                {
                     REG_BLDALPHA_SUB = endAlpha;
+                }
                 else
+                {
                     REG_BLDALPHA = endAlpha;
+                }
                 if (step->also_fade_sub_brightness())
                 {
                     setBrightness(2, 0);
@@ -1041,9 +1081,13 @@ void stepTimeline(entt::registry& registry, SceneRuntimeContext& rt, const Scene
                 const int val = step->start_value() + ((rt.stepTimer.getProgress().raw_value() * span) >> 12);
                 const uint16_t alpha = static_cast<uint16_t>((val & 31) | (((16 - val) & 31) << 8));
                 if (step->sub_screen())
+                {
                     REG_BLDALPHA_SUB = alpha;
+                }
                 else
+                {
                     REG_BLDALPHA = alpha;
+                }
                 if (step->also_fade_sub_brightness())
                 {
                     setBrightness(2, -16 + val);
@@ -1056,9 +1100,13 @@ void stepTimeline(entt::registry& registry, SceneRuntimeContext& rt, const Scene
             if (curFrame % static_cast<uint32_t>(interval) == 0)
             {
                 if (rt.stepValue < step->end_value())
+                {
                     ++rt.stepValue;
+                }
                 else if (rt.stepValue > step->end_value())
+                {
                     --rt.stepValue;
+                }
 
                 const uint16_t alpha = static_cast<uint16_t>((rt.stepValue & 31) | (((16 - rt.stepValue) & 31) << 8));
                 if (step->sub_screen())
@@ -1114,26 +1162,34 @@ void stepTimeline(entt::registry& registry, SceneRuntimeContext& rt, const Scene
             {
                 rt.scrollX += (step->target_x() - rt.scrollX) / div + 1;
                 if (rt.scrollX > step->target_x())
+                {
                     rt.scrollX = step->target_x();
+                }
             }
             else if (rt.scrollX > step->target_x())
             {
                 rt.scrollX -= (rt.scrollX - step->target_x()) / div + 1;
                 if (rt.scrollX < step->target_x())
+                {
                     rt.scrollX = step->target_x();
+                }
             }
 
             if (rt.scrollY < step->target_y())
             {
                 rt.scrollY += (step->target_y() - rt.scrollY) / div + 1;
                 if (rt.scrollY > step->target_y())
+                {
                     rt.scrollY = step->target_y();
+                }
             }
             else if (rt.scrollY > step->target_y())
             {
                 rt.scrollY -= (rt.scrollY - step->target_y()) / div + 1;
                 if (rt.scrollY < step->target_y())
+                {
                     rt.scrollY = step->target_y();
+                }
             }
         }
 
@@ -1165,7 +1221,7 @@ void stepTimeline(entt::registry& registry, SceneRuntimeContext& rt, const Scene
                     content.push_back(static_cast<char>(0x01));
                 }
                 content.append(step->text()->str());
-                tc->drawText(content, step->text_x(), step->text_y(), static_cast<int>(step->text_color()));
+                tc->drawText(content, step->text_x(), step->text_y(), static_cast<TextColor>(step->text_color()));
             }
         }
         ++rt.timelineIndex;
@@ -1217,16 +1273,24 @@ void updateSceneEffects(SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDe
                 if (fx->bldcnt() != 0)
                 {
                     if (fx->sub_screen())
+                    {
                         REG_BLDCNT_SUB = static_cast<uint16_t>(fx->bldcnt());
+                    }
                     else
+                    {
                         REG_BLDCNT = static_cast<uint16_t>(fx->bldcnt());
+                    }
                 }
                 const uint16_t alpha =
                     static_cast<uint16_t>((st.currentAlpha & 31) | (((16 - st.currentAlpha) & 31) << 8));
                 if (fx->sub_screen())
+                {
                     REG_BLDALPHA_SUB = alpha;
+                }
                 else
+                {
                     REG_BLDALPHA = alpha;
+                }
             }
 
             ++st.tickCounter;
@@ -1248,16 +1312,24 @@ void updateSceneEffects(SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDe
                 if (fx->bldcnt() != 0)
                 {
                     if (fx->sub_screen())
+                    {
                         REG_BLDCNT_SUB = static_cast<uint16_t>(fx->bldcnt());
+                    }
                     else
+                    {
                         REG_BLDCNT = static_cast<uint16_t>(fx->bldcnt());
+                    }
                 }
                 const uint16_t alpha =
                     static_cast<uint16_t>((st.currentAlpha & 31) | (((16 - st.currentAlpha) & 31) << 8));
                 if (fx->sub_screen())
+                {
                     REG_BLDALPHA_SUB = alpha;
+                }
                 else
+                {
                     REG_BLDALPHA = alpha;
+                }
             }
             break;
         }
@@ -1271,15 +1343,23 @@ void updateSceneEffects(SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDe
                 if (fx->bldcnt() != 0)
                 {
                     if (fx->sub_screen())
+                    {
                         REG_BLDCNT_SUB = static_cast<uint16_t>(fx->bldcnt());
+                    }
                     else
+                    {
                         REG_BLDCNT = static_cast<uint16_t>(fx->bldcnt());
+                    }
                     const uint16_t alpha =
                         static_cast<uint16_t>((st.currentAlpha & 31) | (((16 - st.currentAlpha) & 31) << 8));
                     if (fx->sub_screen())
+                    {
                         REG_BLDALPHA_SUB = alpha;
+                    }
                     else
+                    {
                         REG_BLDALPHA = alpha;
+                    }
                 }
                 if (fx->show_bg() && fx->bg_id() >= 0 && fx->bg_id() < 8 && rt.bgHandles[fx->bg_id()] >= 0)
                 {
@@ -1296,15 +1376,19 @@ void updateSceneEffects(SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDe
                     const uint16_t alpha =
                         static_cast<uint16_t>((st.currentAlpha & 31) | (((16 - st.currentAlpha) & 31) << 8));
                     if (fx->sub_screen())
+                    {
                         REG_BLDALPHA_SUB = alpha;
+                    }
                     else
+                    {
                         REG_BLDALPHA = alpha;
+                    }
                 }
 
-                st.waveAngle += static_cast<u16>(fx->wave_step());
+                st.waveAngle += static_cast<uint16_t>(fx->wave_step());
                 const int s = ae::math::sin(static_cast<ae::angle16_t>(st.waveAngle)).raw_value();
                 const int rotSpeed = fx->base_speed() + ((s * fx->fluctuation()) >> 12);
-                st.currentRotation += static_cast<u16>(rotSpeed);
+                st.currentRotation += static_cast<uint16_t>(rotSpeed);
 
                 if (fx->bg_id() >= 0 && fx->bg_id() < 8 && rt.bgHandles[fx->bg_id()] >= 0)
                 {
@@ -1315,118 +1399,6 @@ void updateSceneEffects(SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDe
         }
         }
     }
-}
-
-void applyGraphicsData(const Scenes::GraphicsData* gfx, RenderContext& ctx)
-{
-    bool subBgConfigured = false;
-    for (int& handle : ctx.bgHandles)
-    {
-        handle = -1;
-    }
-
-    if (gfx != nullptr)
-    {
-        if (gfx->video_set_mode() != Nds::VideoMode_None)
-        {
-            videoSetMode(static_cast<u32>(gfx->video_set_mode()) | static_cast<u32>(gfx->video_display_flags()));
-        }
-        if (gfx->video_set_mode_sub() != Nds::VideoMode_None)
-        {
-            videoSetModeSub(static_cast<u32>(gfx->video_set_mode_sub()) |
-                            static_cast<u32>(gfx->video_display_flags_sub()));
-        }
-        if (gfx->vram_set_bank_a() != Nds::VramBankA_None)
-            vramSetBankA(static_cast<VRAM_A_TYPE>(gfx->vram_set_bank_a()));
-        if (gfx->vram_set_bank_b() != Nds::VramBankB_None)
-            vramSetBankB(static_cast<VRAM_B_TYPE>(gfx->vram_set_bank_b()));
-        if (gfx->vram_set_bank_c() != Nds::VramBankC_None)
-            vramSetBankC(static_cast<VRAM_C_TYPE>(gfx->vram_set_bank_c()));
-        if (gfx->vram_set_bank_d() != Nds::VramBankD_None)
-            vramSetBankD(static_cast<VRAM_D_TYPE>(gfx->vram_set_bank_d()));
-        if (gfx->vram_set_bank_e() != Nds::VramBankE_None)
-            vramSetBankE(static_cast<VRAM_E_TYPE>(gfx->vram_set_bank_e()));
-        if (gfx->vram_set_bank_f() != Nds::VramBankF_None)
-            vramSetBankF(static_cast<VRAM_F_TYPE>(gfx->vram_set_bank_f()));
-        if (gfx->vram_set_bank_g() != Nds::VramBankG_None)
-            vramSetBankG(static_cast<VRAM_G_TYPE>(gfx->vram_set_bank_g()));
-        if (gfx->vram_set_bank_h() != Nds::VramBankH_None)
-            vramSetBankH(static_cast<VRAM_H_TYPE>(gfx->vram_set_bank_h()));
-        if (gfx->vram_set_bank_i() != Nds::VramBankI_None)
-            vramSetBankI(static_cast<VRAM_I_TYPE>(gfx->vram_set_bank_i()));
-
-        if (gfx->bg_ext_palette_enable())
-        {
-            bgExtPaletteEnable();
-        }
-        if (gfx->bg_ext_palette_enable_sub())
-        {
-            bgExtPaletteEnableSub();
-        }
-
-        if (const auto* bgInits = gfx->bg_init())
-        {
-            for (const auto* bgCfg : *bgInits)
-            {
-                if (bgCfg != nullptr && bgCfg->layer() >= 0 && bgCfg->layer() < 4 &&
-                    bgCfg->type() != Nds::BgType_None && bgCfg->size() != Nds::BgSize_None)
-                {
-                    ctx.bgHandles[bgCfg->layer()] = bgInit(bgCfg->layer(),
-                                                           static_cast<BgType>(bgCfg->type()),
-                                                           static_cast<BgSize>(bgCfg->size()),
-                                                           bgCfg->map_base(),
-                                                           bgCfg->tile_base());
-                }
-            }
-        }
-
-        if (const auto* bgInitsSub = gfx->bg_init_sub())
-        {
-            for (const auto* bgCfg : *bgInitsSub)
-            {
-                if (bgCfg != nullptr && bgCfg->layer() >= 0 && bgCfg->layer() < 4 &&
-                    bgCfg->type() != Nds::BgType_None && bgCfg->size() != Nds::BgSize_None)
-                {
-                    subBgConfigured = true;
-                    ctx.bgHandles[4 + bgCfg->layer()] = bgInitSub(bgCfg->layer(),
-                                                                  static_cast<BgType>(bgCfg->type()),
-                                                                  static_cast<BgSize>(bgCfg->size()),
-                                                                  bgCfg->map_base(),
-                                                                  bgCfg->tile_base());
-                }
-            }
-        }
-
-        if (const auto* bgPriorities = gfx->bg_set_priority())
-        {
-            for (const auto* prio : *bgPriorities)
-            {
-                if (prio != nullptr && prio->bg_id() >= 0 && prio->bg_id() < 8)
-                {
-                    const int handle = ctx.bgHandles[prio->bg_id()];
-                    if (handle >= 0)
-                    {
-                        bgSetPriority(handle, static_cast<unsigned int>(prio->priority()));
-                    }
-                }
-            }
-        }
-
-        if (const auto* brightness = gfx->set_brightness();
-            brightness != nullptr && brightness->screen() != Nds::ScreenTarget_None)
-        {
-            setBrightness(static_cast<int>(brightness->screen()), brightness->level());
-        }
-    }
-
-    ctx.useDebugConsole = !subBgConfigured;
-    if (ctx.useDebugConsole && !ctx.consoleInitialized)
-    {
-        consoleDemoInit();
-        ctx.consoleInitialized = true;
-    }
-
-    ctx.appliedGraphics = gfx;
 }
 } // namespace
 
@@ -1532,15 +1504,15 @@ void sceneSystem(entt::registry& registry)
         return;
     }
 
-    const u32 keysPressed = currentKeysDown(registry);
-    const u32 keysHeldNow = currentKeysHeld(registry);
+    const uint32_t keysPressed = currentKeysDown(registry);
+    const uint32_t keysHeldNow = currentKeysHeld(registry);
     const bool modalBlocked = isSceneModalBlocked(registry);
 
     // 2. Video scene streaming
     if (const auto* vid = sceneDef->video(); vid != nullptr)
     {
         auto* ctrl = VideoController::getInstance();
-        const u32 skipMask = static_cast<u32>(vid->skip_keys());
+        const uint32_t skipMask = static_cast<uint32_t>(vid->skip_keys());
         if (skipMask != 0 && (keysPressed & skipMask) != 0)
         {
             ctrl->stopInternalAudio();
@@ -1557,7 +1529,7 @@ void sceneSystem(entt::registry& registry)
             return;
         }
 
-        if (ctrl->update() == VideoPlaybackState::Finished)
+        if (ctrl->update() == VideoPlaybackState::FINISHED)
         {
             ctrl->stopInternalAudio();
             if (vid->next_scene())
@@ -1588,7 +1560,7 @@ void sceneSystem(entt::registry& registry)
                 continue;
             }
 
-            if ((keysPressed & static_cast<u32>(tr->keys())) != 0)
+            if ((keysPressed & static_cast<uint32_t>(tr->keys())) != 0)
             {
                 if (tr->sfx_id() >= 0)
                 {
@@ -1687,7 +1659,7 @@ void sceneSystem(entt::registry& registry)
                         }
                     }
 
-                    const u32 confirmMask = static_cast<u32>(trig->confirm_keys());
+                    const uint32_t confirmMask = static_cast<uint32_t>(trig->confirm_keys());
                     if (!trig->require_confirm() || (keysPressed & confirmMask) != 0)
                     {
                         if (trig->event_id() && trig->event_id()->size() > 0)
@@ -1755,67 +1727,6 @@ void sceneSystem(entt::registry& registry)
             glPopMatrix(1);
 
             glFlush(0);
-        }
-    }
-}
-
-void exampleSystem(entt::registry& registry)
-{
-    for (auto entity : registry.view<entt::entity>())
-    {
-        if (const auto* position = registry.try_get<Components::Position*>(entity);
-            position != nullptr && *position != nullptr)
-        {
-            printf("pos:x - %" PRId32 "\n", (*position)->x());
-            printf("pos:y - %" PRId32 "\n", (*position)->y());
-        }
-
-        if (const auto* velocity = registry.try_get<Components::Velocity*>(entity);
-            velocity != nullptr && *velocity != nullptr)
-        {
-            printf("vel:dx - %" PRId32 "\n", (*velocity)->dx());
-            printf("vel:dy - %" PRId32 "\n", (*velocity)->dy());
-        }
-    }
-
-    printf("exampleSystem: running\n\n");
-}
-
-void renderSystem(entt::registry& registry)
-{
-    auto& ctx = registry.ctx().contains<RenderContext>() ? registry.ctx().get<RenderContext>()
-                                                         : registry.ctx().emplace<RenderContext>();
-
-    const Scenes::GraphicsData* currentGraphics = nullptr;
-    if (const auto* const* gfxPtr = registry.ctx().find<const Scenes::GraphicsData*>())
-    {
-        currentGraphics = *gfxPtr;
-    }
-
-    if (!ctx.consoleInitialized || ctx.appliedGraphics != currentGraphics)
-    {
-        applyGraphicsData(currentGraphics, ctx);
-    }
-
-    swiWaitForVBlank();
-    if (ctx.useDebugConsole)
-    {
-        consoleClear();
-        printf("renderSystem: running\n\n");
-    }
-}
-
-void inputSystem(entt::registry& registry)
-{
-    scanKeys();
-    const int32_t keyState = keysDown();
-
-    for (auto [entity, input] : registry.view<Components::Input*>().each())
-    {
-        (void)entity;
-        if (input != nullptr)
-        {
-            input->mutate_key(keyState);
         }
     }
 }

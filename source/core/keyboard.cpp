@@ -1,3 +1,9 @@
+/**
+ * @file    keyboard.cpp
+ * @brief   Implements the Nintendo DS touchscreen QWERTY keyboard evaluator.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #include "keyboard.hpp"
 #include <string>
 

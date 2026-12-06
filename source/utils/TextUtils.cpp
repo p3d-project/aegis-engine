@@ -1,3 +1,9 @@
+/**
+ * @file    TextUtils.cpp
+ * @brief   Implements font palette and text utility helpers.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #include "TextUtils.hpp"
 #include "core/logger.hpp"
 #include <sstream>

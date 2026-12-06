@@ -1,3 +1,9 @@
+/**
+ * @file    MovementTypes.hpp
+ * @brief   Defines player tile types, position, stair, and movement config structs.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #pragma once
 
 #include "core/geometry.hpp"

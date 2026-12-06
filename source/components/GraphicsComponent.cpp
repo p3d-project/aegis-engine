@@ -1,3 +1,9 @@
+/**
+ * @file    GraphicsComponent.cpp
+ * @brief   Implements 2D graphic asset loading and RAM lifecycle management.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #include "GraphicsComponent.hpp"
 #include "core/logger.hpp"
 #include <algorithm>

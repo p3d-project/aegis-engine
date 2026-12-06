@@ -1,3 +1,9 @@
+/**
+ * @file    AnimationController.hpp
+ * @brief   Declares the skeletal model animation controller singleton.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #pragma once
 #include "modelMeta_generated.h"
 #include "types/AnimationTypes.hpp"

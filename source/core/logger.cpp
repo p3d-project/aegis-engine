@@ -1,3 +1,9 @@
+/**
+ * @file    logger.cpp
+ * @brief   Implements file-backed debug logging with frame timestamps.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #include "logger.hpp"
 
 #include <cstdint>

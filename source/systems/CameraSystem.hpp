@@ -9,6 +9,7 @@
  */
 
 #pragma once
+#include <cstdint>
 
 #include "core/geometry.hpp"
 #include "types/CameraTypes.hpp"
@@ -34,7 +35,7 @@ class CameraSystem
      * @param dt Fixed-point delta time (currently unused).
      * @param keysHeld Currently held NDS key bitmask.
      */
-    void update(ae::q20_12_t dt, u32 keysHeld);
+    void update(ae::q20_12_t dt, uint32_t keysHeld);
 
     void configure(const CameraConfig& config);
 
@@ -102,7 +103,7 @@ class CameraSystem
 
   private:
     bool active = false;
-    CameraMode mode = CameraMode::Follow;
+    CameraMode mode = CameraMode::FOLLOW;
 
     Vec3<ae::q20_12_t> currentPos = {};
     Vec3<ae::q20_12_t> targetPos = {};

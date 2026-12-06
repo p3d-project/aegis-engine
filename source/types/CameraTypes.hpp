@@ -1,3 +1,9 @@
+/**
+ * @file    CameraTypes.hpp
+ * @brief   Defines camera modes, keyframes, paths, and configuration structs.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #pragma once
 
 #include "core/geometry.hpp"
@@ -15,13 +21,13 @@
  * - Path   : plays back a @ref CameraPath keyframe sequence, then
  *            automatically returns to Follow when complete.
  */
-enum class CameraMode
+enum class CameraMode : uint8_t
 {
-    Free,
-    Static,
+    FREE,
+    STATIC,
     CCTV,
-    Follow,
-    Path
+    FOLLOW,
+    PATH
 };
 
 /**
@@ -62,7 +68,7 @@ struct CameraPosition
  */
 struct CameraConfig
 {
-    CameraMode mode = CameraMode::Follow;
+    CameraMode mode = CameraMode::FOLLOW;
 
     // Static / CCTV — fixed eye position
     Vec3<ae::q20_12_t> eye = {};

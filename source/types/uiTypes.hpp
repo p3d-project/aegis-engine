@@ -24,14 +24,6 @@ inline constexpr std::size_t maxUIListItems = 32;
 inline constexpr std::size_t maxUISpriteGroupItems = 12;
 
 /**
- * @brief Identifies a UI that can be loaded and rendered
- */
-enum class UIScreenId
-{
-    MainMenu
-};
-
-/**
  * @brief Screen-level affine transform parameters (for oamRotateScale slots 1..N)
  */
 struct UISpriteTransform
@@ -130,7 +122,7 @@ struct UISprite
     bool loaded = false;
     bool paletteDirty = false;
 #ifdef __NDS__
-    u16* gfx = nullptr;
+    uint16_t* gfx = nullptr;
     GraphicAsset asset{};
     GraphicAsset altPalAsset{};
 #endif
@@ -168,7 +160,7 @@ struct UISpriteGroup
     bool clearRequested = false;
     etl::vector<UISpriteGroupItem, maxUISpriteGroupItems> items;
 #ifdef __NDS__
-    u16* gfxSlots[maxUISpriteGroupItems] = {};
+    uint16_t* gfxSlots[maxUISpriteGroupItems] = {};
 #endif
 };
 
@@ -246,21 +238,6 @@ struct UIList
     etl::delegate<void(int)> onMove;
     etl::delegate<void()> onCancel;
     etl::delegate<void()> onAlertDismissed;
-};
-
-/**
- * @brief On-screen keyboard widget wrapping Aegis 2 OnScreenKeyboard
- */
-struct UIKeyboard
-{
-    etl::string_view bgPath;
-    etl::string_view shiftBgPath;
-    etl::string_view capsBgPath;
-    int maxLength = 12;
-    etl::string<32> buffer;
-    bool active = true;
-    etl::delegate<void(etl::string_view)> onSubmit;
-    etl::delegate<void()> onCancel;
 };
 
 /**
@@ -470,14 +447,4 @@ struct UITouchArea
     int height = 0;
     int touchSfxId = -1;
     etl::delegate<void(int, int)> onTouch;
-};
-
-/**
- * @brief Menu container with focus/active state and cancel callback
- */
-struct UIMenuContainer
-{
-    etl::string_view title;
-    bool active = true;
-    etl::delegate<void()> onCancel;
 };

@@ -1,3 +1,4 @@
+#include <cstdint>
 /**
  * @file    ui.cpp
  * @brief   UI implementation, hardware screen lifecycle & FlatBuffers UIScreenDef loader
@@ -5,10 +6,8 @@
  **/
 
 #include "ui.hpp"
-#include "uiDetail.hpp"
 #include "utils/FlatBufferLoader.hpp"
 #include <cstdio>
-#include <etl/map.h>
 #include <utility>
 
 #ifdef __NDS__
@@ -18,35 +17,37 @@
 #include <nds.h>
 #endif
 
-namespace ui_detail
-{
-etl::map<UIScreenId, UIWidgetTree, maxLoadedUIs> loadedUIs;
-
-bool createUI(UIScreenId id, UIWidgetTree& ui)
-{
-    switch (id)
-    {
-    case UIScreenId::MainMenu:
-    {
-        createMainMenuUI(ui);
-        return true;
-    }
-    default:
-    {
-        printf("Unknown UI identifier");
-        return false;
-    }
-    }
-}
-
-UIWidget& addWidget(UIWidgetTree& ui, int x, int y, UIWidgetData data)
-{
-    return ui.widgets_.emplace_back(x, y, std::move(data));
-}
-} // namespace ui_detail
-
 namespace
 {
+LoadedUIScreen* findScreen(UIContext& ctx, etl::string_view screenName)
+{
+    for (auto& slot : ctx.screens)
+    {
+        if (slot.inUse && etl::string_view(slot.name.data(), slot.name.size()) == screenName)
+        {
+            return &slot;
+        }
+    }
+    return nullptr;
+}
+
+LoadedUIScreen* acquireScreenSlot(UIContext& ctx, etl::string_view screenName)
+{
+    if (LoadedUIScreen* existing = findScreen(ctx, screenName))
+    {
+        return existing;
+    }
+    for (auto& slot : ctx.screens)
+    {
+        if (!slot.inUse)
+        {
+            slot.inUse = true;
+            slot.name.assign(screenName.data(), std::min<std::size_t>(screenName.size(), slot.name.max_size()));
+            return &slot;
+        }
+    }
+    return nullptr;
+}
 etl::string_view toView(const flatbuffers::String* s)
 {
     return s ? etl::string_view(s->c_str(), s->size()) : etl::string_view();
@@ -230,26 +231,6 @@ UIWidget* buildWidgetRecursive(UIWidgetTree& tree, const Types::UIWidgetDef* def
         data = w;
         break;
     }
-    case Types::UIWidgetKind_UIMenuContainerDef:
-    {
-        const auto* mc = def->widget_as_UIMenuContainerDef();
-        UIMenuContainer w{};
-        w.title = toView(mc->title());
-        w.active = mc->active();
-        data = w;
-        break;
-    }
-    case Types::UIWidgetKind_UIKeyboardDef:
-    {
-        const auto* kb = def->widget_as_UIKeyboardDef();
-        UIKeyboard w{};
-        w.bgPath = toView(kb->bg_path());
-        w.shiftBgPath = toView(kb->shift_bg_path());
-        w.capsBgPath = toView(kb->caps_bg_path());
-        w.maxLength = kb->max_length();
-        data = w;
-        break;
-    }
     case Types::UIWidgetKind_UINameEntryDef:
     {
         const auto* ne = def->widget_as_UINameEntryDef();
@@ -382,7 +363,7 @@ void applyScreenHide(UIContext& ctx, LoadedUIScreen& screen)
             }
             if (sg->subScreen && sg->paletteSlot >= 0 && sg->paletteSlot < 16)
             {
-                dmaFillHalfWords(0, SPRITE_PALETTE_SUB + (sg->paletteSlot * 16), 16 * sizeof(u16));
+                dmaFillHalfWords(0, SPRITE_PALETTE_SUB + (sg->paletteSlot * 16), 16 * sizeof(uint16_t));
             }
 #endif
             sg->offsetX = 0;
@@ -470,7 +451,7 @@ void populateScreenMeta(LoadedUIScreen& screen, const Types::UIScreenDef* def)
     {
         for (const auto* t : *transforms)
         {
-            if (t)
+            if (t && !screen.affineTransforms.full())
             {
                 screen.affineTransforms.push_back(UISpriteTransform{t->angle(), t->sx(), t->sy()});
             }
@@ -533,46 +514,6 @@ UIWidget* UIWidgetTree::findById(const std::string& widgetId)
     return nullptr;
 }
 
-void loadUI(UIScreenId id)
-{
-    if (!ui_detail::loadedUIs.contains(id) && !ui_detail::loadedUIs.full())
-    {
-        auto [it, inserted] = ui_detail::loadedUIs.emplace(id, UIWidgetTree{});
-        if (inserted && !ui_detail::createUI(id, it->second))
-        {
-            ui_detail::loadedUIs.erase(it);
-        }
-    }
-}
-
-void unloadUI(UIScreenId id)
-{
-    ui_detail::loadedUIs.erase(id);
-}
-
-void renderUI(entt::registry& registry, UIScreenId id)
-{
-    const auto loadedUI = ui_detail::loadedUIs.find(id);
-    if (loadedUI == ui_detail::loadedUIs.end() || loadedUI->second.root_ == nullptr)
-    {
-        printf("Cannot render a UI that has not been loaded");
-        return;
-    }
-
-    loadedUI->second.root_->draw(registry);
-}
-
-void updateUI(UIScreenId id, ae::q20_12_t dt)
-{
-    const auto loadedUI = ui_detail::loadedUIs.find(id);
-    if (loadedUI == ui_detail::loadedUIs.end())
-    {
-        return;
-    }
-
-    loadedUI->second.animator_.update(dt);
-}
-
 UIContext& getOrCreateUIContext(entt::registry& registry)
 {
     if (auto* ctx = registry.ctx().find<UIContext>())
@@ -590,23 +531,29 @@ bool loadUIScreenFromDef(entt::registry& registry, const std::string& screenName
     }
 
     auto& ctx = getOrCreateUIContext(registry);
-    if (auto existing = ctx.screens.find(screenName); existing != ctx.screens.end())
+    const etl::string_view nameView(screenName.data(), screenName.size());
+    if (LoadedUIScreen* existing = findScreen(ctx, nameView))
     {
-        releaseScreenHardware(ctx, existing->second);
+        releaseScreenHardware(ctx, *existing);
     }
 
-    auto& screen = ctx.screens[screenName];
-    screen.tree.widgets_.clear();
-    populateScreenMeta(screen, def);
-    screen.tree.root_ = buildWidgetRecursive(screen.tree, def->root());
-    screen.visible = false;
-    screen.active = false;
-    return screen.tree.root_ != nullptr;
+    LoadedUIScreen* screen = acquireScreenSlot(ctx, nameView);
+    if (!screen)
+    {
+        return false;
+    }
+
+    screen->tree.widgets_.clear();
+    populateScreenMeta(*screen, def);
+    screen->tree.root_ = buildWidgetRecursive(screen->tree, def->root());
+    screen->visible = false;
+    screen->active = false;
+    return screen->tree.root_ != nullptr;
 }
 
 bool loadUIScreen(entt::registry& registry, const std::string& screenName, const std::string& binPath)
 {
-    std::vector<std::uint8_t> buf;
+    std::vector<uint8_t> buf;
     const auto* def = aegis::io::loadFlatBuffer<Types::UIScreenDef>(binPath, Types::VerifyUIScreenDefBuffer, buf);
     if (!def || !def->root())
     {
@@ -614,31 +561,41 @@ bool loadUIScreen(entt::registry& registry, const std::string& screenName, const
     }
 
     auto& ctx = getOrCreateUIContext(registry);
-    if (auto existing = ctx.screens.find(screenName); existing != ctx.screens.end())
+    const etl::string_view nameView(screenName.data(), screenName.size());
+    if (LoadedUIScreen* existing = findScreen(ctx, nameView))
     {
-        releaseScreenHardware(ctx, existing->second);
+        releaseScreenHardware(ctx, *existing);
     }
 
-    auto& screen = ctx.screens[screenName];
-    screen.buffer = std::move(buf);
-    const auto* stableDef = Types::GetUIScreenDef(screen.buffer.data());
-    screen.tree.widgets_.clear();
-    populateScreenMeta(screen, stableDef);
-    screen.tree.root_ = buildWidgetRecursive(screen.tree, stableDef->root());
-    screen.visible = false;
-    screen.active = false;
-    return screen.tree.root_ != nullptr;
+    LoadedUIScreen* screen = acquireScreenSlot(ctx, nameView);
+    if (!screen)
+    {
+        return false;
+    }
+
+    screen->buffer = std::move(buf);
+    const auto* stableDef = Types::GetUIScreenDef(screen->buffer.data());
+    screen->tree.widgets_.clear();
+    populateScreenMeta(*screen, stableDef);
+    screen->tree.root_ = buildWidgetRecursive(screen->tree, stableDef->root());
+    screen->visible = false;
+    screen->active = false;
+    return screen->tree.root_ != nullptr;
 }
 
 void unloadUIScreen(entt::registry& registry, const std::string& screenName)
 {
     if (auto* ctx = registry.ctx().find<UIContext>())
     {
-        auto it = ctx->screens.find(screenName);
-        if (it != ctx->screens.end())
+        if (LoadedUIScreen* screen = findScreen(*ctx, etl::string_view(screenName.data(), screenName.size())))
         {
-            releaseScreenHardware(*ctx, it->second);
-            ctx->screens.erase(it);
+            releaseScreenHardware(*ctx, *screen);
+            screen->tree.widgets_.clear();
+            screen->tree.root_ = nullptr;
+            screen->buffer.clear();
+            screen->affineTransforms.clear();
+            screen->name.clear();
+            screen->inUse = false;
         }
     }
 }
@@ -647,12 +604,19 @@ void unloadAllUIScreens(entt::registry& registry)
 {
     if (auto* ctx = registry.ctx().find<UIContext>())
     {
-        for (auto& [name, screen] : ctx->screens)
+        for (auto& screen : ctx->screens)
         {
-            (void)name;
-            releaseScreenHardware(*ctx, screen);
+            if (screen.inUse)
+            {
+                releaseScreenHardware(*ctx, screen);
+                screen.tree.widgets_.clear();
+                screen.tree.root_ = nullptr;
+                screen.buffer.clear();
+                screen.affineTransforms.clear();
+                screen.name.clear();
+                screen.inUse = false;
+            }
         }
-        ctx->screens.clear();
         ctx->pendingShow.clear();
         ctx->pendingHide.clear();
 #ifdef __NDS__
@@ -667,13 +631,17 @@ void showUIScreen(entt::registry& registry, const std::string& screenName, bool 
     auto& ctx = getOrCreateUIContext(registry);
     if (deferred)
     {
-        ctx.pendingShow.push_back(screenName);
+        if (!ctx.pendingShow.full())
+        {
+            etl::string<32> entry;
+            entry.assign(screenName.data(), std::min<std::size_t>(screenName.size(), entry.max_size()));
+            ctx.pendingShow.push_back(entry);
+        }
         return;
     }
-    auto it = ctx.screens.find(screenName);
-    if (it != ctx.screens.end())
+    if (LoadedUIScreen* screen = findScreen(ctx, etl::string_view(screenName.data(), screenName.size())))
     {
-        applyScreenShow(ctx, it->second);
+        applyScreenShow(ctx, *screen);
     }
 }
 
@@ -682,13 +650,17 @@ void hideUIScreen(entt::registry& registry, const std::string& screenName, bool 
     auto& ctx = getOrCreateUIContext(registry);
     if (deferred)
     {
-        ctx.pendingHide.push_back(screenName);
+        if (!ctx.pendingHide.full())
+        {
+            etl::string<32> entry;
+            entry.assign(screenName.data(), std::min<std::size_t>(screenName.size(), entry.max_size()));
+            ctx.pendingHide.push_back(entry);
+        }
         return;
     }
-    auto it = ctx.screens.find(screenName);
-    if (it != ctx.screens.end())
+    if (LoadedUIScreen* screen = findScreen(ctx, etl::string_view(screenName.data(), screenName.size())))
     {
-        applyScreenHide(ctx, it->second);
+        applyScreenHide(ctx, *screen);
     }
 }
 
@@ -699,12 +671,12 @@ UIWidget* findUIWidget(entt::registry& registry, const std::string& screenName, 
     {
         return nullptr;
     }
-    auto it = ctx->screens.find(screenName);
-    if (it == ctx->screens.end())
+    LoadedUIScreen* screen = findScreen(*ctx, etl::string_view(screenName.data(), screenName.size()));
+    if (!screen)
     {
         return nullptr;
     }
-    return it->second.tree.findById(widgetId);
+    return screen->tree.findById(widgetId);
 }
 
 UIWidgetTree* getUIScreenTree(entt::registry& registry, const std::string& screenName)
@@ -714,8 +686,8 @@ UIWidgetTree* getUIScreenTree(entt::registry& registry, const std::string& scree
     {
         return nullptr;
     }
-    auto it = ctx->screens.find(screenName);
-    return (it != ctx->screens.end()) ? &it->second.tree : nullptr;
+    LoadedUIScreen* screen = findScreen(*ctx, etl::string_view(screenName.data(), screenName.size()));
+    return screen ? &screen->tree : nullptr;
 }
 
 void consumeUIKeys(entt::registry& registry, std::uint32_t keyMask)
@@ -800,9 +772,9 @@ void setUISpriteGroupItems(entt::registry& registry,
     {
         sg->offsetX = 0;
         auto seq = tree->animator_.sequence();
-        seq.append(tree->animator_.animate(sg->offsetX).from(0).to(-3).duration(50).ease(UIEase::OutQuad));
-        seq.append(tree->animator_.animate(sg->offsetX).from(-3).to(3).duration(90).ease(UIEase::InOutQuad));
-        seq.append(tree->animator_.animate(sg->offsetX).from(3).to(0).duration(70).ease(UIEase::OutQuad));
+        seq.append(tree->animator_.animate(sg->offsetX).from(0).to(-3).duration(50).ease(UIEase::OUT_QUAD));
+        seq.append(tree->animator_.animate(sg->offsetX).from(-3).to(3).duration(90).ease(UIEase::IN_OUT_QUAD));
+        seq.append(tree->animator_.animate(sg->offsetX).from(3).to(0).duration(70).ease(UIEase::OUT_QUAD));
         seq.start();
     }
 }
@@ -835,28 +807,25 @@ void uiSystem(entt::registry& registry)
     // Apply VBlank-deferred screen transitions
     for (const auto& name : ctx->pendingHide)
     {
-        auto it = ctx->screens.find(name);
-        if (it != ctx->screens.end())
+        if (LoadedUIScreen* screen = findScreen(*ctx, etl::string_view(name.data(), name.size())))
         {
-            applyScreenHide(*ctx, it->second);
+            applyScreenHide(*ctx, *screen);
         }
     }
     ctx->pendingHide.clear();
 
     for (const auto& name : ctx->pendingShow)
     {
-        auto it = ctx->screens.find(name);
-        if (it != ctx->screens.end())
+        if (LoadedUIScreen* screen = findScreen(*ctx, etl::string_view(name.data(), name.size())))
         {
-            applyScreenShow(*ctx, it->second);
+            applyScreenShow(*ctx, *screen);
         }
     }
     ctx->pendingShow.clear();
 
-    for (auto& [name, screen] : ctx->screens)
+    for (auto& screen : ctx->screens)
     {
-        (void)name;
-        if (!screen.visible || screen.tree.root_ == nullptr)
+        if (!screen.inUse || !screen.visible || screen.tree.root_ == nullptr)
         {
             continue;
         }

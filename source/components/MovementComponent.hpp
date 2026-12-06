@@ -5,6 +5,7 @@
  */
 
 #pragma once
+#include <cstdint>
 
 #include "types/CameraTypes.hpp"
 #include "types/MovementTypes.hpp"
@@ -32,7 +33,10 @@ class MovementComponent
      * @param camera Optional active CameraSystem for movement angle and position sync.
      * @param enableCharacterAnim Whether to drive AnimationController idle/walk clips.
      */
-    void update(ae::q20_12_t /*dt*/, u32 keysHeld, CameraSystem* camera = nullptr, bool enableCharacterAnim = true);
+    void update(ae::q20_12_t /*dt*/,
+                uint32_t keysHeld,
+                CameraSystem* camera = nullptr,
+                bool enableCharacterAnim = true);
 
     /**
      * @brief Sets the animation track indices used for walking and idle states.
@@ -83,7 +87,7 @@ class MovementComponent
     AnimationController* animationCtrl = AnimationController::getInstance();
 
     MovementConfig config;
-    CameraMode cameraMode = CameraMode::Static;
+    CameraMode cameraMode = CameraMode::STATIC;
     int walkAnim = 0;
     int idleAnim = 0;
 

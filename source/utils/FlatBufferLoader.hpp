@@ -1,3 +1,9 @@
+/**
+ * @file    FlatBufferLoader.hpp
+ * @brief   Provides verified FlatBuffers binary file loading helpers.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #pragma once
 
 #include <cstdint>

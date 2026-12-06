@@ -1,6 +1,13 @@
+/**
+ * @file    AudioSystem.cpp
+ * @brief   Implements Maxmod QOA music streaming and sound effect playback.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #define QOA_IMPLEMENTATION
 #include "AudioSystem.hpp"
 #include "core/logger.hpp"
+#include "utils/MathUtils.hpp"
 
 #include <cstring>
 #include <nds.h>
@@ -236,7 +243,7 @@ ae::q20_12_t getDuration(entt::registry& registry)
         logMessage(LogSeverity::WARNING, "Called with null or invalid audio stream");
         return ae::q20_12_t{0};
     }
-    return ae::q20_12_t{ctx.qp->info.samples} / ae::q20_12_t{ctx.qp->info.samplerate};
+    return ae::math::div(ae::q20_12_t{ctx.qp->info.samples}, ae::q20_12_t{ctx.qp->info.samplerate});
 }
 
 ae::q20_12_t getTime(entt::registry& registry)
@@ -246,7 +253,7 @@ ae::q20_12_t getTime(entt::registry& registry)
     {
         return ae::q20_12_t{0};
     }
-    return ae::q20_12_t{ctx.qp->samplePos} / ae::q20_12_t{ctx.qp->info.samplerate};
+    return ae::math::div(ae::q20_12_t{ctx.qp->samplePos}, ae::q20_12_t{ctx.qp->info.samplerate});
 }
 
 void registerAudio(entt::registry& registry, std::string path, ae::q20_12_t loopStartTime, ae::q20_12_t loopEndTime)

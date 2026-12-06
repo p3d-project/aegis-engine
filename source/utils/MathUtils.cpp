@@ -1,4 +1,11 @@
+/**
+ * @file    MathUtils.cpp
+ * @brief   Implements hardware-accelerated NDS and host fixed-point math utilities.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #include "MathUtils.hpp"
+#include <cstdint>
 #ifdef __NDS__
 #include "core/logger.hpp"
 #endif
@@ -92,8 +99,8 @@ ae::angle16_t acos(ae::q4_12_t ratio)
 ae::q20_12_t dot(ae::q20_12_t x1, ae::q20_12_t y1, ae::q20_12_t z1, ae::q20_12_t x2, ae::q20_12_t y2, ae::q20_12_t z2)
 {
     // libnds dotf32 handles the 64-bit accumulation internally and returns Q20.12
-    s32 vec1[3] = {x1.raw_value(), y1.raw_value(), z1.raw_value()};
-    s32 vec2[3] = {x2.raw_value(), y2.raw_value(), z2.raw_value()};
+    int32_t vec1[3] = {x1.raw_value(), y1.raw_value(), z1.raw_value()};
+    int32_t vec2[3] = {x2.raw_value(), y2.raw_value(), z2.raw_value()};
     return ae::q20_12_t::from_raw_value(dotf32(vec1, vec2));
 }
 
@@ -109,7 +116,7 @@ ae::q20_12_t length(ae::q20_12_t x, ae::q20_12_t y, ae::q20_12_t z)
 
 void normalize(ae::q20_12_t& x, ae::q20_12_t& y, ae::q20_12_t& z)
 {
-    s32 vec[3] = {x.raw_value(), y.raw_value(), z.raw_value()};
+    int32_t vec[3] = {x.raw_value(), y.raw_value(), z.raw_value()};
 
     normalizef32(vec);
 
@@ -138,11 +145,11 @@ ae::q20_12_t atan(ae::q20_12_t y)
     return atan2(y, ae::q20_12_t{1});
 }
 
-u32 secondsToSamples(ae::q20_12_t seconds, u32 sampleRate)
+uint32_t secondsToSamples(ae::q20_12_t seconds, uint32_t sampleRate)
 {
-    u32 wholeSeconds = static_cast<u32>(seconds);
+    uint32_t wholeSeconds = static_cast<uint32_t>(seconds);
     ae::q20_12_t fractionalSeconds = seconds - ae::q20_12_t{wholeSeconds};
-    u32 fractionalSamples = static_cast<u32>(fractionalSeconds * sampleRate);
+    uint32_t fractionalSamples = static_cast<uint32_t>(fractionalSeconds * sampleRate);
     return (wholeSeconds * sampleRate) + fractionalSamples;
 }
 #endif // __NDS__
@@ -177,11 +184,11 @@ ae::q20_12_t ease(EaseMode mode, ae::q20_12_t t)
 
     switch (mode)
     {
-    case EaseMode::InQuad:
+    case EaseMode::IN_QUAD:
         return t * t;
-    case EaseMode::OutQuad:
+    case EaseMode::OUT_QUAD:
         return t * (ae::q20_12_t{2} - t);
-    case EaseMode::InOutQuad:
+    case EaseMode::IN_OUT_QUAD:
     {
         if (t < ae::q20_12_t::from_raw_value(2048)) // 0.5
         {
@@ -190,26 +197,26 @@ ae::q20_12_t ease(EaseMode mode, ae::q20_12_t t)
         // -1 + (4 - 2t) * t
         return ae::q20_12_t{-1} + (ae::q20_12_t{4} - ae::q20_12_t{2} * t) * t;
     }
-    case EaseMode::InCubic:
+    case EaseMode::IN_CUBIC:
         return t * t * t;
-    case EaseMode::OutCubic:
+    case EaseMode::OUT_CUBIC:
     {
         const ae::q20_12_t f = t - ae::q20_12_t{1};
         return f * f * f + ae::q20_12_t{1};
     }
-    case EaseMode::InBack:
+    case EaseMode::IN_BACK:
     {
         // s ≈ 1.70158 → raw 1.70158 * 4096 ≈ 6970
         const ae::q20_12_t s = ae::q20_12_t::from_raw_value(6970);
         return t * t * ((s + ae::q20_12_t{1}) * t - s);
     }
-    case EaseMode::OutBack:
+    case EaseMode::OUT_BACK:
     {
         const ae::q20_12_t s = ae::q20_12_t::from_raw_value(6970);
         const ae::q20_12_t f = t - ae::q20_12_t{1};
         return f * f * ((s + ae::q20_12_t{1}) * f + s) + ae::q20_12_t{1};
     }
-    case EaseMode::Linear:
+    case EaseMode::LINEAR:
     default:
         return t;
     }

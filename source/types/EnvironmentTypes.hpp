@@ -1,3 +1,9 @@
+/**
+ * @file    EnvironmentTypes.hpp
+ * @brief   Defines 3D environment model and billboard data types.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #pragma once
 
 #include "types/ndsTypes.hpp"

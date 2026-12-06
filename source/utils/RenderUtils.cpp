@@ -1,3 +1,9 @@
+/**
+ * @file    RenderUtils.cpp
+ * @brief   Implements Nintendo DS 2D/3D hardware rendering helpers.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #include "RenderUtils.hpp"
 #include "core/logger.hpp"
 #include <nds.h>
@@ -8,7 +14,7 @@ namespace aegis::render
 namespace
 {
 constexpr int32_t ONE_Q12 = 1 << 12;
-const ae::q20_12_t DEGREE_MODIFIER = ae::q20_12_t{1 << 15} / ae::q20_12_t{360};
+constexpr ae::q20_12_t DEGREE_MODIFIER = ae::q20_12_t::from_raw_value(372827); // (1 << 15) / 360
 int activeTexture = -1;
 } // namespace
 

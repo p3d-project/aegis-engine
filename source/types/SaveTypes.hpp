@@ -1,3 +1,9 @@
+/**
+ * @file    SaveTypes.hpp
+ * @brief   Defines save file version and header structures.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #pragma once
 
 #include <cstdint>

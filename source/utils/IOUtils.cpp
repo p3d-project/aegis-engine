@@ -1,5 +1,12 @@
+/**
+ * @file    IOUtils.cpp
+ * @brief   Implements FAT filesystem and asset loading utilities.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #include "IOUtils.hpp"
 #include "core/logger.hpp"
+#include <cstdint>
 
 namespace aegis::io
 {
@@ -19,7 +26,7 @@ const std::string& getBasePath()
 }
 
 // TODO: update to not use malloc/free
-void* loadToRAM(const std::string& filePath, u32* outSize)
+void* loadToRAM(const std::string& filePath, uint32_t* outSize)
 {
     // open file
     std::string path = basePath + filePath;
@@ -35,7 +42,7 @@ void* loadToRAM(const std::string& filePath, u32* outSize)
 
     // get file size
     fseek(file, 0, SEEK_END);
-    u32 size = ftell(file);
+    uint32_t size = ftell(file);
     // return to beginning of file
     rewind(file);
 
@@ -115,7 +122,7 @@ void* openFile(const std::string& filePath)
 
     //get file size
     fseek(file, 0, SEEK_END);
-    u32 size = ftell(file);
+    uint32_t size = ftell(file);
     rewind(file);
 
     if (size == 0)
@@ -139,7 +146,7 @@ void* openFile(const std::string& filePath)
 }
 
 // TODO: update to not use malloc/free
-void* openFile(const std::string& filePath, u32& size)
+void* openFile(const std::string& filePath, uint32_t& size)
 {
     std::string path = basePath + filePath;
     FILE* file = fopen(path.c_str(), "rb");
@@ -174,7 +181,7 @@ void* openFile(const std::string& filePath, u32& size)
 
 FileBuffer openFileBuffer(const std::string& filePath)
 {
-    u32 size = 0;
+    uint32_t size = 0;
     return FileBuffer(openFile(filePath, size), size);
 }
 } // namespace aegis::io

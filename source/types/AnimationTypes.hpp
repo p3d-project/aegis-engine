@@ -1,4 +1,11 @@
+/**
+ * @file    AnimationTypes.hpp
+ * @brief   Defines skeletal model and animation data structures.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #pragma once
+#include <cstdint>
 
 #include <nds.h>
 #include <vector>
@@ -42,15 +49,15 @@ enum class CharacterAnimOption
 struct Keyframe
 {
     int time;
-    s16 rotX, rotY, rotZ;
-    s16 posX, posY, posZ;
+    int16_t rotX, rotY, rotZ;
+    int16_t posX, posY, posZ;
 };
 
 struct SubList
 {
     int texSlot;
-    std::vector<u32> displayList;
-    u32 displayListSize;
+    std::vector<uint32_t> displayList;
+    uint32_t displayListSize;
 };
 
 struct AnimTrack

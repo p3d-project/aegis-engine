@@ -1,3 +1,9 @@
+/**
+ * @file    RenderTypes.hpp
+ * @brief   Defines 3D rendering configuration and RGBA color types.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #pragma once
 
 #include "types/ndsTypes.hpp"
@@ -44,7 +50,7 @@ struct View3DConfig
     int clearPolyID = 0;
 
     int fov = 55;
-    ae::q20_12_t aspect = ae::q20_12_t{256} / ae::q20_12_t{192};
+    ae::q20_12_t aspect = ae::q20_12_t::from_raw_value(5461); // 256 / 192 (4:3)
     /// @brief Defines how close the cmaera can see.
     ae::q20_12_t nearPlane = ae::q20_12_t{0.1};
     /// @brief Defines how far the camera can see.

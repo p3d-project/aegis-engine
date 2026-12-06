@@ -42,7 +42,7 @@ TEST(MigrationSmokeTest, SaveTypesVersionEqualityAndHeader)
 TEST(MigrationSmokeTest, CameraTypesDefaultsAndPath)
 {
     CameraConfig cfg{};
-    EXPECT_EQ(cfg.mode, CameraMode::Follow);
+    EXPECT_EQ(cfg.mode, CameraMode::FOLLOW);
     EXPECT_FALSE(cfg.isRotationLocked);
 
     CameraPath path{};
@@ -78,8 +78,8 @@ TEST(MigrationSmokeTest, UIWidgetStructsAndListSelection)
     UITouchArea touch{100, 40, {}};
     EXPECT_EQ(touch.width, 100);
 
-    UIMenuContainer menu{"Pause", true, {}};
-    EXPECT_TRUE(menu.active);
+    UINameEntry nameEntry{};
+    EXPECT_TRUE(nameEntry.active);
 }
 
 TEST(MigrationSmokeTest, FlatBuffersScenePopulatesTypedEntitiesAndContext)

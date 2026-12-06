@@ -1,6 +1,7 @@
 /**
  * @file geometry.h
  * @brief Holds geometry structures & operations
+  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
 #pragma once

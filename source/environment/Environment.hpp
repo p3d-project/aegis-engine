@@ -1,5 +1,12 @@
+/**
+ * @file    Environment.hpp
+ * @brief   Declares the 3D environment geometry and billboard renderer.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #pragma once
 #include <array>
+#include <cstdint>
 #include <nds.h>
 
 #include "environmentTypes_generated.h"
@@ -115,7 +122,7 @@ class Environment
     const EnvironmentDbEntry* dbEntry;
     const Types::EnvironmentConfig* fbConfig;
 
-    u32* displayLists[MAX_ENVIRONMENT_TEXTURES];
-    u32 dlSizes[MAX_ENVIRONMENT_TEXTURES];
+    uint32_t* displayLists[MAX_ENVIRONMENT_TEXTURES];
+    uint32_t dlSizes[MAX_ENVIRONMENT_TEXTURES];
     int textureIDs[MAX_ENVIRONMENT_TEXTURES];
 };

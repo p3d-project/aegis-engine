@@ -104,13 +104,6 @@ table UIListDef {
   unselected_prefix:string;
 }
 
-table UIKeyboardDef {
-  bg_path:string;
-  shift_bg_path:string;
-  caps_bg_path:string;
-  max_length:int32 = 12;
-}
-
 table UINameEntryDef {
   bg_widget_id:string;
   touch_sfx_id:int32 = -1;
@@ -134,11 +127,6 @@ table UITouchAreaDef {
   touch_sfx_id:int32 = -1;
 }
 
-table UIMenuContainerDef {
-  title:string;
-  active:bool = true;
-}
-
 union UIWidgetKind {
   UIEmptyDef,
   UIButtonDef,
@@ -150,8 +138,6 @@ union UIWidgetKind {
   UIListDef,
   UIProgressBarDef,
   UITouchAreaDef,
-  UIMenuContainerDef,
-  UIKeyboardDef,
   UISpriteGroupDef,
   UINameEntryDef
 }

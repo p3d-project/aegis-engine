@@ -1,3 +1,9 @@
+/**
+ * @file    AudioTypes.hpp
+ * @brief   Defines QOA audio player and sound effect data types.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #pragma once
 #include <cstdint>
 #include <cstdio>

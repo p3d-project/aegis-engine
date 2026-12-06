@@ -1,6 +1,13 @@
+/**
+ * @file    Environment.cpp
+ * @brief   Implements 3D room environment geometry and billboard rendering.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #include "Environment.hpp"
 #include "core/logger.hpp"
 #include "utils/IOUtils.hpp"
+#include <cstdint>
 #include <math.h>
 #include <nds.h>
 #include <stdio.h>
@@ -63,8 +70,8 @@ bool Environment::load(const EnvironmentDbEntry* entry,
         return false;
     }
 
-    u32 groupCount = 0;
-    if (fread(&groupCount, sizeof(u32), 1, file) != 1)
+    uint32_t groupCount = 0;
+    if (fread(&groupCount, sizeof(uint32_t), 1, file) != 1)
     {
         logMessage(LogSeverity::ERROR, "Failed to read groupCount from: " + fullBinaryPath);
         fclose(file);
@@ -72,7 +79,7 @@ bool Environment::load(const EnvironmentDbEntry* entry,
         return false;
     }
 
-    if (groupCount > (u32)entry->textureCount)
+    if (groupCount > (uint32_t)entry->textureCount)
     {
         logMessage(LogSeverity::ERROR, "groupCount exceeds entry->textureCount in: " + fullBinaryPath);
         fclose(file);
@@ -81,9 +88,9 @@ bool Environment::load(const EnvironmentDbEntry* entry,
     }
 
     // Display list load
-    for (u32 i = 0; i < groupCount; i++)
+    for (uint32_t i = 0; i < groupCount; i++)
     {
-        if (fread(&dlSizes[i], sizeof(u32), 1, file) != 1)
+        if (fread(&dlSizes[i], sizeof(uint32_t), 1, file) != 1)
         {
             logMessage(LogSeverity::ERROR, "Failed to read display list size in: " + fullBinaryPath);
             fclose(file);
@@ -95,7 +102,7 @@ bool Environment::load(const EnvironmentDbEntry* entry,
 
         if (dlSizes[i] > 0)
         {
-            displayLists[i] = (u32*)malloc((dlSizes[i] + 1) * sizeof(u32));
+            displayLists[i] = (uint32_t*)malloc((dlSizes[i] + 1) * sizeof(uint32_t));
 
             if (!displayLists[i])
             {
@@ -107,7 +114,7 @@ bool Environment::load(const EnvironmentDbEntry* entry,
 
             displayLists[i][0] = dlSizes[i];
 
-            if (fread(&displayLists[i][1], sizeof(u32), dlSizes[i], file) != dlSizes[i])
+            if (fread(&displayLists[i][1], sizeof(uint32_t), dlSizes[i], file) != dlSizes[i])
             {
                 fclose(file);
                 cleanup();
@@ -185,8 +192,8 @@ bool Environment::load(const Types::EnvironmentConfig* config,
         return false;
     }
 
-    u32 groupCount = 0;
-    if (fread(&groupCount, sizeof(u32), 1, file) != 1 || groupCount > static_cast<u32>(textureCount))
+    uint32_t groupCount = 0;
+    if (fread(&groupCount, sizeof(uint32_t), 1, file) != 1 || groupCount > static_cast<uint32_t>(textureCount))
     {
         logMessage(LogSeverity::ERROR, "Invalid groupCount in: " + fullBinaryPath);
         fclose(file);
@@ -194,9 +201,9 @@ bool Environment::load(const Types::EnvironmentConfig* config,
         return false;
     }
 
-    for (u32 i = 0; i < groupCount; i++)
+    for (uint32_t i = 0; i < groupCount; i++)
     {
-        if (fread(&dlSizes[i], sizeof(u32), 1, file) != 1)
+        if (fread(&dlSizes[i], sizeof(uint32_t), 1, file) != 1)
         {
             logMessage(LogSeverity::ERROR, "Failed to read display list size in: " + fullBinaryPath);
             fclose(file);
@@ -208,7 +215,7 @@ bool Environment::load(const Types::EnvironmentConfig* config,
 
         if (dlSizes[i] > 0)
         {
-            displayLists[i] = (u32*)malloc((dlSizes[i] + 1) * sizeof(u32));
+            displayLists[i] = (uint32_t*)malloc((dlSizes[i] + 1) * sizeof(uint32_t));
             if (!displayLists[i])
             {
                 logMessage(LogSeverity::ERROR, "Failed to allocate memory for environment display list");
@@ -218,7 +225,7 @@ bool Environment::load(const Types::EnvironmentConfig* config,
             }
 
             displayLists[i][0] = dlSizes[i];
-            if (fread(&displayLists[i][1], sizeof(u32), dlSizes[i], file) != dlSizes[i])
+            if (fread(&displayLists[i][1], sizeof(uint32_t), dlSizes[i], file) != dlSizes[i])
             {
                 fclose(file);
                 cleanup();

@@ -16,9 +16,10 @@ namespace TextLayout
 {
 inline void applyStyle(Font& font, unsigned char flags, bool& bold, bool& italic, bool& underline)
 {
-    bold = flags != TextInstruction::Reset && (flags & TextInstruction::StyleBold) && font.boldLoaded;
-    italic = flags != TextInstruction::Reset && (flags & TextInstruction::StyleItalic);
-    underline = flags != TextInstruction::Reset && (flags & TextInstruction::StyleUnderline);
+    const bool isReset = (flags == static_cast<unsigned char>(TextInstruction::RESET));
+    bold = !isReset && ((flags & static_cast<unsigned char>(TextInstruction::STYLE_BOLD)) != 0) && font.boldLoaded;
+    italic = !isReset && ((flags & static_cast<unsigned char>(TextInstruction::STYLE_ITALIC)) != 0);
+    underline = !isReset && ((flags & static_cast<unsigned char>(TextInstruction::STYLE_UNDERLINE)) != 0);
 }
 
 // Measure visible pixels, not trailing letter spacing or embedded instruction bytes.
@@ -44,7 +45,7 @@ inline int wordWidth(const Text& text, std::size_t position)
             }
             const auto instruction = static_cast<unsigned char>(text.content[position++]);
             const auto argument = static_cast<unsigned char>(text.content[position++]);
-            if (instruction == TextInstruction::StyleChange)
+            if (instruction == static_cast<unsigned char>(TextInstruction::STYLE_CHANGE))
             {
                 applyStyle(*text.font, argument, bold, italic, underline);
             }

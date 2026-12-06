@@ -1,3 +1,9 @@
+/**
+ * @file    timer.cpp
+ * @brief   Implements VBlank-driven fixed-point countdown timers.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #include "timer.hpp"
 #include "logger.hpp"
 #include "utils/MathUtils.hpp"

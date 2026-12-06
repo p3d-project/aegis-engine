@@ -2,6 +2,7 @@
  * @file    ndsTypes.hpp
  * @brief   Fixed point for NDS, types matching those used
  *          by libnds. Use q20_12_t for standard usage.
+  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
 #pragma once

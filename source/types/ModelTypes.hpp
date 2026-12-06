@@ -1,3 +1,9 @@
+/**
+ * @file    ModelTypes.hpp
+ * @brief   Defines 3D MDL3 model mesh and texture structures.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #pragma once
 
 #include <etl/vector.h>

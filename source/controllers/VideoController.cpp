@@ -1,7 +1,14 @@
+/**
+ * @file    VideoController.cpp
+ * @brief   Implements multiplexed .vid video and QOA audio playback.
+ * @author  Taha Rashid (TheBossT910 / thebosst)
+ */
+
 #include "VideoController.hpp"
 #include "core/logger.hpp"
 #include "systems/AudioSystem.hpp"
 #include "utils/IOUtils.hpp"
+#include <cstdint>
 #include <malloc.h>
 #include <maxmod9.h>
 #include <nds.h>
@@ -199,8 +206,8 @@ struct VideoAudio
     // Playback position in samples (what is audible, not just decoded).
     uint32_t clock() const
     {
-        s32 latency = (s32)streamSamples + (VIDEO_SYNC_OFFSET_MS * (s32)rate) / 1000;
-        s32 played = (s32)(contentSamples + freeRunSamples) - latency;
+        int32_t latency = (int32_t)streamSamples + (VIDEO_SYNC_OFFSET_MS * (int32_t)rate) / 1000;
+        int32_t played = (int32_t)(contentSamples + freeRunSamples) - latency;
         return played > 0 ? (uint32_t)played : 0;
     }
 
@@ -323,9 +330,9 @@ int VideoController::clockFrame() const
 {
     if (aud)
     {
-        return (int)(((u64)aud->clock() * (uint32_t)fpsInt) / aud->rate);
+        return (int)(((uint64_t)aud->clock() * (uint32_t)fpsInt) / aud->rate);
     }
-    return (int)(((u64)silentVblanks * (uint32_t)fpsInt) / 60);
+    return (int)(((uint64_t)silentVblanks * (uint32_t)fpsInt) / 60);
 }
 
 void VideoController::init(std::string iFileName, ae::q20_12_t iFps, entt::registry* audioRegistry)
@@ -566,7 +573,7 @@ VideoPlaybackState VideoController::update()
     if (aud && aud->failed())
     {
         stopInternalAudio();
-        silentVblanks = (uint32_t)(((u64)currentFrame * 60) / (uint32_t)fpsInt);
+        silentVblanks = (uint32_t)(((uint64_t)currentFrame * 60) / (uint32_t)fpsInt);
     }
 
     if (!aud)
@@ -587,7 +594,7 @@ VideoPlaybackState VideoController::update()
 
     if (fileEOF && framesAvailable == 0)
     {
-        return VideoPlaybackState::Finished;
+        return VideoPlaybackState::FINISHED;
     }
 
     // Display first, so SD reads never delay a due frame.
@@ -614,7 +621,7 @@ VideoPlaybackState VideoController::update()
         pumpAudio();
     }
 
-    return VideoPlaybackState::Playing;
+    return VideoPlaybackState::PLAYING;
 }
 
 void VideoController::cleanup()

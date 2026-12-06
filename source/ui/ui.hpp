@@ -1,10 +1,11 @@
 /**
  * @file    ui.hpp
- * @brief   Defines UIWidget, UIWidgetTree, UIContext, and data-driven UI lifecycle
+ * @brief   Defines UIWidget, UIWidgetTree, UIContext, and data-driven UI lifecycle.
  * @author  Taha Rashid (TheBossT910 / thebosst)
- **/
+ */
 
 #pragma once
+
 #include "types/types.hpp"
 #include "types/uiTypes.hpp"
 #include "uiAnimation/UIAnimator.hpp"
@@ -12,11 +13,12 @@
 #include <array>
 #include <cstdint>
 #include <entt/entt.hpp>
+#include <etl/array.h>
 #include <etl/span.h>
+#include <etl/string.h>
 #include <etl/variant.h>
 #include <etl/vector.h>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #ifdef __NDS__
@@ -24,6 +26,9 @@
 class GraphicsComponent;
 class TextComponent;
 #endif
+
+inline constexpr std::size_t maxLoadedUIScreens = 8;
+inline constexpr std::size_t maxUIAffineTransforms = 8;
 
 using UIWidgetData = etl::variant<UIEmpty,
                                   UIButton,
@@ -35,23 +40,38 @@ using UIWidgetData = etl::variant<UIEmpty,
                                   UIList,
                                   UIProgressBar,
                                   UITouchArea,
-                                  UIMenuContainer,
-                                  UIKeyboard,
                                   UISpriteGroup,
                                   UINameEntry>;
 
 /**
- * @brief Base UI widget class
+ * @brief Base UI widget node storing position, visibility, variant payload, and child pointers.
  */
 class UIWidget
 {
   public:
+    /**
+     * @brief Constructs a UIWidget with position, variant payload, and optional identifier.
+     * @param x Horizontal screen position in pixels.
+     * @param y Vertical screen position in pixels.
+     * @param data Variant payload describing widget type and state.
+     * @param id Optional lookup identifier within its owning UIWidgetTree.
+     */
     UIWidget(int x, int y, UIWidgetData data, std::string id = "")
         : x_(x), y_(y), id_(std::move(id)), data_(std::move(data))
     {
     }
 
+    /**
+     * @brief Attaches a child widget to this widget's draw hierarchy.
+     * @param child Child widget reference (owned by the same UIWidgetTree).
+     * @return Reference to this widget for chaining.
+     */
     UIWidget& addChild(UIWidget& child);
+
+    /**
+     * @brief Draws this widget and recursively draws visible children.
+     * @param registry Active EnTT registry.
+     */
     void draw(entt::registry& registry);
 
     int x() const
@@ -122,35 +142,40 @@ class UIWidget
     void onDraw(entt::registry& registry, UIList& widget);
     void onDraw(entt::registry& registry, UIProgressBar& widget);
     void onDraw(entt::registry& registry, UITouchArea& widget);
-    void onDraw(entt::registry& registry, UIMenuContainer& widget);
-    void onDraw(entt::registry& registry, UIKeyboard& widget);
     void onDraw(entt::registry& registry, UISpriteGroup& widget);
     void onDraw(entt::registry& registry, UINameEntry& widget);
 };
 
 /**
- * @brief Owns a UI's widgets in-place, keeps a pointer to its root widget, and drives UI animations.
+ * @brief Owns a UI screen's widgets in-place, keeps a root pointer, and drives UI animations.
  */
 struct UIWidgetTree
 {
-    etl::vector<UIWidget, maxUIWidgets> widgets_;
-    UIWidget* root_ = nullptr;
-    UIAnimator animator_;
+    etl::vector<UIWidget, maxUIWidgets> widgets_; ///< In-place widget storage.
+    UIWidget* root_ = nullptr;                    ///< Root node pointer.
+    UIAnimator animator_;                         ///< Per-screen UIAnimator instance.
 
+    /**
+     * @brief Finds a widget inside this tree by string identifier.
+     * @param widgetId Identifier to search for.
+     * @return Pointer to matching UIWidget, or nullptr if not found.
+     */
     UIWidget* findById(const std::string& widgetId);
 };
 
 /**
- * @brief A single data-driven UI screen loaded into UIContext.
+ * @brief A single data-driven UI screen slot stored in UIContext.
  */
 struct LoadedUIScreen
 {
-    std::vector<std::uint8_t> buffer;
-    UIWidgetTree tree;
-    bool visible = false;
-    bool active = false;
-    bool clearTextOnHide = true;
-    std::vector<UISpriteTransform> affineTransforms;
+    bool inUse = false;                                                     ///< True when this slot holds a screen.
+    etl::string<32> name;                                                   ///< Screen lookup name.
+    std::vector<uint8_t> buffer;                                            ///< Load-time FlatBuffers backing buffer.
+    UIWidgetTree tree;                                                      ///< Widget hierarchy and animator.
+    bool visible = false;                                                   ///< Whether currently rendered.
+    bool active = false;                                                    ///< Whether currently receiving input.
+    bool clearTextOnHide = true;                                            ///< Whether hiding clears sub text.
+    etl::vector<UISpriteTransform, maxUIAffineTransforms> affineTransforms; ///< Screen affine matrices (slots 1..N).
 };
 
 /**
@@ -158,65 +183,160 @@ struct LoadedUIScreen
  */
 struct UIContext
 {
-    std::unordered_map<std::string, LoadedUIScreen> screens;
-    std::vector<std::string> pendingShow;
-    std::vector<std::string> pendingHide;
+    etl::array<LoadedUIScreen, maxLoadedUIScreens> screens;       ///< Fixed-capacity screen slots (stable addresses).
+    etl::vector<etl::string<32>, maxLoadedUIScreens> pendingShow; ///< Deferred show queue applied at VBlank.
+    etl::vector<etl::string<32>, maxLoadedUIScreens> pendingHide; ///< Deferred hide queue applied at VBlank.
 
-    std::uint32_t keysDown = 0;
-    std::uint32_t keysHeld = 0;
-    std::uint32_t keysConsumed = 0;
-    std::uint32_t frameCount = 0;
-    ae::q20_12_t dt = ae::q20_12_t{0};
+    uint32_t keysDown = 0;             ///< Newly pressed keys this frame.
+    uint32_t keysHeld = 0;             ///< Currently held keys this frame.
+    uint32_t keysConsumed = 0;         ///< Key bits consumed by UI widgets this frame.
+    uint32_t frameCount = 0;           ///< Monotonic UI frame counter.
+    ae::q20_12_t dt = ae::q20_12_t{0}; ///< Fixed-point frame delta time in seconds.
 
-    std::array<int, 2> bgMain = {-1, -1};
-    std::array<int, 3> bgSub = {-1, -1, -1};
-    UIWidgetTree* activeDrawingTree = nullptr;
-    LoadedUIScreen* activeDrawingScreen = nullptr;
+    std::array<int, 2> bgMain = {-1, -1};          ///< Main screen BG handles.
+    std::array<int, 3> bgSub = {-1, -1, -1};       ///< Sub screen BG handles.
+    UIWidgetTree* activeDrawingTree = nullptr;     ///< Tree currently being drawn.
+    LoadedUIScreen* activeDrawingScreen = nullptr; ///< Screen currently being drawn.
 
 #ifdef __NDS__
-    OamState* oamMainPtr = nullptr;
-    OamState* oamSubPtr = nullptr;
-    GraphicsComponent* graphics = nullptr;
-    TextComponent* textMain = nullptr;
-    TextComponent* textSub = nullptr;
-    TextComponent* textSubAlt = nullptr;
-    TextComponent* textSubOptions = nullptr;
-    uint16_t* textSubVideoBuffer = nullptr;
-    int nextOamIndexMain = 0;
-    int nextOamIndexSub = 0;
+    OamState* oamMainPtr = nullptr;          ///< Main screen OAM state pointer.
+    OamState* oamSubPtr = nullptr;           ///< Sub screen OAM state pointer.
+    GraphicsComponent* graphics = nullptr;   ///< Shared graphics loader component.
+    TextComponent* textMain = nullptr;       ///< Main screen primary text component.
+    TextComponent* textSub = nullptr;        ///< Sub screen primary text component (ui_role 2).
+    TextComponent* textSubAlt = nullptr;     ///< Sub screen alternate text component (ui_role 3).
+    TextComponent* textSubOptions = nullptr; ///< Sub screen options text component (ui_role 4).
+    uint16_t* textSubVideoBuffer = nullptr;  ///< Sub screen 8bpp text bitmap pointer.
+    int nextOamIndexMain = 0;                ///< Next free main OAM slot index.
+    int nextOamIndexSub = 0;                 ///< Next free sub OAM slot index.
 #endif
 };
 
-// Legacy enum-keyed UI helpers (retained for standalone demo compatibility)
-void loadUI(UIScreenId id);
-void unloadUI(UIScreenId id);
-void renderUI(entt::registry& registry, UIScreenId id);
-void updateUI(UIScreenId id, ae::q20_12_t dt);
-
-// Data-driven FlatBuffers UI screen lifecycle (ECS pattern: state in registry.ctx())
+/**
+ * @brief Retrieves or creates the UIContext stored in registry.ctx().
+ * @param registry Active EnTT registry.
+ * @return Reference to the UIContext instance.
+ */
 UIContext& getOrCreateUIContext(entt::registry& registry);
+
+/**
+ * @brief Loads a UI screen from an in-memory FlatBuffers UIScreenDef table.
+ * @param registry Active EnTT registry.
+ * @param screenName Logical name used to reference the screen.
+ * @param def Pointer to the verified FlatBuffers UIScreenDef root.
+ * @return True if the screen built a valid root widget.
+ */
 bool loadUIScreenFromDef(entt::registry& registry, const std::string& screenName, const Types::UIScreenDef* def);
+
+/**
+ * @brief Loads and verifies a compiled FlatBuffers UI screen binary from disk.
+ * @param registry Active EnTT registry.
+ * @param screenName Logical name used to reference the screen.
+ * @param binPath Full path to the compiled .bin screen file.
+ * @return True if loaded and verified successfully.
+ */
 bool loadUIScreen(entt::registry& registry, const std::string& screenName, const std::string& binPath);
+
+/**
+ * @brief Unloads a single UI screen and releases its hardware VRAM and RAM resources.
+ * @param registry Active EnTT registry.
+ * @param screenName Logical name of the screen to unload.
+ */
 void unloadUIScreen(entt::registry& registry, const std::string& screenName);
+
+/**
+ * @brief Unloads all loaded UI screens and resets OAM allocation counters.
+ * @param registry Active EnTT registry.
+ */
 void unloadAllUIScreens(entt::registry& registry);
+
+/**
+ * @brief Shows a loaded UI screen (immediately or deferred to the next uiSystem tick).
+ * @param registry Active EnTT registry.
+ * @param screenName Logical name of the screen to show.
+ * @param deferred If true, queues the transition for the next uiSystem call.
+ */
 void showUIScreen(entt::registry& registry, const std::string& screenName, bool deferred = false);
+
+/**
+ * @brief Hides a loaded UI screen and disables its hardware BGs and OAM sprites.
+ * @param registry Active EnTT registry.
+ * @param screenName Logical name of the screen to hide.
+ * @param deferred If true, queues the transition for the next uiSystem call.
+ */
 void hideUIScreen(entt::registry& registry, const std::string& screenName, bool deferred = false);
+
+/**
+ * @brief Finds a widget by screen name and widget ID.
+ * @param registry Active EnTT registry.
+ * @param screenName Logical name of the loaded screen.
+ * @param widgetId Identifier of the widget to locate.
+ * @return Pointer to the UIWidget, or nullptr if not found.
+ */
 UIWidget* findUIWidget(entt::registry& registry, const std::string& screenName, const std::string& widgetId);
+
+/**
+ * @brief Returns the UIWidgetTree for a loaded screen.
+ * @param registry Active EnTT registry.
+ * @param screenName Logical name of the loaded screen.
+ * @return Pointer to the UIWidgetTree, or nullptr if not loaded.
+ */
 UIWidgetTree* getUIScreenTree(entt::registry& registry, const std::string& screenName);
 
-// Input consumption & hardware UI helpers
-void consumeUIKeys(entt::registry& registry, std::uint32_t keyMask);
+/**
+ * @brief Marks key bits as consumed so downstream systems ignore them this frame.
+ * @param registry Active EnTT registry.
+ * @param keyMask Bitmask of NDS key flags to consume.
+ */
+void consumeUIKeys(entt::registry& registry, uint32_t keyMask);
+
+/**
+ * @brief Clears the sub or main screen text bitmap buffer.
+ * @param registry Active EnTT registry.
+ * @param subScreen True to clear sub screen text, false for main screen.
+ */
 void clearUIText(entt::registry& registry, bool subScreen = true);
+
+/**
+ * @brief Triggers a timed, skippable alert message on a UIList widget.
+ * @param list Target UIList widget.
+ * @param message Alert text to display.
+ * @param durationFrames Alert duration in frames (default 120 = 2 seconds at 60fps).
+ */
 void showUIListAlert(UIList& list, etl::string_view message, int durationFrames = 120);
+
+/**
+ * @brief Switches all palette-copying UISprites on a screen to primary (0) or alternate (1) palette.
+ * @param registry Active EnTT registry.
+ * @param screenName Logical name of the loaded screen.
+ * @param paletteVariant Palette index (0 = primary, 1 = alternate).
+ */
 void setUIScreenSpritePalette(entt::registry& registry, const std::string& screenName, int paletteVariant);
+
+/**
+ * @brief Replaces the sprite items in a UISpriteGroup widget and optionally plays a focus shake.
+ * @param registry Active EnTT registry.
+ * @param screenName Logical name of the loaded screen.
+ * @param widgetId Identifier of the UISpriteGroup widget.
+ * @param items Span of sprite group items to load.
+ * @param animateFocus If true, plays a horizontal focus-shake animation.
+ */
 void setUISpriteGroupItems(entt::registry& registry,
                            const std::string& screenName,
                            const std::string& widgetId,
                            etl::span<const UISpriteGroupItem> items,
                            bool animateFocus = true);
+
+/**
+ * @brief Clears all sprites and VRAM slots belonging to a UISpriteGroup widget.
+ * @param registry Active EnTT registry.
+ * @param screenName Logical name of the loaded screen.
+ * @param widgetId Identifier of the UISpriteGroup widget.
+ */
 void clearUISpriteGroup(entt::registry& registry, const std::string& screenName, const std::string& widgetId);
 
 /**
  * @brief ECS UI system: applies deferred VBlank screen switches, ticks UIAnimators, and draws visible screens.
+ * @param registry Active EnTT registry.
  */
 void uiSystem(entt::registry& registry);

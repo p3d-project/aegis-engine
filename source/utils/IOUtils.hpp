@@ -8,6 +8,7 @@
 
 #pragma once
 #include "core/logger.hpp"
+#include <cstdint>
 #include <cstdlib>
 #include <nds.h>
 #include <string>
@@ -33,7 +34,7 @@ class FileBuffer
      * @param data Heap-allocated file data owned by this object.
      * @param size Size of @p data in bytes.
      */
-    FileBuffer(void* data, u32 size) : data(data), size(size)
+    FileBuffer(void* data, uint32_t size) : data(data), size(size)
     {
     }
 
@@ -96,7 +97,7 @@ class FileBuffer
      * @brief Gets the file data length.
      * @return Size of the file data in bytes.
      */
-    u32 length() const
+    uint32_t length() const
     {
         return size;
     }
@@ -116,7 +117,7 @@ class FileBuffer
 
   private:
     void* data = nullptr;
-    u32 size = 0;
+    uint32_t size = 0;
 };
 
 namespace aegis::io
@@ -218,7 +219,7 @@ bool writeFile(T* data, std::string filePath)
      * @param outSize Optional. Receives the loaded size in bytes (0 on failure).
      * @return Pointer to the loaded data, or nullptr on failure.
      */
-void* loadToRAM(const std::string& filePath, u32* outSize);
+void* loadToRAM(const std::string& filePath, uint32_t* outSize);
 
 /**
      * @brief Releases a buffer previously returned by loadToRAM().
@@ -240,7 +241,7 @@ void* openFile(const std::string& path);
      * @return Pointer to the contents of the file, or nullptr if opening failed.
      * @note This function is useful when you need to know the size of the file being opened.
      */
-void* openFile(const std::string& path, u32& size);
+void* openFile(const std::string& path, uint32_t& size);
 
 FileBuffer openFileBuffer(const std::string& path);
 

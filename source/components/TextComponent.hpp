@@ -50,7 +50,7 @@ class TextComponent
      * @param xBoundary An optional limit to the right side of a textbox, for when text is only supposed to take up an area of the screen.
      * @see drawText
      */
-    void drawText(const std::string& text, int x, int y, int color = TextColor::White, int xBoundary = 256);
+    void drawText(const std::string& text, int x, int y, TextColor color = TextColor::WHITE, int xBoundary = 256);
 
     /**
      * @brief A wrapper for appearText in TextSystem. Simulates text typing effect.
@@ -67,7 +67,7 @@ class TextComponent
     void appearText(const std::string& text,
                     int x,
                     int y,
-                    int color = TextColor::White,
+                    TextColor color = TextColor::WHITE,
                     int maxX = 256,
                     int maxY = 0,
                     bool hyphenate = false);
