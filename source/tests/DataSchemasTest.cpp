@@ -4,6 +4,7 @@
 #include "utils/FlatBufferLoader.hpp"
 
 #include <cstdio>
+#include <filesystem>
 #include <gtest/gtest.h>
 
 TEST(DataSchemasTest, ModelMetaKeyLookupRoundTrip)
@@ -25,8 +26,8 @@ TEST(DataSchemasTest, ModelMetaKeyLookupRoundTrip)
                                        fbb.CreateVectorOfSortedTables(&clips));
     fbb.Finish(meta);
 
-    const char* tmpPath = "/tmp/aegis_test_model_meta.bin";
-    FILE* f = std::fopen(tmpPath, "wb");
+    const std::string tmpPath = (std::filesystem::temp_directory_path() / "aegis_test_model_meta.bin").generic_string();
+    FILE* f = std::fopen(tmpPath.c_str(), "wb");
     ASSERT_NE(f, nullptr);
     ASSERT_EQ(std::fwrite(fbb.GetBufferPointer(), 1, fbb.GetSize(), f), fbb.GetSize());
     std::fclose(f);
@@ -47,7 +48,7 @@ TEST(DataSchemasTest, ModelMetaKeyLookupRoundTrip)
     EXPECT_EQ(walkClip->index(), 2);
     EXPECT_EQ(loaded->clips()->LookupByKey("missing"), nullptr);
 
-    std::remove(tmpPath);
+    std::remove(tmpPath.c_str());
 }
 
 TEST(DataSchemasTest, DialogueGraphKeyLookupRoundTrip)

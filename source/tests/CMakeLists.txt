@@ -1,11 +1,11 @@
 add_executable(aegis_engine_test
-    ExampleTest.cpp
     MigrationSmokeTest.cpp
     TextLayoutTest.cpp
     DataSchemasTest.cpp
     UIScreenTest.cpp
     UIWidgetsTest.cpp
     SceneRuntimeTest.cpp
+    HalAndIoTest.cpp
 )
 
 target_compile_definitions(aegis_engine_test PRIVATE

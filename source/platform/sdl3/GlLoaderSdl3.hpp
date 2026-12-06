@@ -1,24 +1,15 @@
 /**
  * @file    GlLoaderSdl3.hpp
- * @brief   Cross-platform OpenGL 3.3 Core / GLES 3.0 / WebGL 2.0 header and SDL3 runtime loader.
+ * @brief   Cross-platform OpenGL 3.3 Core / WebGL 2.0 header and SDL3 runtime loader.
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
 #pragma once
 
-#ifdef __APPLE__
-#include <TargetConditionals.h>
-#endif
-
-#if defined(__EMSCRIPTEN__) || defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
+#if defined(__EMSCRIPTEN__)
 
 #define AE_USE_GLES3 1
-#define AE_USE_OPENGL 1
-#if defined(__APPLE__) && TARGET_OS_IPHONE
-#include <OpenGLES/ES3/gl.h>
-#else
 #include <GLES3/gl3.h>
-#endif
 
 namespace aegis::hal::sdl3
 {
@@ -31,7 +22,6 @@ inline bool loadGlFunctions()
 #elif defined(__APPLE__)
 
 #define AE_USE_GLES3 0
-#define AE_USE_OPENGL 1
 #include <OpenGL/gl3.h>
 
 namespace aegis::hal::sdl3
@@ -45,7 +35,6 @@ inline bool loadGlFunctions()
 #else
 
 #define AE_USE_GLES3 0
-#define AE_USE_OPENGL 1
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN

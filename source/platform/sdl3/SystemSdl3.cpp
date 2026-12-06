@@ -1,6 +1,6 @@
 /**
  * @file    SystemSdl3.cpp
- * @brief   Multi-platform SDL3 implementation of aegis::hal::System (Desktop, Web, 3DS, Android, iOS).
+ * @brief   Multi-platform SDL3 implementation of aegis::hal::System (Desktop PC & Web).
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
@@ -23,8 +23,9 @@ namespace
 {
 SDL_Window* gWindow = nullptr;
 SDL_GLContext gGlContext = nullptr;
-GLuint gDefaultFramebuffer = 0;
 GLuint gPresentProgram = 0;
+GLint gPresentTopTexLoc = -1;
+GLint gPresentBotTexLoc = -1;
 GLuint gPresentVao = 0;
 GLuint gPresentVbo = 0;
 GLuint gScreenTextures[2] = {0, 0};
@@ -38,33 +39,12 @@ int gWindowW = sdl3::kScreenWidth * 2;
 int gWindowH = sdl3::kScreenHeight * 4;
 
 #if AE_USE_GLES3
-constexpr const char* kPresentVertSrc = R"(#version 300 es
-precision highp float;
-layout(location = 0) in vec2 aPos;
-layout(location = 1) in vec2 aUv;
-out vec2 vUv;
-void main() {
-    gl_Position = vec4(aPos, 0.0, 1.0);
-    vUv = aUv;
-}
-)";
-
-constexpr const char* kPresentFragSrc = R"(#version 300 es
-precision highp float;
-in vec2 vUv;
-out vec4 fragColor;
-uniform sampler2D uTopTex;
-uniform sampler2D uBotTex;
-void main() {
-    if (vUv.y < 0.5) {
-        fragColor = texture(uTopTex, vec2(vUv.x, vUv.y * 2.0));
-    } else {
-        fragColor = texture(uBotTex, vec2(vUv.x, (vUv.y - 0.5) * 2.0));
-    }
-}
-)";
+#define AE_SHADER_HEADER "#version 300 es\nprecision highp float;\n"
 #else
-constexpr const char* kPresentVertSrc = R"(#version 330 core
+#define AE_SHADER_HEADER "#version 330 core\n"
+#endif
+
+constexpr const char* kPresentVertSrc = AE_SHADER_HEADER R"(
 layout(location = 0) in vec2 aPos;
 layout(location = 1) in vec2 aUv;
 out vec2 vUv;
@@ -74,7 +54,7 @@ void main() {
 }
 )";
 
-constexpr const char* kPresentFragSrc = R"(#version 330 core
+constexpr const char* kPresentFragSrc = AE_SHADER_HEADER R"(
 in vec2 vUv;
 out vec4 fragColor;
 uniform sampler2D uTopTex;
@@ -87,7 +67,8 @@ void main() {
     }
 }
 )";
-#endif
+
+#undef AE_SHADER_HEADER
 
 GLuint compileShader(GLenum type, const char* src)
 {
@@ -115,6 +96,8 @@ void initPresentPipeline()
     glLinkProgram(gPresentProgram);
     glDeleteShader(vs);
     glDeleteShader(fs);
+    gPresentTopTexLoc = glGetUniformLocation(gPresentProgram, "uTopTex");
+    gPresentBotTexLoc = glGetUniformLocation(gPresentProgram, "uBotTex");
 
     glGenVertexArrays(1, &gPresentVao);
     glGenBuffers(1, &gPresentVbo);
@@ -196,18 +179,6 @@ std::string resolveDataPath(int argc, char* argv[])
             return fs::canonical(bundleData).generic_string() + "/";
         }
     }
-
-#ifdef __ANDROID__
-    if (const char* internalPath = SDL_GetAndroidInternalStoragePath())
-    {
-        std::string p = fs::path(internalPath).generic_string();
-        if (!p.empty() && p.back() != '/')
-        {
-            p.push_back('/');
-        }
-        return p + "data/";
-    }
-#endif
 
     const char* candidates[] = {
         "./data",
@@ -322,11 +293,7 @@ bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
 #endif
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 
-#if defined(__APPLE__) && TARGET_OS_IPHONE
-    const SDL_WindowFlags winFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-#else
     const SDL_WindowFlags winFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-#endif
     gWindow = SDL_CreateWindow("Persona 3 Dual (Aegis Engine SDL3)", gWindowW, gWindowH, winFlags);
     if (gWindow == nullptr)
     {
@@ -343,13 +310,9 @@ bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
 
     if (!sdl3::loadGlFunctions())
     {
-        std::fprintf(stderr, "[SystemSdl3] OpenGL/GLES3 functions unavailable.\n");
+        std::fprintf(stderr, "[SystemSdl3] OpenGL/WebGL2 functions unavailable.\n");
         return false;
     }
-
-    GLint boundFbo = 0;
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &boundFbo);
-    gDefaultFramebuffer = static_cast<GLuint>(boundFbo);
 
     SDL_GL_SetSwapInterval(1);
     initPresentPipeline();
@@ -476,13 +439,7 @@ void endFrame()
     int drawableH = gWindowH;
     SDL_GetWindowSizeInPixels(gWindow, &drawableW, &drawableH);
 
-#if defined(__APPLE__) && TARGET_OS_IPHONE
-    const GLuint targetFbo = static_cast<GLuint>(SDL_GetNumberProperty(
-        SDL_GetWindowProperties(gWindow), SDL_PROP_WINDOW_UIKIT_OPENGL_FRAMEBUFFER_NUMBER, gDefaultFramebuffer));
-    glBindFramebuffer(GL_FRAMEBUFFER, targetFbo);
-#else
-    glBindFramebuffer(GL_FRAMEBUFFER, gDefaultFramebuffer);
-#endif
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, drawableW, drawableH);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
@@ -507,26 +464,18 @@ void endFrame()
     glBindTexture(GL_TEXTURE_2D, gScreenTextures[0]);
     glTexSubImage2D(
         GL_TEXTURE_2D, 0, 0, 0, sdl3::kScreenWidth, sdl3::kScreenHeight, GL_RGBA, GL_UNSIGNED_BYTE, gScreenRgba[0]);
-    glUniform1i(glGetUniformLocation(gPresentProgram, "uTopTex"), 0);
+    glUniform1i(gPresentTopTexLoc, 0);
 
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, gScreenTextures[1]);
     glTexSubImage2D(
         GL_TEXTURE_2D, 0, 0, 0, sdl3::kScreenWidth, sdl3::kScreenHeight, GL_RGBA, GL_UNSIGNED_BYTE, gScreenRgba[1]);
-    glUniform1i(glGetUniformLocation(gPresentProgram, "uBotTex"), 1);
+    glUniform1i(gPresentBotTexLoc, 1);
 
     glBindVertexArray(gPresentVao);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     glBindVertexArray(0);
 
-#if defined(__APPLE__) && TARGET_OS_IPHONE
-    const GLuint targetRb = static_cast<GLuint>(
-        SDL_GetNumberProperty(SDL_GetWindowProperties(gWindow), SDL_PROP_WINDOW_UIKIT_OPENGL_RENDERBUFFER_NUMBER, 0));
-    if (targetRb != 0)
-    {
-        glBindRenderbuffer(GL_RENDERBUFFER, targetRb);
-    }
-#endif
     SDL_GL_SwapWindow(gWindow);
 }
 

@@ -63,7 +63,7 @@ void SDLCALL sdlMusicStreamCallback(void*, SDL_AudioStream* stream, int addition
         }
         const uint32_t bytesPerFrame = static_cast<uint32_t>(sizeof(int16_t)) * gStreamChannels;
         const uint32_t minFrames = (static_cast<uint32_t>(additionalAmount) + bytesPerFrame - 1u) / bytesPerFrame;
-        // Pre-buffer at least 2048 frames (~64ms @ 32kHz) into SDL_AudioStream to prevent AAudio/emulator underruns.
+        // Pre-buffer at least 2048 frames (~64ms @ 32kHz) into SDL_AudioStream to prevent underruns.
         const uint32_t framesToPull = std::max<uint32_t>(minFrames, 2048u);
         const size_t sampleCount = static_cast<size_t>(framesToPull) * gStreamChannels;
         gMusicScratch.assign(sampleCount, 0);
@@ -97,6 +97,8 @@ void SDLCALL sdlSfxStreamCallback(void*, SDL_AudioStream* stream, int additional
                 const size_t outFrames = totalSamples / 2u;
                 const size_t srcFrames = wav.samples.size() / wav.channels;
                 const int32_t vol = gActiveSfx.volume;
+                const int32_t panRight = gActiveSfx.panning;
+                const int32_t panLeft = 255 - panRight;
                 for (size_t i = 0; i < outFrames; ++i)
                 {
                     if (gActiveSfx.posFrames >= srcFrames)
@@ -115,8 +117,8 @@ void SDLCALL sdlSfxStreamCallback(void*, SDL_AudioStream* stream, int additional
                         left = wav.samples[gActiveSfx.posFrames * 2];
                         right = wav.samples[gActiveSfx.posFrames * 2 + 1];
                     }
-                    gSfxScratch[i * 2] = static_cast<int16_t>((left * vol) >> 8);
-                    gSfxScratch[i * 2 + 1] = static_cast<int16_t>((right * vol) >> 8);
+                    gSfxScratch[i * 2] = static_cast<int16_t>(((left * vol) >> 8) * panLeft >> 7);
+                    gSfxScratch[i * 2 + 1] = static_cast<int16_t>(((right * vol) >> 8) * panRight >> 7);
                     ++gActiveSfx.posFrames;
                 }
             }
@@ -177,9 +179,6 @@ bool initAudio(const void*)
 {
     scanSfxDirectory();
 
-#ifdef __ANDROID__
-    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "2048");
-#endif
     gAudioDevice = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
     if (gAudioDevice == 0)
     {

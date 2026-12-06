@@ -76,7 +76,7 @@ uint32_t keysHeld();
 TouchPoint readTouch();
 
 /**
- * @brief Injects synthetic input state for host unit tests (no-op on NDS/SDL2).
+ * @brief Injects synthetic input state for host unit tests (no-op on NDS/SDL3).
  * @param downMask Synthetic keysDown bitmask.
  * @param heldMask Synthetic keysHeld bitmask.
  * @param touch Synthetic TouchPoint state.

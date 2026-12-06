@@ -182,9 +182,34 @@ void handleInputEvent(const SDL_Event& event, int windowW, int windowH)
         gLiveHeld &= ~mapKeycode(event.key.key);
         break;
     case SDL_EVENT_GAMEPAD_ADDED:
-        if (SDL_Gamepad* pad = SDL_OpenGamepad(event.gdevice.which))
+    {
+        bool alreadyOpen = false;
+        for (SDL_Gamepad* existing : gGamepads)
         {
-            gGamepads.push_back(pad);
+            if (SDL_GetGamepadID(existing) == event.gdevice.which)
+            {
+                alreadyOpen = true;
+                break;
+            }
+        }
+        if (!alreadyOpen)
+        {
+            if (SDL_Gamepad* pad = SDL_OpenGamepad(event.gdevice.which))
+            {
+                gGamepads.push_back(pad);
+            }
+        }
+        break;
+    }
+    case SDL_EVENT_GAMEPAD_REMOVED:
+        for (auto it = gGamepads.begin(); it != gGamepads.end(); ++it)
+        {
+            if (SDL_GetGamepadID(*it) == event.gdevice.which)
+            {
+                SDL_CloseGamepad(*it);
+                gGamepads.erase(it);
+                break;
+            }
         }
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:

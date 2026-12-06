@@ -6,14 +6,8 @@
 
 #pragma once
 
-#ifdef __APPLE__
-#include <TargetConditionals.h>
-#endif
-
-#if !defined(__ANDROID__) && !(defined(__APPLE__) && TARGET_OS_IPHONE)
 #ifndef SDL_MAIN_HANDLED
 #define SDL_MAIN_HANDLED
-#endif
 #endif
 
 #ifdef _WIN32

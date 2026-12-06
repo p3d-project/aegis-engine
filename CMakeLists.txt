@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.22)
+cmake_minimum_required(VERSION 3.28)
 project(aegis_engine LANGUAGES C CXX)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -17,30 +17,10 @@ if("${AE_PLATFORM}" STREQUAL "")
     endif()
 endif()
 string(TOUPPER "${AE_PLATFORM}" AE_PLATFORM_UPPER)
-if(AE_PLATFORM_UPPER STREQUAL "SDL2")
-    message(WARNING "AE_PLATFORM=SDL2 is deprecated; using AE_PLATFORM=SDL3.")
-    set(AE_PLATFORM_UPPER "SDL3")
-endif()
 
 # ---- Dependencies ----
-if(CMAKE_VERSION VERSION_LESS 3.28)
-    add_library(EnTT INTERFACE)
-    add_library(EnTT::EnTT ALIAS EnTT)
-    target_include_directories(EnTT SYSTEM INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/libs/entt/src")
-else()
-    add_subdirectory(libs/entt EXCLUDE_FROM_ALL)
-endif()
-if(CMAKE_VERSION VERSION_LESS 3.23)
-    add_library(p3d_qoa INTERFACE)
-    add_library(p3d::qoa ALIAS p3d_qoa)
-    target_include_directories(p3d_qoa SYSTEM INTERFACE
-        "${CMAKE_CURRENT_SOURCE_DIR}/libs/p3d-qoa"
-        "${CMAKE_CURRENT_SOURCE_DIR}/libs/p3d-qoa/include"
-        "${CMAKE_CURRENT_SOURCE_DIR}/libs/p3d-qoa/source"
-    )
-else()
-    add_subdirectory(libs/p3d-qoa EXCLUDE_FROM_ALL)
-endif()
+add_subdirectory(libs/entt EXCLUDE_FROM_ALL)
+add_subdirectory(libs/p3d-qoa EXCLUDE_FROM_ALL)
 
 # ---- Host flatc ----
 # flatc always runs on the build machine, so build it separately from the
@@ -51,14 +31,9 @@ if(CMAKE_HOST_WIN32)
 else()
     set(_AE_HOST_EXE_SUFFIX "")
 endif()
-if(CMAKE_GENERATOR STREQUAL "Xcode")
-    set(_AE_FLATC_GENERATOR "Unix Makefiles")
-    set(_AE_FLATC_PATH "${CMAKE_CURRENT_BINARY_DIR}/host-flatc/flatc${_AE_HOST_EXE_SUFFIX}")
-elseif(CMAKE_CONFIGURATION_TYPES)
-    set(_AE_FLATC_GENERATOR "${CMAKE_GENERATOR}")
+if(CMAKE_CONFIGURATION_TYPES)
     set(_AE_FLATC_PATH "${CMAKE_CURRENT_BINARY_DIR}/host-flatc/Release/flatc${_AE_HOST_EXE_SUFFIX}")
 else()
-    set(_AE_FLATC_GENERATOR "${CMAKE_GENERATOR}")
     set(_AE_FLATC_PATH "${CMAKE_CURRENT_BINARY_DIR}/host-flatc/flatc${_AE_HOST_EXE_SUFFIX}")
 endif()
 set(AE_FLATC "${_AE_FLATC_PATH}" CACHE INTERNAL "Path to host-built flatc")
@@ -75,33 +50,14 @@ endif()
 if(CMAKE_MAKE_PROGRAM)
     list(APPEND _AE_FLATC_CMAKE_ARGS "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}")
 endif()
-if(CMAKE_GENERATOR STREQUAL "Xcode")
-    ExternalProject_Add(host_flatc
-        SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs/flatbuffers"
-        BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/host-flatc"
-        CONFIGURE_COMMAND /usr/bin/env -u SDKROOT -u IPHONEOS_DEPLOYMENT_TARGET -u MACOSX_DEPLOYMENT_TARGET -u ARCHS
-            "${CMAKE_COMMAND}" -G "${_AE_FLATC_GENERATOR}"
-            ${_AE_FLATC_CMAKE_ARGS}
-            -DCMAKE_SYSTEM_NAME=Darwin
-            -DCMAKE_OSX_SYSROOT=macosx
-            -DCMAKE_C_COMPILER=/usr/bin/clang
-            -DCMAKE_CXX_COMPILER=/usr/bin/clang++
-            "${CMAKE_CURRENT_SOURCE_DIR}/libs/flatbuffers"
-        BUILD_COMMAND /usr/bin/env -u SDKROOT -u IPHONEOS_DEPLOYMENT_TARGET -u MACOSX_DEPLOYMENT_TARGET -u ARCHS
-            "${CMAKE_COMMAND}" --build <BINARY_DIR> --target flatc --parallel
-        INSTALL_COMMAND ""
-        BUILD_BYPRODUCTS "${AE_FLATC}"
-    )
-else()
-    ExternalProject_Add(host_flatc
-        SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs/flatbuffers"
-        BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/host-flatc"
-        CMAKE_ARGS ${_AE_FLATC_CMAKE_ARGS}
-        BUILD_COMMAND "${CMAKE_COMMAND}" --build <BINARY_DIR> --config Release --target flatc
-        INSTALL_COMMAND ""
-        BUILD_BYPRODUCTS "${AE_FLATC}"
-    )
-endif()
+ExternalProject_Add(host_flatc
+    SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs/flatbuffers"
+    BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/host-flatc"
+    CMAKE_ARGS ${_AE_FLATC_CMAKE_ARGS}
+    BUILD_COMMAND "${CMAKE_COMMAND}" --build <BINARY_DIR> --config Release --target flatc
+    INSTALL_COMMAND ""
+    BUILD_BYPRODUCTS "${AE_FLATC}"
+)
 
 # ---- FlatBuffers: schema headers + NitroFS binaries ----
 set(FB_SRC_DIR  "${CMAKE_CURRENT_SOURCE_DIR}/source/flatbuffers")
@@ -142,7 +98,7 @@ foreach(schema IN LISTS FB_SCHEMAS)
 endforeach()
 add_custom_target(aegis_flatbuffers_gen DEPENDS ${FB_OUTPUTS})
 
-# ---- Engine static library (portable across NDS, NULL, and SDL2) ----
+# ---- Engine static library (portable across NDS, NULL, and SDL3) ----
 add_library(aegis_engine_lib STATIC
     source/Scene.cpp
     source/core/Keyboard.cpp
@@ -188,6 +144,7 @@ target_link_libraries(aegis_engine_lib PUBLIC EnTT::EnTT p3d::qoa)
 # ---- Platform HAL backend selection ----
 if(AE_PLATFORM_UPPER STREQUAL "NDS")
     target_compile_options(aegis_engine_lib PUBLIC
+        -Wno-psabi
         $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>
     )
     target_sources(aegis_engine_lib PRIVATE
@@ -221,40 +178,6 @@ elseif(AE_PLATFORM_UPPER STREQUAL "NULL")
         source/platform/null/Display2DNull.cpp
         source/platform/null/Renderer3DNull.cpp
     )
-elseif(AE_PLATFORM_UPPER STREQUAL "3DS")
-    find_program(AE_PICASSO_EXE NAMES picasso HINTS "$ENV{DEVKITPRO}/tools/bin" /opt/devkitpro/tools/bin REQUIRED)
-    find_package(Python3 COMPONENTS Interpreter REQUIRED)
-
-    set(_AE_3DS_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/aegis_3ds_gen")
-    file(MAKE_DIRECTORY "${_AE_3DS_GEN_DIR}")
-    set(_AE_3DS_PICA "${CMAKE_CURRENT_SOURCE_DIR}/source/platform/3ds/aegis_3d.v.pica")
-    set(_AE_3DS_SHBIN "${_AE_3DS_GEN_DIR}/aegis_3d.shbin")
-    set(_AE_3DS_SHBIN_H "${_AE_3DS_GEN_DIR}/aegis_3d_shbin.h")
-
-    add_custom_command(
-        OUTPUT "${_AE_3DS_SHBIN}" "${_AE_3DS_SHBIN_H}"
-        COMMAND "${AE_PICASSO_EXE}" -o "${_AE_3DS_SHBIN}" "${_AE_3DS_PICA}"
-        COMMAND "${Python3_EXECUTABLE}" -c
-            "import pathlib,sys; b=pathlib.Path(sys.argv[1]).read_bytes(); pathlib.Path(sys.argv[2]).write_text('#pragma once\\n#include <cstdint>\\nalignas(4) static constexpr uint8_t aegis_3d_shbin[] = {' + ','.join(str(x) for x in b) + '};\\nstatic constexpr uint32_t aegis_3d_shbin_size = ' + str(len(b)) + 'u;\\n')"
-            "${_AE_3DS_SHBIN}" "${_AE_3DS_SHBIN_H}"
-        DEPENDS "${_AE_3DS_PICA}"
-        COMMENT "Assembling PICA200 vertex shader aegis_3d.v.pica"
-        VERBATIM
-    )
-    add_custom_target(aegis_3ds_shaders DEPENDS "${_AE_3DS_SHBIN_H}")
-    add_dependencies(aegis_engine_lib aegis_3ds_shaders)
-
-    target_include_directories(aegis_engine_lib PRIVATE "${_AE_3DS_GEN_DIR}")
-    target_sources(aegis_engine_lib PRIVATE
-        source/platform/3ds/System3ds.cpp
-        source/platform/3ds/Input3ds.cpp
-        source/platform/3ds/Audio3ds.cpp
-        source/platform/3ds/Display2D3ds.cpp
-        source/platform/3ds/Renderer3D3ds.cpp
-    )
-    target_compile_definitions(aegis_engine_lib PUBLIC __3DS__=1)
-    target_compile_options(aegis_engine_lib PUBLIC -Wno-psabi)
-    target_link_libraries(aegis_engine_lib PUBLIC citro3d ctru m)
 elseif(AE_PLATFORM_UPPER STREQUAL "SDL3")
     if(NOT CMAKE_CROSSCOMPILING OR DEFINED SDL3_DIR)
         find_package(SDL3 QUIET)
@@ -294,20 +217,6 @@ elseif(AE_PLATFORM_UPPER STREQUAL "SDL3")
 
     if(EMSCRIPTEN)
         target_link_options(aegis_engine_lib PUBLIC -sUSE_WEBGL2=1 -sFULL_ES3=1)
-    elseif(ANDROID)
-        target_link_libraries(aegis_engine_lib PUBLIC GLESv3 EGL android log)
-    elseif(IOS)
-        target_link_libraries(aegis_engine_lib PUBLIC
-            "-framework OpenGLES"
-            "-framework UIKit"
-            "-framework AudioToolbox"
-            "-framework CoreAudio"
-            "-framework AVFoundation"
-            "-framework GameController"
-            "-framework CoreMotion"
-            "-framework QuartzCore"
-        )
-        target_compile_definitions(aegis_engine_lib PRIVATE GLES_SILENCE_DEPRECATION=1)
     else()
         find_package(OpenGL REQUIRED)
         target_link_libraries(aegis_engine_lib PUBLIC OpenGL::GL)
@@ -323,7 +232,7 @@ elseif(AE_PLATFORM_UPPER STREQUAL "SDL3")
         endif()
     endif()
 else()
-    message(FATAL_ERROR "Unsupported AE_PLATFORM='${AE_PLATFORM}'. Expected NDS, 3DS, NULL, or SDL3.")
+    message(FATAL_ERROR "Unsupported AE_PLATFORM='${AE_PLATFORM}'. Expected NDS, NULL, or SDL3.")
 endif()
 
 # ---- Host tests ----

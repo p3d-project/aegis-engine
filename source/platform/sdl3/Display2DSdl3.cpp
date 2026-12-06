@@ -1,6 +1,6 @@
 /**
  * @file    Display2DSdl3.cpp
- * @brief   Native PC (SDL3 software NDS 2D compositor) implementation of aegis::hal::Display2D.
+ * @brief   PC/Web (SDL3 software NDS 2D compositor) implementation of aegis::hal::Display2D.
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
@@ -623,73 +623,6 @@ void compositeScreen2D(int screenIndex, uint32_t* outRgba, const uint32_t* bg0Pi
     applyBrightness(scr.brightness, outRgba);
 }
 } // namespace sdl3
-
-SpriteDims resolveSpriteDims(int w, int h, int fallbackSquare)
-{
-    if (w <= 0 || h <= 0)
-    {
-        w = fallbackSquare;
-        h = fallbackSquare;
-    }
-    if (w == 8 && h == 8)
-    {
-        return SpriteDims::S_8X8;
-    }
-    if (w == 16 && h == 8)
-    {
-        return SpriteDims::S_16X8;
-    }
-    if (w == 8 && h == 16)
-    {
-        return SpriteDims::S_8X16;
-    }
-    if (w == 16 && h == 16)
-    {
-        return SpriteDims::S_16X16;
-    }
-    if (w == 32 && h == 16)
-    {
-        return SpriteDims::S_32X16;
-    }
-    if (w == 16 && h == 32)
-    {
-        return SpriteDims::S_16X32;
-    }
-    if (w == 32 && h == 32)
-    {
-        return SpriteDims::S_32X32;
-    }
-    if (w == 64 && h == 32)
-    {
-        return SpriteDims::S_64X32;
-    }
-    if (w == 32 && h == 64)
-    {
-        return SpriteDims::S_32X64;
-    }
-    if (w == 64 && h == 64)
-    {
-        return SpriteDims::S_64X64;
-    }
-    return SpriteDims::S_32X32;
-}
-
-SpriteDims resolveSpriteDimsFromNdsSize(int ndsSizeEnum)
-{
-    switch (ndsSizeEnum)
-    {
-    case static_cast<int>(Nds::SpriteSizeMode_Size_8x8):
-        return SpriteDims::S_8X8;
-    case static_cast<int>(Nds::SpriteSizeMode_Size_16x16):
-        return SpriteDims::S_16X16;
-    case static_cast<int>(Nds::SpriteSizeMode_Size_32x32):
-        return SpriteDims::S_32X32;
-    case static_cast<int>(Nds::SpriteSizeMode_Size_64x64):
-        return SpriteDims::S_64X64;
-    default:
-        return SpriteDims::S_32X32;
-    }
-}
 
 void configureSceneGraphics(const Scenes::GraphicsData* gfx, int outBgHandles[8])
 {

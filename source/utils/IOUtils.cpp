@@ -30,7 +30,7 @@ void* loadToRAM(const std::string& filePath, uint32_t* outSize)
 {
     // open file
     std::string path = basePath + filePath;
-    FILE* file = fopen(filePath.c_str(), "rb");
+    FILE* file = fopen(path.c_str(), "rb");
     if (!file)
     {
         if (outSize)
@@ -113,36 +113,8 @@ std::string getAssetFilePath(const std::string& path, const char* suffix)
 // TODO: update to not use malloc/free
 void* openFile(const std::string& filePath)
 {
-    std::string path = basePath + filePath;
-    FILE* file = fopen(path.c_str(), "rb");
-    if (!file)
-    {
-        return nullptr;
-    }
-
-    //get file size
-    fseek(file, 0, SEEK_END);
-    uint32_t size = ftell(file);
-    rewind(file);
-
-    if (size == 0)
-    {
-        fclose(file);
-        return nullptr;
-    }
-
-    void* buffer = malloc(size);
-    if (buffer)
-    {
-        fread(buffer, 1, size, file);
-    }
-    else
-    {
-        logMessage(LogSeverity::ERROR, "malloc failed for: " + path);
-    }
-    fclose(file);
-
-    return buffer;
+    uint32_t size = 0;
+    return openFile(filePath, size);
 }
 
 // TODO: update to not use malloc/free
@@ -182,6 +154,7 @@ void* openFile(const std::string& filePath, uint32_t& size)
 FileBuffer openFileBuffer(const std::string& filePath)
 {
     uint32_t size = 0;
-    return FileBuffer(openFile(filePath, size), size);
+    void* ptr = openFile(filePath, size);
+    return FileBuffer(ptr, size);
 }
 } // namespace aegis::io

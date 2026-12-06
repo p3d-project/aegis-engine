@@ -37,7 +37,7 @@ bool uploadTexture(int& textureID, bool isRGBA, const int sizeX, const int sizeY
         return false;
     }
 
-    if (textureID != -1 && textureID != 0)
+    if (textureID >= 0)
     {
         aegis::hal::destroyTexture3D(textureID);
         textureID = -1;
@@ -98,17 +98,7 @@ void renderModelComponent(MDL3Model& model,
         aegis::hal::scale3D(scale);
     }
 
-    for (const Node& node : model.nodes)
-    {
-        for (const SubList_N& sl : node.subLists)
-        {
-            const int textureID = sl.texSlot >= 0 && static_cast<size_t>(sl.texSlot) < model.textures.size()
-                                      ? model.textures[sl.texSlot].textureID
-                                      : -1;
-            renderDisplayList(sl.displayList.get(), textureID);
-        }
-    }
-
+    renderModelComponent(model);
     aegis::hal::popMatrix3D();
 }
 
