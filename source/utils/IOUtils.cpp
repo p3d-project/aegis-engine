@@ -13,6 +13,18 @@ namespace aegis::io
 namespace
 {
 std::string basePath;
+
+FILE* openWithBasePath(const std::string& filePath, std::string& outResolvedPath)
+{
+    outResolvedPath = (!basePath.empty() && filePath.rfind(basePath, 0) != 0) ? (basePath + filePath) : filePath;
+    FILE* file = fopen(outResolvedPath.c_str(), "rb");
+    if (!file && outResolvedPath != filePath)
+    {
+        outResolvedPath = filePath;
+        file = fopen(filePath.c_str(), "rb");
+    }
+    return file;
+}
 } // namespace
 
 void setBasePath(std::string_view path)
@@ -28,9 +40,8 @@ const std::string& getBasePath()
 // TODO: update to not use malloc/free
 void* loadToRAM(const std::string& filePath, uint32_t* outSize)
 {
-    // open file
-    std::string path = basePath + filePath;
-    FILE* file = fopen(path.c_str(), "rb");
+    std::string path;
+    FILE* file = openWithBasePath(filePath, path);
     if (!file)
     {
         if (outSize)
@@ -120,8 +131,8 @@ void* openFile(const std::string& filePath)
 // TODO: update to not use malloc/free
 void* openFile(const std::string& filePath, uint32_t& size)
 {
-    std::string path = basePath + filePath;
-    FILE* file = fopen(path.c_str(), "rb");
+    std::string path;
+    FILE* file = openWithBasePath(filePath, path);
     if (!file)
     {
         return nullptr;

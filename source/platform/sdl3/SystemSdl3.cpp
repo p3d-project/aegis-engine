@@ -329,6 +329,21 @@ bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
     outDataBasePath = resolveDataPath(argc, argv);
     sdl3::setAudioDataBasePath(outDataBasePath);
     std::fprintf(stdout, "[SystemSdl3] Data base path: %s\n", outDataBasePath.c_str());
+#ifndef __EMSCRIPTEN__
+    {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        const fs::path base(outDataBasePath);
+        if (!fs::exists(base / "video" / "intro.vid", ec) || !fs::exists(base / "graphics", ec))
+        {
+            std::fprintf(stderr,
+                         "[SystemSdl3] WARNING: Compiled assets appear missing under '%s' (e.g. video/intro.vid).\n"
+                         "             Build assets first via: cmake --preset host-assets && cmake --build --preset "
+                         "build-assets\n",
+                         outDataBasePath.c_str());
+        }
+    }
+#endif
     return true;
 }
 
