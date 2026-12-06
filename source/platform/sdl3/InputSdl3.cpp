@@ -153,6 +153,7 @@ void handleInputEvent(const SDL_Event& event, int windowW, int windowH)
     switch (event.type)
     {
     case SDL_EVENT_KEY_DOWN:
+        resumeAudioOnGesture();
         if (!event.key.repeat)
         {
             gLiveHeld |= mapKeycode(event.key.key);
@@ -174,6 +175,7 @@ void handleInputEvent(const SDL_Event& event, int windowW, int windowH)
         gLiveHeld &= ~mapGamepadButton(event.gbutton.button);
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        resumeAudioOnGesture();
         if (event.button.button == SDL_BUTTON_LEFT && windowW > 0 && windowH > 0)
         {
             updateTouchNormalized(
@@ -194,8 +196,14 @@ void handleInputEvent(const SDL_Event& event, int windowW, int windowH)
         }
         break;
     case SDL_EVENT_FINGER_DOWN:
+        resumeAudioOnGesture();
+        [[fallthrough]];
     case SDL_EVENT_FINGER_MOTION:
+#ifdef __3DS__
+        updateTouchNormalized(event.tfinger.x, 0.5f + event.tfinger.y * 0.5f, true);
+#else
         updateTouchNormalized(event.tfinger.x, event.tfinger.y, true);
+#endif
         break;
     case SDL_EVENT_FINGER_UP:
     case SDL_EVENT_FINGER_CANCELED:

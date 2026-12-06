@@ -157,10 +157,12 @@ target_compile_definitions(aegis_engine_lib PUBLIC
 )
 target_include_directories(aegis_engine_lib PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/source"
+    "${FB_HDR_DIR}"
+)
+target_include_directories(aegis_engine_lib SYSTEM PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/libs/etl/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/libs/fpm/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/libs/flatbuffers/include"
-    "${FB_HDR_DIR}"
 )
 target_link_libraries(aegis_engine_lib PUBLIC EnTT::EnTT p3d::qoa)
 

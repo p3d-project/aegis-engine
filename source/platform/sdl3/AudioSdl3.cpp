@@ -33,6 +33,7 @@ struct ActiveSfx
     uint8_t panning = 128;
 };
 
+SDL_AudioDeviceID gAudioDevice = 0;
 SDL_AudioStream* gMusicStream = nullptr;
 SDL_AudioStream* gSfxStream = nullptr;
 AudioStreamCallback gStreamCb = nullptr;
@@ -155,22 +156,43 @@ void setAudioDataBasePath(const std::string& basePath)
 {
     gDataBasePath = basePath;
 }
+
+void resumeAudioOnGesture()
+{
+    if (gAudioDevice != 0)
+    {
+        SDL_ResumeAudioDevice(gAudioDevice);
+    }
+}
 } // namespace sdl3
 
 bool initAudio(const void*)
 {
     scanSfxDirectory();
 
-    SDL_AudioSpec spec{};
-    spec.freq = 22050;
-    spec.format = SDL_AUDIO_S16;
-    spec.channels = 2;
+    SDL_AudioSpec devSpec{};
+    devSpec.freq = 44100;
+    devSpec.format = SDL_AUDIO_S16;
+    devSpec.channels = 2;
 
-    gSfxStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, sdlSfxStreamCallback, nullptr);
+    gAudioDevice = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &devSpec);
+    if (gAudioDevice == 0)
+    {
+        return true;
+    }
+
+    SDL_AudioSpec sfxSpec{};
+    sfxSpec.freq = 22050;
+    sfxSpec.format = SDL_AUDIO_S16;
+    sfxSpec.channels = 2;
+
+    gSfxStream = SDL_CreateAudioStream(&sfxSpec, &devSpec);
     if (gSfxStream != nullptr)
     {
-        SDL_ResumeAudioStreamDevice(gSfxStream);
+        SDL_SetAudioStreamGetCallback(gSfxStream, sdlSfxStreamCallback, nullptr);
+        SDL_BindAudioStream(gAudioDevice, gSfxStream);
     }
+    SDL_ResumeAudioDevice(gAudioDevice);
     return true;
 }
 
@@ -179,8 +201,14 @@ void shutdownAudio()
     closeAudioStream();
     if (gSfxStream != nullptr)
     {
+        SDL_UnbindAudioStream(gSfxStream);
         SDL_DestroyAudioStream(gSfxStream);
         gSfxStream = nullptr;
+    }
+    if (gAudioDevice != 0)
+    {
+        SDL_CloseAudioDevice(gAudioDevice);
+        gAudioDevice = 0;
     }
     gLoadedSfx.clear();
     gSfxPaths.clear();
@@ -189,7 +217,7 @@ void shutdownAudio()
 bool openAudioStream(uint32_t sampleRate, uint8_t channels, uint32_t, AudioStreamCallback callback, void* userData)
 {
     closeAudioStream();
-    if (callback == nullptr || sampleRate == 0 || (channels != 1 && channels != 2))
+    if (callback == nullptr || sampleRate == 0 || (channels != 1 && channels != 2) || gAudioDevice == 0)
     {
         return false;
     }
@@ -202,17 +230,27 @@ bool openAudioStream(uint32_t sampleRate, uint8_t channels, uint32_t, AudioStrea
         gStreamPaused = false;
     }
 
-    SDL_AudioSpec spec{};
-    spec.freq = static_cast<int>(sampleRate);
-    spec.format = SDL_AUDIO_S16;
-    spec.channels = channels;
+    SDL_AudioSpec srcSpec{};
+    srcSpec.freq = static_cast<int>(sampleRate);
+    srcSpec.format = SDL_AUDIO_S16;
+    srcSpec.channels = channels;
 
-    gMusicStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, sdlMusicStreamCallback, nullptr);
+    SDL_AudioSpec devSpec{};
+    SDL_GetAudioDeviceFormat(gAudioDevice, &devSpec, nullptr);
+
+    gMusicStream = SDL_CreateAudioStream(&srcSpec, &devSpec);
     if (gMusicStream == nullptr)
     {
         return false;
     }
-    SDL_ResumeAudioStreamDevice(gMusicStream);
+    SDL_SetAudioStreamGetCallback(gMusicStream, sdlMusicStreamCallback, nullptr);
+    if (!SDL_BindAudioStream(gAudioDevice, gMusicStream))
+    {
+        SDL_DestroyAudioStream(gMusicStream);
+        gMusicStream = nullptr;
+        return false;
+    }
+    SDL_ResumeAudioDevice(gAudioDevice);
     return true;
 }
 
@@ -225,19 +263,15 @@ void pauseAudioStream()
 {
     std::lock_guard<std::mutex> lock(gAudioMutex);
     gStreamPaused = true;
-    if (gMusicStream != nullptr)
-    {
-        SDL_PauseAudioStreamDevice(gMusicStream);
-    }
 }
 
 void resumeAudioStream()
 {
     std::lock_guard<std::mutex> lock(gAudioMutex);
     gStreamPaused = false;
-    if (gMusicStream != nullptr)
+    if (gAudioDevice != 0)
     {
-        SDL_ResumeAudioStreamDevice(gMusicStream);
+        SDL_ResumeAudioDevice(gAudioDevice);
     }
 }
 
@@ -245,6 +279,7 @@ void closeAudioStream()
 {
     if (gMusicStream != nullptr)
     {
+        SDL_UnbindAudioStream(gMusicStream);
         SDL_DestroyAudioStream(gMusicStream);
         gMusicStream = nullptr;
     }

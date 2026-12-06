@@ -6,6 +6,10 @@
 
 #pragma once
 
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
+
 #if defined(__3DS__)
 
 #define AE_USE_GLES3 0

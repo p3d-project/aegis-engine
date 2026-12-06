@@ -82,6 +82,11 @@ const uint32_t* get3DFramebufferRgba();
 void setAudioDataBasePath(const std::string& basePath);
 
 /**
+ * @brief Resumes the shared SDL3 audio playback device after a user gesture (required by WebAudio autoplay policy).
+ */
+void resumeAudioOnGesture();
+
+/**
  * @brief Initializes 3D rendering context resources after SDL3 window/GL creation.
  */
 void initRenderer3DContext();

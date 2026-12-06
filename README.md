@@ -72,7 +72,7 @@ ctest --preset host-test
 
 ### Build the SDL3 library
 
-Works natively on **Windows (MSVC/MinGW)**, **Linux**, **macOS** (`x86_64` or `arm64`), **Web (Emscripten)**, **Nintendo 3DS (`devkitARM`)**, **Android (NDK)**, and **iOS (Xcode)**. If SDL3 is not installed via your system package manager, CMake automatically fetches and builds `SDL3` statically via `FetchContent`:
+Works natively on **Windows (MSVC/MinGW)**, **Linux**, **macOS** (`x86_64` or `arm64`), **Web (Emscripten)**, **Nintendo 3DS (`devkitARM`)**, **Android (NDK)**, and **iOS (Xcode)**, as well as inside the `aegis-engine` Dev Container (`pc-debug` / `pc-release`). If SDL3 is not installed via your system package manager, CMake automatically fetches and builds `SDL3` statically via `FetchContent`:
 
 ```bash
 cmake --preset pc-debug
@@ -120,5 +120,9 @@ For the codebase, the license means:
 
 **[BlocksDS](https://blocksds.skylyrac.net/)**
 - Licensed under the zlib / MPL-2.0 / MIT licenses (see BlocksDS SDK for per-component terms)
+
+**[SDL3](https://libsdl.org/)**
+- Copyright © 1997–2026, Sam Lantinga and contributors
+- Licensed under the zlib License
 
 If you want to use the codebase in a commercial application, contact thep3dproject@gmail.com for solutions.
