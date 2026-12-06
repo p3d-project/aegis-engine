@@ -43,6 +43,19 @@
                 "AE_BUILD_NDS": "OFF",
                 "AE_BUILD_TESTS": "ON"
             }
+        },
+        {
+            "name": "pc-debug",
+            "displayName": "PC Debug (SDL2 + OpenGL 3.3)",
+            "generator": "Unix Makefiles",
+            "binaryDir": "${sourceDir}/out/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "AE_PLATFORM": "SDL2",
+                "AE_BUILD_NDS": "OFF",
+                "AE_BUILD_DEMO_ROM": "OFF",
+                "AE_BUILD_TESTS": "OFF"
+            }
         }
     ],
     "buildPresets": [
@@ -65,6 +78,11 @@
             "name": "host-test",
             "displayName": "Host tests",
             "configurePreset": "host-test"
+        },
+        {
+            "name": "pc-debug",
+            "displayName": "PC Debug (SDL2 + OpenGL 3.3)",
+            "configurePreset": "pc-debug"
         }
     ],
     "testPresets": [
