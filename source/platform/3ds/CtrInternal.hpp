@@ -8,6 +8,15 @@
 
 #include <3ds.h>
 #include <citro3d.h>
+#ifdef keysDown
+#undef keysDown
+#endif
+#ifdef keysHeld
+#undef keysHeld
+#endif
+#ifdef keysUp
+#undef keysUp
+#endif
 #include <cstdint>
 #include <string>
 

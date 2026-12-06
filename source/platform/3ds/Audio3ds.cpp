@@ -405,4 +405,12 @@ void playSfx(uint16_t sfxId, uint8_t volume, uint8_t panning)
     ndspChnWaveBufAdd(kSfxCh, &gSfxWaveBuf);
 }
 
+void stopAllSfx()
+{
+    if (gNdspReady)
+    {
+        ndspChnWaveBufClear(kSfxCh);
+    }
+}
+
 } // namespace aegis::hal
