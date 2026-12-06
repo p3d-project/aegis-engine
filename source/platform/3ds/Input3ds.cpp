@@ -21,31 +21,31 @@ uint32_t mapCtrKeys(u32 k)
 {
     uint32_t mask = 0;
     if (k & KEY_A)
-        mask |= Key::A;
+        mask |= static_cast<uint32_t>(Key::A);
     if (k & KEY_B)
-        mask |= Key::B;
+        mask |= static_cast<uint32_t>(Key::B);
     if (k & KEY_SELECT)
-        mask |= Key::SELECT;
+        mask |= static_cast<uint32_t>(Key::SELECT);
     if (k & KEY_START)
-        mask |= Key::START;
+        mask |= static_cast<uint32_t>(Key::START);
     if (k & (KEY_DRIGHT | KEY_CPAD_RIGHT))
-        mask |= Key::RIGHT;
+        mask |= static_cast<uint32_t>(Key::RIGHT);
     if (k & (KEY_DLEFT | KEY_CPAD_LEFT))
-        mask |= Key::LEFT;
+        mask |= static_cast<uint32_t>(Key::LEFT);
     if (k & (KEY_DUP | KEY_CPAD_UP))
-        mask |= Key::UP;
+        mask |= static_cast<uint32_t>(Key::UP);
     if (k & (KEY_DDOWN | KEY_CPAD_DOWN))
-        mask |= Key::DOWN;
+        mask |= static_cast<uint32_t>(Key::DOWN);
     if (k & KEY_R)
-        mask |= Key::R;
+        mask |= static_cast<uint32_t>(Key::R);
     if (k & KEY_L)
-        mask |= Key::L;
+        mask |= static_cast<uint32_t>(Key::L);
     if (k & KEY_X)
-        mask |= Key::X;
+        mask |= static_cast<uint32_t>(Key::X);
     if (k & KEY_Y)
-        mask |= Key::Y;
+        mask |= static_cast<uint32_t>(Key::Y);
     if (k & KEY_TOUCH)
-        mask |= Key::TOUCH;
+        mask |= static_cast<uint32_t>(Key::TOUCH);
     return mask;
 }
 } // namespace
@@ -65,13 +65,13 @@ void pollInput()
         constexpr int kOffY = (ctr::kBotHeight - ctr::kScreenHeight) / 2;
         const int dsX = std::clamp<int>(static_cast<int>(tp.px) - kOffX, 0, ctr::kScreenWidth - 1);
         const int dsY = std::clamp<int>(static_cast<int>(tp.py) - kOffY, 0, ctr::kScreenHeight - 1);
-        gTouch.x = static_cast<uint16_t>(dsX);
-        gTouch.y = static_cast<uint16_t>(dsY);
-        gTouch.pressed = true;
+        gTouch.px = static_cast<uint16_t>(dsX);
+        gTouch.py = static_cast<uint16_t>(dsY);
     }
     else
     {
-        gTouch.pressed = false;
+        gTouch.px = 0;
+        gTouch.py = 0;
     }
 }
 
