@@ -49,6 +49,19 @@ void fatalError(const char* message)
     std::fprintf(stderr, "FATAL: %s\n", message ? message : "unknown");
 }
 
+void runMainLoop(void (*frameCallback)(void*), void* userData)
+{
+    while (!shouldQuit())
+    {
+        beginFrame();
+        if (frameCallback != nullptr)
+        {
+            frameCallback(userData);
+        }
+        endFrame();
+    }
+}
+
 void flushDataCache(const void*, uint32_t)
 {
 }

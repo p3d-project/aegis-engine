@@ -1,13 +1,19 @@
 /**
- * @file    Sdl2Internal.hpp
- * @brief   Internal bridge declarations shared across the SDL2 + OpenGL 3.3 HAL implementation.
+ * @file    Sdl3Internal.hpp
+ * @brief   Internal bridge declarations shared across the SDL3 multi-platform HAL implementation.
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
 #pragma once
 
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
+
+#if !defined(__ANDROID__) && !(defined(__APPLE__) && TARGET_OS_IPHONE)
 #ifndef SDL_MAIN_HANDLED
 #define SDL_MAIN_HANDLED
+#endif
 #endif
 
 #ifdef _WIN32
@@ -19,30 +25,40 @@
 #endif
 #endif
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include <cstdint>
 #include <string>
 
-#include "platform/sdl2/GlLoaderSdl2.hpp"
+#include "platform/sdl3/GlLoaderSdl3.hpp"
 
-namespace aegis::hal::sdl2
+namespace aegis::hal::sdl3
 {
 
 inline constexpr int kScreenWidth = 256;
 inline constexpr int kScreenHeight = 192;
 
 /**
- * @brief Forwards an SDL event to the input subsystem.
+ * @brief Initializes SDL3 gamepad subsystem hooks.
+ */
+void initInputSdl3();
+
+/**
+ * @brief Releases opened SDL3 gamepad handles.
+ */
+void shutdownInputSdl3();
+
+/**
+ * @brief Forwards an SDL3 event to the input subsystem.
  * @param event Polled SDL_Event.
- * @param windowW Current window width in pixels.
- * @param windowH Current window height in pixels.
+ * @param windowW Current window width in logical pixels.
+ * @param windowH Current window height in logical pixels.
  */
 void handleInputEvent(const SDL_Event& event, int windowW, int windowH);
 
 /**
  * @brief Composites a screen (0 = MAIN, 1 = SUB) into an RGBA8888 pixel buffer (256x192).
  * @param screenIndex 0 for MAIN (top), 1 for SUB (bottom).
- * @param outRgba Output buffer of kScreenWidth * kScreenHeight uint32_t pixels (ABGR/RGBA little-endian).
+ * @param outRgba Output buffer of kScreenWidth * kScreenHeight uint32_t pixels.
  * @param bg0Pixels3D Optional 256x192 RGBA8888 3D framebuffer pixels for MAIN BG0 (nullptr if 3D inactive).
  */
 void compositeScreen2D(int screenIndex, uint32_t* outRgba, const uint32_t* bg0Pixels3D);
@@ -60,19 +76,19 @@ bool is3DActive();
 const uint32_t* get3DFramebufferRgba();
 
 /**
- * @brief Sets the resolved base data path so AudioSdl2 can locate SFX WAV files if present.
+ * @brief Sets the resolved base data path so AudioSdl3 can locate SFX WAV files if present.
  * @param basePath Data directory path ending with '/'.
  */
 void setAudioDataBasePath(const std::string& basePath);
 
 /**
- * @brief Initializes OpenGL 3D resources once the SDL2 GL context is current.
+ * @brief Initializes 3D rendering context resources after SDL3 window/GL creation.
  */
 void initRenderer3DContext();
 
 /**
- * @brief Releases OpenGL 3D resources before destroying the SDL2 GL context.
+ * @brief Releases 3D rendering context resources prior to SDL3 teardown.
  */
 void shutdownRenderer3DContext();
 
-} // namespace aegis::hal::sdl2
+} // namespace aegis::hal::sdl3

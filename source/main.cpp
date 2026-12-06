@@ -15,6 +15,16 @@
 
 constexpr etl::string_view scenesPath = "nitro:/scenes.bin";
 
+namespace
+{
+void demoFrameTick(void* userData)
+{
+    auto* registry = static_cast<entt::registry*>(userData);
+    uiSystem(*registry);
+    sceneSystem(*registry);
+}
+} // namespace
+
 /**
  * @brief Entry point for the standalone Aegis Engine demo.
  * @param argc Command-line argument count.
@@ -34,13 +44,7 @@ int main(int argc, char* argv[])
     entt::registry registry;
     loadScene(registry, scenesPath);
 
-    while (!aegis::hal::shouldQuit())
-    {
-        aegis::hal::beginFrame();
-        uiSystem(registry);
-        sceneSystem(registry);
-        aegis::hal::endFrame();
-    }
+    aegis::hal::runMainLoop(demoFrameTick, &registry);
 
     unloadAllUIScreens(registry);
     unloadScene(registry);

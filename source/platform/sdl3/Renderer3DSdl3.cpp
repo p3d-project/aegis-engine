@@ -1,12 +1,12 @@
 /**
- * @file    Renderer3DSdl2.cpp
- * @brief   Native PC (OpenGL 3.3 Core + GX display-list decoder) implementation of aegis::hal::Renderer3D.
+ * @file    Renderer3DSdl3.cpp
+ * @brief   Multi-platform SDL3 3D renderer (OpenGL 3.3 Core / GLES 3.0 / WebGL 2.0 + 3DS software fallback).
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
 #include "hal/Renderer3D.hpp"
-#include "platform/sdl2/GxDecoderSdl2.hpp"
-#include "platform/sdl2/Sdl2Internal.hpp"
+#include "platform/sdl3/GxDecoderSdl3.hpp"
+#include "platform/sdl3/Sdl3Internal.hpp"
 #include "utils/MathUtils.hpp"
 
 #include <algorithm>
@@ -157,6 +157,21 @@ Mat4 matScale(float s)
     return r;
 }
 
+bool gContextReady = false;
+bool g3DActive = false;
+float gClearColor[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+bool gFogEnabled = false;
+float gFogColor[3] = {0.0f, 0.0f, 0.0f};
+float gFogStart = 10.0f;
+float gFogEnd = 40.0f;
+
+Mat4 gProjMatrix = matIdentity();
+std::array<Mat4, 32> gMvStack{};
+int gMvTop = 0;
+TextureHandle gBoundTex = -1;
+uint32_t gFramebufferRgba[sdl3::kScreenWidth * sdl3::kScreenHeight]{};
+
+#if AE_USE_OPENGL
 struct GlTextureSlot
 {
     GLuint glId = 0;
@@ -178,26 +193,12 @@ GLuint gDepthRb = 0;
 GLuint gShaderProg = 0;
 GLuint gBillboardVao = 0;
 GLuint gBillboardVbo = 0;
-
-bool gContextReady = false;
-bool g3DActive = false;
-float gClearColor[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-bool gFogEnabled = false;
-float gFogColor[3] = {0.0f, 0.0f, 0.0f};
-float gFogStart = 10.0f;
-float gFogEnd = 40.0f;
-
-Mat4 gProjMatrix = matIdentity();
-std::array<Mat4, 32> gMvStack{};
-int gMvTop = 0;
-TextureHandle gBoundTex = -1;
-
 std::vector<GlTextureSlot> gTextures;
-uint32_t gReadbackTmp[sdl2::kScreenWidth * sdl2::kScreenHeight]{};
-uint32_t gFramebufferRgba[sdl2::kScreenWidth * sdl2::kScreenHeight]{};
+uint32_t gReadbackTmp[sdl3::kScreenWidth * sdl3::kScreenHeight]{};
 
-constexpr const char* k3DVertSrc = R"(
-#version 330 core
+#if AE_USE_GLES3
+constexpr const char* k3DVertSrc = R"(#version 300 es
+precision highp float;
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec2 aUvTexels;
 layout(location = 2) in vec3 aColor;
@@ -219,8 +220,8 @@ void main() {
 }
 )";
 
-constexpr const char* k3DFragSrc = R"(
-#version 330 core
+constexpr const char* k3DFragSrc = R"(#version 300 es
+precision highp float;
 in vec2 vUv;
 in vec3 vColor;
 in float vViewDist;
@@ -250,6 +251,60 @@ void main() {
     fragColor = vec4(base.rgb, 1.0);
 }
 )";
+#else
+constexpr const char* k3DVertSrc = R"(#version 330 core
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec2 aUvTexels;
+layout(location = 2) in vec3 aColor;
+
+uniform mat4 uProj;
+uniform mat4 uModelView;
+uniform vec2 uTexSize;
+
+out vec2 vUv;
+out vec3 vColor;
+out float vViewDist;
+
+void main() {
+    vec4 viewPos = uModelView * vec4(aPos, 1.0);
+    gl_Position = uProj * viewPos;
+    vUv = aUvTexels / uTexSize;
+    vColor = aColor;
+    vViewDist = -viewPos.z;
+}
+)";
+
+constexpr const char* k3DFragSrc = R"(#version 330 core
+in vec2 vUv;
+in vec3 vColor;
+in float vViewDist;
+
+uniform sampler2D uTex;
+uniform int uUseTex;
+uniform int uFogEnabled;
+uniform vec3 uFogColor;
+uniform float uFogStart;
+uniform float uFogEnd;
+
+out vec4 fragColor;
+
+void main() {
+    vec4 base = vec4(vColor, 1.0);
+    if (uUseTex != 0) {
+        vec4 texel = texture(uTex, vUv);
+        if (texel.a < 0.5) {
+            discard;
+        }
+        base *= texel;
+    }
+    if (uFogEnabled != 0) {
+        float f = clamp((vViewDist - uFogStart) / max(0.001, uFogEnd - uFogStart), 0.0, 1.0);
+        base.rgb = mix(base.rgb, uFogColor, f);
+    }
+    fragColor = vec4(base.rgb, 1.0);
+}
+)";
+#endif
 
 GLuint compile3DShader(GLenum type, const char* src)
 {
@@ -262,7 +317,7 @@ GLuint compile3DShader(GLenum type, const char* src)
     {
         char logBuf[512];
         glGetShaderInfoLog(s, sizeof(logBuf), nullptr, logBuf);
-        std::fprintf(stderr, "[Renderer3DSdl2] Shader compile error: %s\n", logBuf);
+        std::fprintf(stderr, "[Renderer3DSdl3] Shader compile error: %s\n", logBuf);
     }
     return s;
 }
@@ -270,7 +325,7 @@ GLuint compile3DShader(GLenum type, const char* src)
 void begin3DPassIfNeeded()
 {
     glBindFramebuffer(GL_FRAMEBUFFER, gFbo);
-    glViewport(0, 0, sdl2::kScreenWidth, sdl2::kScreenHeight);
+    glViewport(0, 0, sdl3::kScreenWidth, sdl3::kScreenHeight);
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
     glDisable(GL_BLEND);
@@ -304,9 +359,138 @@ void bindCommonUniforms()
         glUniform2f(glGetUniformLocation(gShaderProg, "uTexSize"), 1.0f, 1.0f);
     }
 }
+#else
+struct SwTextureSlot
+{
+    std::vector<uint32_t> rgba;
+    uint16_t width = 1;
+    uint16_t height = 1;
+    bool inUse = false;
+};
+
+struct SwDisplayListMesh
+{
+    std::vector<sdl3::GxVertex> verts;
+};
+
+std::vector<SwTextureSlot> gSwTextures;
+float gDepthBuf[sdl3::kScreenWidth * sdl3::kScreenHeight]{};
+uint32_t gSwBackBuf[sdl3::kScreenWidth * sdl3::kScreenHeight]{};
+
+void swClear()
+{
+    const uint32_t r = static_cast<uint32_t>(gClearColor[0] * 255.0f);
+    const uint32_t g = static_cast<uint32_t>(gClearColor[1] * 255.0f);
+    const uint32_t b = static_cast<uint32_t>(gClearColor[2] * 255.0f);
+    const uint32_t a = static_cast<uint32_t>(gClearColor[3] * 255.0f);
+    const uint32_t clearPx = r | (g << 8) | (b << 16) | (a << 24);
+    const size_t n = static_cast<size_t>(sdl3::kScreenWidth) * static_cast<size_t>(sdl3::kScreenHeight);
+    std::fill(gSwBackBuf, gSwBackBuf + n, clearPx);
+    std::fill(gDepthBuf, gDepthBuf + n, 1.0f);
+}
+
+void swRasterizeTriangles(const sdl3::GxVertex* verts, size_t count)
+{
+    const Mat4 mvp = matMul(gProjMatrix, gMvStack[static_cast<size_t>(gMvTop)]);
+    const SwTextureSlot* tex = (gBoundTex >= 0 && static_cast<size_t>(gBoundTex) < gSwTextures.size() &&
+                                gSwTextures[static_cast<size_t>(gBoundTex)].inUse)
+                                   ? &gSwTextures[static_cast<size_t>(gBoundTex)]
+                                   : nullptr;
+
+    auto project = [&](const sdl3::GxVertex& v, float& sx, float& sy, float& sz, float& invW) -> bool
+    {
+        const float cx = mvp.m[0] * v.x + mvp.m[4] * v.y + mvp.m[8] * v.z + mvp.m[12];
+        const float cy = mvp.m[1] * v.x + mvp.m[5] * v.y + mvp.m[9] * v.z + mvp.m[13];
+        const float cz = mvp.m[2] * v.x + mvp.m[6] * v.y + mvp.m[10] * v.z + mvp.m[14];
+        const float cw = mvp.m[3] * v.x + mvp.m[7] * v.y + mvp.m[11] * v.z + mvp.m[15];
+        if (cw <= 0.01f)
+        {
+            return false;
+        }
+        invW = 1.0f / cw;
+        sx = (cx * invW * 0.5f + 0.5f) * static_cast<float>(sdl3::kScreenWidth);
+        sy = (0.5f - cy * invW * 0.5f) * static_cast<float>(sdl3::kScreenHeight);
+        sz = cz * invW * 0.5f + 0.5f;
+        return true;
+    };
+
+    for (size_t i = 0; i + 2u < count; i += 3u)
+    {
+        float x0, y0, z0, w0, x1, y1, z1, w1, x2, y2, z2, w2;
+        if (!project(verts[i], x0, y0, z0, w0) || !project(verts[i + 1], x1, y1, z1, w1) ||
+            !project(verts[i + 2], x2, y2, z2, w2))
+        {
+            continue;
+        }
+        const float area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
+        if (std::fabs(area) < 1e-4f)
+        {
+            continue;
+        }
+        const int minX = std::max(0, static_cast<int>(std::floor(std::min({x0, x1, x2}))));
+        const int maxX = std::min(sdl3::kScreenWidth - 1, static_cast<int>(std::ceil(std::max({x0, x1, x2}))));
+        const int minY = std::max(0, static_cast<int>(std::floor(std::min({y0, y1, y2}))));
+        const int maxY = std::min(sdl3::kScreenHeight - 1, static_cast<int>(std::ceil(std::max({y0, y1, y2}))));
+        const float invArea = 1.0f / area;
+
+        for (int py = minY; py <= maxY; ++py)
+        {
+            for (int px = minX; px <= maxX; ++px)
+            {
+                const float fx = static_cast<float>(px) + 0.5f;
+                const float fy = static_cast<float>(py) + 0.5f;
+                const float b0 = ((x1 - fx) * (y2 - fy) - (y1 - fy) * (x2 - fx)) * invArea;
+                const float b1 = ((x2 - fx) * (y0 - fy) - (y2 - fy) * (x0 - fx)) * invArea;
+                const float b2 = 1.0f - b0 - b1;
+                if (b0 < 0.0f || b1 < 0.0f || b2 < 0.0f)
+                {
+                    continue;
+                }
+                const float z = b0 * z0 + b1 * z1 + b2 * z2;
+                const size_t idx = static_cast<size_t>(py) * sdl3::kScreenWidth + static_cast<size_t>(px);
+                if (z < 0.0f || z >= gDepthBuf[idx])
+                {
+                    continue;
+                }
+                float cr = b0 * verts[i].r + b1 * verts[i + 1].r + b2 * verts[i + 2].r;
+                float cg = b0 * verts[i].g + b1 * verts[i + 1].g + b2 * verts[i + 2].g;
+                float cb = b0 * verts[i].b + b1 * verts[i + 1].b + b2 * verts[i + 2].b;
+                if (tex != nullptr)
+                {
+                    const float u = b0 * verts[i].u + b1 * verts[i + 1].u + b2 * verts[i + 2].u;
+                    const float v = b0 * verts[i].v + b1 * verts[i + 1].v + b2 * verts[i + 2].v;
+                    int tx = static_cast<int>(std::floor(u)) % tex->width;
+                    int ty = static_cast<int>(std::floor(v)) % tex->height;
+                    if (tx < 0)
+                    {
+                        tx += tex->width;
+                    }
+                    if (ty < 0)
+                    {
+                        ty += tex->height;
+                    }
+                    const uint32_t texel = tex->rgba[static_cast<size_t>(ty) * tex->width + static_cast<size_t>(tx)];
+                    if ((texel >> 24) < 128u)
+                    {
+                        continue;
+                    }
+                    cr *= static_cast<float>(texel & 0xFFu) / 255.0f;
+                    cg *= static_cast<float>((texel >> 8) & 0xFFu) / 255.0f;
+                    cb *= static_cast<float>((texel >> 16) & 0xFFu) / 255.0f;
+                }
+                gDepthBuf[idx] = z;
+                const uint32_t r = static_cast<uint32_t>(std::clamp(cr, 0.0f, 1.0f) * 255.0f);
+                const uint32_t g = static_cast<uint32_t>(std::clamp(cg, 0.0f, 1.0f) * 255.0f);
+                const uint32_t b = static_cast<uint32_t>(std::clamp(cb, 0.0f, 1.0f) * 255.0f);
+                gSwBackBuf[idx] = r | (g << 8) | (b << 16) | 0xFF000000u;
+            }
+        }
+    }
+}
+#endif
 } // namespace
 
-namespace sdl2
+namespace sdl3
 {
 void initRenderer3DContext()
 {
@@ -315,6 +499,7 @@ void initRenderer3DContext()
         return;
     }
 
+#if AE_USE_OPENGL
     GLuint vs = compile3DShader(GL_VERTEX_SHADER, k3DVertSrc);
     GLuint fs = compile3DShader(GL_FRAGMENT_SHADER, k3DFragSrc);
     gShaderProg = glCreateProgram();
@@ -352,6 +537,7 @@ void initRenderer3DContext()
     glEnableVertexAttribArray(2);
     glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(GxVertex), reinterpret_cast<void*>(5 * sizeof(float)));
     glBindVertexArray(0);
+#endif
 
     gContextReady = true;
 }
@@ -362,6 +548,7 @@ void shutdownRenderer3DContext()
     {
         return;
     }
+#if AE_USE_OPENGL
     for (auto& slot : gTextures)
     {
         if (slot.inUse && slot.glId != 0)
@@ -400,6 +587,9 @@ void shutdownRenderer3DContext()
         glDeleteProgram(gShaderProg);
         gShaderProg = 0;
     }
+#else
+    gSwTextures.clear();
+#endif
     gContextReady = false;
     g3DActive = false;
 }
@@ -413,7 +603,7 @@ const uint32_t* get3DFramebufferRgba()
 {
     return gFramebufferRgba;
 }
-} // namespace sdl2
+} // namespace sdl3
 
 void init3D(const View3DConfig& config)
 {
@@ -451,10 +641,14 @@ void init3D(const View3DConfig& config)
         gFogEnabled = false;
     }
 
+#if AE_USE_OPENGL
     begin3DPassIfNeeded();
     glClearColor(gClearColor[0], gClearColor[1], gClearColor[2], gClearColor[3]);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+#else
+    swClear();
+#endif
 }
 
 void shutdown3D()
@@ -473,6 +667,8 @@ TextureHandle createTexture3D(uint16_t width, uint16_t height, const void* bitma
 
     const size_t pixelCount = static_cast<size_t>(width) * static_cast<size_t>(height);
     const uint16_t* src = static_cast<const uint16_t*>(bitmap);
+
+#if AE_USE_OPENGL
     std::vector<uint8_t> rgba(pixelCount * 4u);
     for (size_t i = 0; i < pixelCount; ++i)
     {
@@ -504,6 +700,25 @@ TextureHandle createTexture3D(uint16_t width, uint16_t height, const void* bitma
     }
     gTextures.push_back(GlTextureSlot{glId, width, height, true});
     return static_cast<TextureHandle>(gTextures.size() - 1u);
+#else
+    (void)wrapRepeat;
+    SwTextureSlot slot{};
+    slot.width = width;
+    slot.height = height;
+    slot.inUse = true;
+    slot.rgba.resize(pixelCount);
+    for (size_t i = 0; i < pixelCount; ++i)
+    {
+        const uint16_t c = src[i];
+        const uint32_t r = ((c & 0x1Fu) * 255u) / 31u;
+        const uint32_t g = (((c >> 5) & 0x1Fu) * 255u) / 31u;
+        const uint32_t b = (((c >> 10) & 0x1Fu) * 255u) / 31u;
+        const uint32_t a = (!isRGBA || ((c & 0x8000u) != 0)) ? 255u : 0u;
+        slot.rgba[i] = r | (g << 8) | (b << 16) | (a << 24);
+    }
+    gSwTextures.push_back(std::move(slot));
+    return static_cast<TextureHandle>(gSwTextures.size() - 1u);
+#endif
 }
 
 void bindTexture3D(TextureHandle tex)
@@ -513,6 +728,7 @@ void bindTexture3D(TextureHandle tex)
 
 void destroyTexture3D(TextureHandle tex)
 {
+#if AE_USE_OPENGL
     if (tex < 0 || static_cast<size_t>(tex) >= gTextures.size())
     {
         return;
@@ -526,6 +742,12 @@ void destroyTexture3D(TextureHandle tex)
         }
         slot = GlTextureSlot{};
     }
+#else
+    if (tex >= 0 && static_cast<size_t>(tex) < gSwTextures.size())
+    {
+        gSwTextures[static_cast<size_t>(tex)] = SwTextureSlot{};
+    }
+#endif
     if (gBoundTex == tex)
     {
         gBoundTex = -1;
@@ -538,12 +760,13 @@ DisplayListHandle registerDisplayList(const uint32_t* gxCommands)
     {
         return 0;
     }
-    std::vector<sdl2::GxVertex> verts = sdl2::decodeGxDisplayList(gxCommands);
+    std::vector<sdl3::GxVertex> verts = sdl3::decodeGxDisplayList(gxCommands);
     if (verts.empty())
     {
         return 0;
     }
 
+#if AE_USE_OPENGL
     auto* mesh = new GlDisplayListMesh{};
     mesh->vertexCount = static_cast<GLsizei>(verts.size());
     glGenVertexArrays(1, &mesh->vao);
@@ -551,16 +774,19 @@ DisplayListHandle registerDisplayList(const uint32_t* gxCommands)
     glBindVertexArray(mesh->vao);
     glBindBuffer(GL_ARRAY_BUFFER, mesh->vbo);
     glBufferData(
-        GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(verts.size() * sizeof(sdl2::GxVertex)), verts.data(), GL_STATIC_DRAW);
+        GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(verts.size() * sizeof(sdl3::GxVertex)), verts.data(), GL_STATIC_DRAW);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(sdl2::GxVertex), reinterpret_cast<void*>(0));
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(sdl3::GxVertex), reinterpret_cast<void*>(0));
     glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(sdl2::GxVertex), reinterpret_cast<void*>(3 * sizeof(float)));
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(sdl3::GxVertex), reinterpret_cast<void*>(3 * sizeof(float)));
     glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(sdl2::GxVertex), reinterpret_cast<void*>(5 * sizeof(float)));
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(sdl3::GxVertex), reinterpret_cast<void*>(5 * sizeof(float)));
     glBindVertexArray(0);
-
     return reinterpret_cast<DisplayListHandle>(mesh);
+#else
+    auto* mesh = new SwDisplayListMesh{std::move(verts)};
+    return reinterpret_cast<DisplayListHandle>(mesh);
+#endif
 }
 
 void drawDisplayList(DisplayListHandle dl)
@@ -569,17 +795,21 @@ void drawDisplayList(DisplayListHandle dl)
     {
         return;
     }
+#if AE_USE_OPENGL
     const auto* mesh = reinterpret_cast<const GlDisplayListMesh*>(dl);
     if (mesh->vao == 0 || mesh->vertexCount <= 0)
     {
         return;
     }
-
     begin3DPassIfNeeded();
     bindCommonUniforms();
     glBindVertexArray(mesh->vao);
     glDrawArrays(GL_TRIANGLES, 0, mesh->vertexCount);
     glBindVertexArray(0);
+#else
+    const auto* mesh = reinterpret_cast<const SwDisplayListMesh*>(dl);
+    swRasterizeTriangles(mesh->verts.data(), mesh->verts.size());
+#endif
 }
 
 void releaseDisplayList(DisplayListHandle dl)
@@ -588,6 +818,7 @@ void releaseDisplayList(DisplayListHandle dl)
     {
         return;
     }
+#if AE_USE_OPENGL
     auto* mesh = reinterpret_cast<GlDisplayListMesh*>(dl);
     if (mesh->vbo != 0)
     {
@@ -598,6 +829,9 @@ void releaseDisplayList(DisplayListHandle dl)
         glDeleteVertexArrays(1, &mesh->vao);
     }
     delete mesh;
+#else
+    delete reinterpret_cast<SwDisplayListMesh*>(dl);
+#endif
 }
 
 void setCamera3D(const Vec3<ae::q20_12_t>& eye, const Vec3<ae::q20_12_t>& target, const Vec3<ae::q20_12_t>& up)
@@ -724,16 +958,17 @@ void drawBillboard3D(ae::q4_12_t x,
     const float fu1 = static_cast<float>(u1.raw_value()) / 16.0f;
     const float fv1 = static_cast<float>(v1.raw_value()) / 16.0f;
 
-    const sdl2::GxVertex vBL{cx - rx, cy - hh, cz - rz, fu0, fv1, 1.0f, 1.0f, 1.0f};
-    const sdl2::GxVertex vBR{cx + rx, cy - hh, cz + rz, fu1, fv1, 1.0f, 1.0f, 1.0f};
-    const sdl2::GxVertex vTR{cx + rx, cy + hh, cz + rz, fu1, fv0, 1.0f, 1.0f, 1.0f};
-    const sdl2::GxVertex vTL{cx - rx, cy + hh, cz - rz, fu0, fv0, 1.0f, 1.0f, 1.0f};
-    const sdl2::GxVertex quadTris[6] = {vBL, vBR, vTR, vBL, vTR, vTL};
+    const sdl3::GxVertex vBL{cx - rx, cy - hh, cz - rz, fu0, fv1, 1.0f, 1.0f, 1.0f};
+    const sdl3::GxVertex vBR{cx + rx, cy - hh, cz + rz, fu1, fv1, 1.0f, 1.0f, 1.0f};
+    const sdl3::GxVertex vTR{cx + rx, cy + hh, cz + rz, fu1, fv0, 1.0f, 1.0f, 1.0f};
+    const sdl3::GxVertex vTL{cx - rx, cy + hh, cz - rz, fu0, fv0, 1.0f, 1.0f, 1.0f};
+    const sdl3::GxVertex quadTris[6] = {vBL, vBR, vTR, vBL, vTR, vTL};
 
     if (tex >= 0)
     {
         gBoundTex = tex;
     }
+#if AE_USE_OPENGL
     begin3DPassIfNeeded();
     bindCommonUniforms();
     glBindVertexArray(gBillboardVao);
@@ -741,6 +976,9 @@ void drawBillboard3D(ae::q4_12_t x,
     glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(quadTris), quadTris);
     glDrawArrays(GL_TRIANGLES, 0, 6);
     glBindVertexArray(0);
+#else
+    swRasterizeTriangles(quadTris, 6);
+#endif
 }
 
 void flush3D()
@@ -749,22 +987,26 @@ void flush3D()
     {
         return;
     }
+#if AE_USE_OPENGL
     glBindFramebuffer(GL_FRAMEBUFFER, gFbo);
-    glReadPixels(0, 0, sdl2::kScreenWidth, sdl2::kScreenHeight, GL_RGBA, GL_UNSIGNED_BYTE, gReadbackTmp);
+    glReadPixels(0, 0, sdl3::kScreenWidth, sdl3::kScreenHeight, GL_RGBA, GL_UNSIGNED_BYTE, gReadbackTmp);
 
     // Flip vertically from OpenGL bottom-up to NDS top-down
-    for (int y = 0; y < sdl2::kScreenHeight; ++y)
+    for (int y = 0; y < sdl3::kScreenHeight; ++y)
     {
-        const int srcRow = (sdl2::kScreenHeight - 1) - y;
-        std::memcpy(&gFramebufferRgba[y * sdl2::kScreenWidth],
-                    &gReadbackTmp[srcRow * sdl2::kScreenWidth],
-                    static_cast<size_t>(sdl2::kScreenWidth) * sizeof(uint32_t));
+        const int srcRow = (sdl3::kScreenHeight - 1) - y;
+        std::memcpy(&gFramebufferRgba[y * sdl3::kScreenWidth],
+                    &gReadbackTmp[srcRow * sdl3::kScreenWidth],
+                    static_cast<size_t>(sdl3::kScreenWidth) * sizeof(uint32_t));
     }
 
-    // Prepare FBO for next frame
     glClearColor(gClearColor[0], gClearColor[1], gClearColor[2], gClearColor[3]);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+#else
+    std::memcpy(gFramebufferRgba, gSwBackBuf, sizeof(gFramebufferRgba));
+    swClear();
+#endif
 }
 
 } // namespace aegis::hal

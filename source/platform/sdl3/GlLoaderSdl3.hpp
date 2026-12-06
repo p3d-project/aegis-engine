@@ -1,23 +1,60 @@
 /**
- * @file    GlLoaderSdl2.hpp
- * @brief   Zero-dependency OpenGL 3.3 Core function loader via SDL_GL_GetProcAddress for Windows & Linux.
+ * @file    GlLoaderSdl3.hpp
+ * @brief   Cross-platform OpenGL 3.3 Core / GLES 3.0 / WebGL 2.0 header and SDL3 runtime loader.
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
 #pragma once
 
-#ifdef __APPLE__
-#include <OpenGL/gl3.h>
+#if defined(__3DS__)
 
-namespace aegis::hal::sdl2
+#define AE_USE_GLES3 0
+#define AE_USE_OPENGL 0
+
+namespace aegis::hal::sdl3
 {
 inline bool loadGlFunctions()
 {
     return true;
 }
-} // namespace aegis::hal::sdl2
+} // namespace aegis::hal::sdl3
+
+#elif defined(__EMSCRIPTEN__) || defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
+
+#define AE_USE_GLES3 1
+#define AE_USE_OPENGL 1
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+#include <OpenGLES/ES3/gl.h>
+#else
+#include <GLES3/gl3.h>
+#endif
+
+namespace aegis::hal::sdl3
+{
+inline bool loadGlFunctions()
+{
+    return true;
+}
+} // namespace aegis::hal::sdl3
+
+#elif defined(__APPLE__)
+
+#define AE_USE_GLES3 0
+#define AE_USE_OPENGL 1
+#include <OpenGL/gl3.h>
+
+namespace aegis::hal::sdl3
+{
+inline bool loadGlFunctions()
+{
+    return true;
+}
+} // namespace aegis::hal::sdl3
 
 #else
+
+#define AE_USE_GLES3 0
+#define AE_USE_OPENGL 1
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -29,15 +66,15 @@ inline bool loadGlFunctions()
 #define Rectangle Win32GdiRectangle
 #endif
 
-#include <SDL_opengl.h>
-#include <SDL_video.h>
+#include <SDL3/SDL_opengl.h>
+#include <SDL3/SDL_video.h>
 #include <cstdio>
 
 #ifdef _WIN32
 #undef Rectangle
 #endif
 
-namespace aegis::hal::sdl2::gl
+namespace aegis::hal::sdl3::gl
 {
 
 #define AE_GL_FUNC_LIST(X)                                                                                             \
@@ -83,9 +120,9 @@ namespace aegis::hal::sdl2::gl
 AE_GL_FUNC_LIST(AE_DECLARE_GL_PTR)
 #undef AE_DECLARE_GL_PTR
 
-} // namespace aegis::hal::sdl2::gl
+} // namespace aegis::hal::sdl3::gl
 
-namespace aegis::hal::sdl2
+namespace aegis::hal::sdl3
 {
 
 inline bool loadGlFunctions()
@@ -95,7 +132,7 @@ inline bool loadGlFunctions()
     gl::name = reinterpret_cast<type>(SDL_GL_GetProcAddress("gl" #name));                                              \
     if (gl::name == nullptr)                                                                                           \
     {                                                                                                                  \
-        std::fprintf(stderr, "[GlLoaderSdl2] Failed to load OpenGL 3.3 function: gl%s\n", #name);                      \
+        std::fprintf(stderr, "[GlLoaderSdl3] Failed to load OpenGL 3.3 function: gl%s\n", #name);                      \
         ok = false;                                                                                                    \
     }
     AE_GL_FUNC_LIST(AE_LOAD_GL_PTR)
@@ -103,44 +140,44 @@ inline bool loadGlFunctions()
     return ok;
 }
 
-} // namespace aegis::hal::sdl2
+} // namespace aegis::hal::sdl3
 
-#define glActiveTexture aegis::hal::sdl2::gl::ActiveTexture
-#define glAttachShader aegis::hal::sdl2::gl::AttachShader
-#define glBindBuffer aegis::hal::sdl2::gl::BindBuffer
-#define glBindFramebuffer aegis::hal::sdl2::gl::BindFramebuffer
-#define glBindRenderbuffer aegis::hal::sdl2::gl::BindRenderbuffer
-#define glBindVertexArray aegis::hal::sdl2::gl::BindVertexArray
-#define glBufferData aegis::hal::sdl2::gl::BufferData
-#define glBufferSubData aegis::hal::sdl2::gl::BufferSubData
-#define glCompileShader aegis::hal::sdl2::gl::CompileShader
-#define glCreateProgram aegis::hal::sdl2::gl::CreateProgram
-#define glCreateShader aegis::hal::sdl2::gl::CreateShader
-#define glDeleteBuffers aegis::hal::sdl2::gl::DeleteBuffers
-#define glDeleteFramebuffers aegis::hal::sdl2::gl::DeleteFramebuffers
-#define glDeleteProgram aegis::hal::sdl2::gl::DeleteProgram
-#define glDeleteRenderbuffers aegis::hal::sdl2::gl::DeleteRenderbuffers
-#define glDeleteShader aegis::hal::sdl2::gl::DeleteShader
-#define glDeleteVertexArrays aegis::hal::sdl2::gl::DeleteVertexArrays
-#define glEnableVertexAttribArray aegis::hal::sdl2::gl::EnableVertexAttribArray
-#define glFramebufferRenderbuffer aegis::hal::sdl2::gl::FramebufferRenderbuffer
-#define glFramebufferTexture2D aegis::hal::sdl2::gl::FramebufferTexture2D
-#define glGenBuffers aegis::hal::sdl2::gl::GenBuffers
-#define glGenFramebuffers aegis::hal::sdl2::gl::GenFramebuffers
-#define glGenRenderbuffers aegis::hal::sdl2::gl::GenRenderbuffers
-#define glGenVertexArrays aegis::hal::sdl2::gl::GenVertexArrays
-#define glGetShaderInfoLog aegis::hal::sdl2::gl::GetShaderInfoLog
-#define glGetShaderiv aegis::hal::sdl2::gl::GetShaderiv
-#define glGetUniformLocation aegis::hal::sdl2::gl::GetUniformLocation
-#define glLinkProgram aegis::hal::sdl2::gl::LinkProgram
-#define glRenderbufferStorage aegis::hal::sdl2::gl::RenderbufferStorage
-#define glShaderSource aegis::hal::sdl2::gl::ShaderSource
-#define glUniform1f aegis::hal::sdl2::gl::Uniform1f
-#define glUniform1i aegis::hal::sdl2::gl::Uniform1i
-#define glUniform2f aegis::hal::sdl2::gl::Uniform2f
-#define glUniform3fv aegis::hal::sdl2::gl::Uniform3fv
-#define glUniformMatrix4fv aegis::hal::sdl2::gl::UniformMatrix4fv
-#define glUseProgram aegis::hal::sdl2::gl::UseProgram
-#define glVertexAttribPointer aegis::hal::sdl2::gl::VertexAttribPointer
+#define glActiveTexture aegis::hal::sdl3::gl::ActiveTexture
+#define glAttachShader aegis::hal::sdl3::gl::AttachShader
+#define glBindBuffer aegis::hal::sdl3::gl::BindBuffer
+#define glBindFramebuffer aegis::hal::sdl3::gl::BindFramebuffer
+#define glBindRenderbuffer aegis::hal::sdl3::gl::BindRenderbuffer
+#define glBindVertexArray aegis::hal::sdl3::gl::BindVertexArray
+#define glBufferData aegis::hal::sdl3::gl::BufferData
+#define glBufferSubData aegis::hal::sdl3::gl::BufferSubData
+#define glCompileShader aegis::hal::sdl3::gl::CompileShader
+#define glCreateProgram aegis::hal::sdl3::gl::CreateProgram
+#define glCreateShader aegis::hal::sdl3::gl::CreateShader
+#define glDeleteBuffers aegis::hal::sdl3::gl::DeleteBuffers
+#define glDeleteFramebuffers aegis::hal::sdl3::gl::DeleteFramebuffers
+#define glDeleteProgram aegis::hal::sdl3::gl::DeleteProgram
+#define glDeleteRenderbuffers aegis::hal::sdl3::gl::DeleteRenderbuffers
+#define glDeleteShader aegis::hal::sdl3::gl::DeleteShader
+#define glDeleteVertexArrays aegis::hal::sdl3::gl::DeleteVertexArrays
+#define glEnableVertexAttribArray aegis::hal::sdl3::gl::EnableVertexAttribArray
+#define glFramebufferRenderbuffer aegis::hal::sdl3::gl::FramebufferRenderbuffer
+#define glFramebufferTexture2D aegis::hal::sdl3::gl::FramebufferTexture2D
+#define glGenBuffers aegis::hal::sdl3::gl::GenBuffers
+#define glGenFramebuffers aegis::hal::sdl3::gl::GenFramebuffers
+#define glGenRenderbuffers aegis::hal::sdl3::gl::GenRenderbuffers
+#define glGenVertexArrays aegis::hal::sdl3::gl::GenVertexArrays
+#define glGetShaderInfoLog aegis::hal::sdl3::gl::GetShaderInfoLog
+#define glGetShaderiv aegis::hal::sdl3::gl::GetShaderiv
+#define glGetUniformLocation aegis::hal::sdl3::gl::GetUniformLocation
+#define glLinkProgram aegis::hal::sdl3::gl::LinkProgram
+#define glRenderbufferStorage aegis::hal::sdl3::gl::RenderbufferStorage
+#define glShaderSource aegis::hal::sdl3::gl::ShaderSource
+#define glUniform1f aegis::hal::sdl3::gl::Uniform1f
+#define glUniform1i aegis::hal::sdl3::gl::Uniform1i
+#define glUniform2f aegis::hal::sdl3::gl::Uniform2f
+#define glUniform3fv aegis::hal::sdl3::gl::Uniform3fv
+#define glUniformMatrix4fv aegis::hal::sdl3::gl::UniformMatrix4fv
+#define glUseProgram aegis::hal::sdl3::gl::UseProgram
+#define glVertexAttribPointer aegis::hal::sdl3::gl::VertexAttribPointer
 
-#endif // __APPLE__
+#endif

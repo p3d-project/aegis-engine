@@ -1,11 +1,11 @@
 /**
- * @file    Display2DSdl2.cpp
- * @brief   Native PC (SDL2 software NDS 2D compositor) implementation of aegis::hal::Display2D.
+ * @file    Display2DSdl3.cpp
+ * @brief   Native PC (SDL3 software NDS 2D compositor) implementation of aegis::hal::Display2D.
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
 #include "hal/Display2D.hpp"
-#include "platform/sdl2/Sdl2Internal.hpp"
+#include "platform/sdl3/Sdl3Internal.hpp"
 
 #include <algorithm>
 #include <array>
@@ -244,10 +244,10 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
         }
         const uint8_t* bytes = reinterpret_cast<const uint8_t*>(bg.bitmap.data());
         const size_t maxBytes = bg.bitmap.size() * sizeof(uint16_t);
-        for (int y = 0; y < sdl2::kScreenHeight; ++y)
+        for (int y = 0; y < sdl3::kScreenHeight; ++y)
         {
             const int sy = (y + bg.scrollY) & 255;
-            for (int x = 0; x < sdl2::kScreenWidth; ++x)
+            for (int x = 0; x < sdl3::kScreenWidth; ++x)
             {
                 const int sx = (x + bg.scrollX) & 255;
                 const size_t off = static_cast<size_t>(sy) * 256u + static_cast<size_t>(sx);
@@ -261,7 +261,7 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
                     continue;
                 }
                 const uint32_t c = rgb555ToRgba(scr.bgPalette[idx]);
-                uint32_t& dst = outRgba[y * sdl2::kScreenWidth + x];
+                uint32_t& dst = outRgba[y * sdl3::kScreenWidth + x];
                 dst = layerIsSrc ? blendRgba(dst, c, scr.eva, scr.evb) : c;
             }
         }
@@ -274,10 +274,10 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
         {
             return;
         }
-        for (int y = 0; y < sdl2::kScreenHeight; ++y)
+        for (int y = 0; y < sdl3::kScreenHeight; ++y)
         {
             const int sy = (y + bg.scrollY) & 255;
-            for (int x = 0; x < sdl2::kScreenWidth; ++x)
+            for (int x = 0; x < sdl3::kScreenWidth; ++x)
             {
                 const int sx = (x + bg.scrollX) & 255;
                 const size_t off = static_cast<size_t>(sy) * 256u + static_cast<size_t>(sx);
@@ -291,7 +291,7 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
                     continue;
                 }
                 const uint32_t c = rgb555ToRgba(raw);
-                uint32_t& dst = outRgba[y * sdl2::kScreenWidth + x];
+                uint32_t& dst = outRgba[y * sdl3::kScreenWidth + x];
                 dst = layerIsSrc ? blendRgba(dst, c, scr.eva, scr.evb) : c;
             }
         }
@@ -321,9 +321,9 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
         syFactor = static_cast<double>(bg.scaleY) / 256.0;
     }
 
-    for (int y = 0; y < sdl2::kScreenHeight; ++y)
+    for (int y = 0; y < sdl3::kScreenHeight; ++y)
     {
-        for (int x = 0; x < sdl2::kScreenWidth; ++x)
+        for (int x = 0; x < sdl3::kScreenWidth; ++x)
         {
             int srcX = 0;
             int srcY = 0;
@@ -413,7 +413,7 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
             }
 
             const uint32_t c = rgb555ToRgba(pal[colorIdx]);
-            uint32_t& dst = outRgba[y * sdl2::kScreenWidth + x];
+            uint32_t& dst = outRgba[y * sdl3::kScreenWidth + x];
             dst = layerIsSrc ? blendRgba(dst, c, scr.eva, scr.evb) : c;
         }
     }
@@ -461,14 +461,14 @@ void compositeSprite(const ScreenState& scr, const SpriteSlotState& slot, uint32
     for (int ly = 0; ly < boxH; ++ly)
     {
         const int screenY = slot.desc.y + ly;
-        if (screenY < 0 || screenY >= sdl2::kScreenHeight)
+        if (screenY < 0 || screenY >= sdl3::kScreenHeight)
         {
             continue;
         }
         for (int lx = 0; lx < boxW; ++lx)
         {
             const int screenX = slot.desc.x + lx;
-            if (screenX < 0 || screenX >= sdl2::kScreenWidth)
+            if (screenX < 0 || screenX >= sdl3::kScreenWidth)
             {
                 continue;
             }
@@ -537,7 +537,7 @@ void compositeSprite(const ScreenState& scr, const SpriteSlotState& slot, uint32
             }
 
             const uint32_t c = rgb555ToRgba(scr.spritePalette[colorIdx]);
-            uint32_t& dst = outRgba[screenY * sdl2::kScreenWidth + screenX];
+            uint32_t& dst = outRgba[screenY * sdl3::kScreenWidth + screenX];
             dst = spriteIsSrc ? blendRgba(dst, c, scr.eva, scr.evb) : c;
         }
     }
@@ -552,7 +552,7 @@ void applyBrightness(int8_t level, uint32_t* outRgba)
     const int clamped = std::clamp<int>(level, -16, 16);
     const uint32_t factor = static_cast<uint32_t>(clamped < 0 ? -clamped : clamped);
     const bool toWhite = clamped > 0;
-    const size_t count = static_cast<size_t>(sdl2::kScreenWidth) * static_cast<size_t>(sdl2::kScreenHeight);
+    const size_t count = static_cast<size_t>(sdl3::kScreenWidth) * static_cast<size_t>(sdl3::kScreenHeight);
     for (size_t i = 0; i < count; ++i)
     {
         const uint32_t px = outRgba[i];
@@ -576,7 +576,7 @@ void applyBrightness(int8_t level, uint32_t* outRgba)
 }
 } // namespace
 
-namespace sdl2
+namespace sdl3
 {
 void compositeScreen2D(int screenIndex, uint32_t* outRgba, const uint32_t* bg0Pixels3D)
 {
@@ -622,7 +622,7 @@ void compositeScreen2D(int screenIndex, uint32_t* outRgba, const uint32_t* bg0Pi
 
     applyBrightness(scr.brightness, outRgba);
 }
-} // namespace sdl2
+} // namespace sdl3
 
 SpriteDims resolveSpriteDims(int w, int h, int fallbackSquare)
 {

@@ -1,5 +1,5 @@
 /**
- * @file    GxDecoderSdl2.hpp
+ * @file    GxDecoderSdl3.hpp
  * @brief   Decodes pre-baked Nintendo DS GX FIFO display lists into triangle vertex arrays for OpenGL 3.3.
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace aegis::hal::sdl2
+namespace aegis::hal::sdl3
 {
 
 /**
@@ -308,4 +308,4 @@ inline std::vector<GxVertex> decodeGxDisplayList(const uint32_t* gxCommands)
     return outTris;
 }
 
-} // namespace aegis::hal::sdl2
+} // namespace aegis::hal::sdl3

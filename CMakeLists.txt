@@ -8,7 +8,7 @@ option(AE_BUILD_NDS      "Build Nintendo DS engine sources"               ON)
 option(AE_BUILD_DEMO_ROM "Build the standalone Aegis Engine demo NDS ROM" ${PROJECT_IS_TOP_LEVEL})
 option(AE_BUILD_TESTS    "Build host unit tests"                          OFF)
 
-set(AE_PLATFORM "" CACHE STRING "Target HAL platform: NDS, NULL, or SDL2")
+set(AE_PLATFORM "" CACHE STRING "Target HAL platform: NDS, NULL, or SDL3")
 if("${AE_PLATFORM}" STREQUAL "")
     if(AE_BUILD_NDS)
         set(AE_PLATFORM "NDS")
@@ -17,6 +17,10 @@ if("${AE_PLATFORM}" STREQUAL "")
     endif()
 endif()
 string(TOUPPER "${AE_PLATFORM}" AE_PLATFORM_UPPER)
+if(AE_PLATFORM_UPPER STREQUAL "SDL2")
+    message(WARNING "AE_PLATFORM=SDL2 is deprecated; using AE_PLATFORM=SDL3.")
+    set(AE_PLATFORM_UPPER "SDL3")
+endif()
 
 # ---- Dependencies ----
 add_subdirectory(libs/entt EXCLUDE_FROM_ALL)
@@ -172,44 +176,70 @@ elseif(AE_PLATFORM_UPPER STREQUAL "NULL")
         source/platform/null/Display2DNull.cpp
         source/platform/null/Renderer3DNull.cpp
     )
-elseif(AE_PLATFORM_UPPER STREQUAL "SDL2")
-    if(NOT CMAKE_CROSSCOMPILING OR DEFINED SDL2_DIR)
-        find_package(SDL2 QUIET)
+elseif(AE_PLATFORM_UPPER STREQUAL "SDL3")
+    if(NOT CMAKE_CROSSCOMPILING OR DEFINED SDL3_DIR)
+        find_package(SDL3 QUIET)
     endif()
-    if(NOT SDL2_FOUND)
+    if(NOT SDL3_FOUND)
         include(FetchContent)
         set(SDL_SHARED OFF CACHE BOOL "" FORCE)
         set(SDL_STATIC ON CACHE BOOL "" FORCE)
-        set(SDL_TEST OFF CACHE BOOL "" FORCE)
+        set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+        set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+        set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
         FetchContent_Declare(
-            SDL2
+            SDL3
             GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-            GIT_TAG release-2.30.10
+            GIT_TAG release-3.2.10
             GIT_SHALLOW TRUE
         )
-        FetchContent_MakeAvailable(SDL2)
+        FetchContent_MakeAvailable(SDL3)
     endif()
-
-    find_package(OpenGL REQUIRED)
 
     target_sources(aegis_engine_lib PRIVATE
-        source/platform/sdl2/SystemSdl2.cpp
-        source/platform/sdl2/InputSdl2.cpp
-        source/platform/sdl2/AudioSdl2.cpp
-        source/platform/sdl2/Display2DSdl2.cpp
-        source/platform/sdl2/Renderer3DSdl2.cpp
+        source/platform/sdl3/SystemSdl3.cpp
+        source/platform/sdl3/InputSdl3.cpp
+        source/platform/sdl3/AudioSdl3.cpp
+        source/platform/sdl3/Display2DSdl3.cpp
+        source/platform/sdl3/Renderer3DSdl3.cpp
     )
-    if(TARGET SDL2::SDL2-static)
-        target_link_libraries(aegis_engine_lib PUBLIC SDL2::SDL2-static OpenGL::GL)
-    elseif(TARGET SDL2::SDL2)
-        target_link_libraries(aegis_engine_lib PUBLIC SDL2::SDL2 OpenGL::GL)
+
+    if(TARGET SDL3::SDL3-static)
+        target_link_libraries(aegis_engine_lib PUBLIC SDL3::SDL3-static)
+    elseif(TARGET SDL3::SDL3)
+        target_link_libraries(aegis_engine_lib PUBLIC SDL3::SDL3)
     else()
-        target_include_directories(aegis_engine_lib PUBLIC ${SDL2_INCLUDE_DIRS})
-        target_link_libraries(aegis_engine_lib PUBLIC ${SDL2_LIBRARIES} OpenGL::GL)
+        target_include_directories(aegis_engine_lib PUBLIC ${SDL3_INCLUDE_DIRS})
+        target_link_libraries(aegis_engine_lib PUBLIC ${SDL3_LIBRARIES})
     endif()
-    if(APPLE)
-        target_compile_definitions(aegis_engine_lib PRIVATE GL_SILENCE_DEPRECATION=1)
+
+    if(EMSCRIPTEN)
+        target_compile_options(aegis_engine_lib PUBLIC -sUSE_WEBGL2=1)
+        target_link_options(aegis_engine_lib PUBLIC -sUSE_WEBGL2=1 -sFULL_ES3=1)
+    elseif(ANDROID)
+        target_link_libraries(aegis_engine_lib PUBLIC GLESv3 EGL android log)
+    elseif(IOS)
+        target_link_libraries(aegis_engine_lib PUBLIC
+            "-framework OpenGLES"
+            "-framework UIKit"
+            "-framework AudioToolbox"
+            "-framework CoreAudio"
+            "-framework AVFoundation"
+            "-framework GameController"
+            "-framework CoreMotion"
+            "-framework QuartzCore"
+        )
+        target_compile_definitions(aegis_engine_lib PRIVATE GLES_SILENCE_DEPRECATION=1)
+    elseif(NINTENDO_3DS OR CMAKE_SYSTEM_NAME STREQUAL "Nintendo3DS")
+        target_compile_definitions(aegis_engine_lib PUBLIC __3DS__=1)
+    else()
+        find_package(OpenGL REQUIRED)
+        target_link_libraries(aegis_engine_lib PUBLIC OpenGL::GL)
+        if(APPLE)
+            target_compile_definitions(aegis_engine_lib PRIVATE GL_SILENCE_DEPRECATION=1)
+        endif()
     endif()
+
     if(WIN32)
         target_compile_definitions(aegis_engine_lib PUBLIC SDL_MAIN_HANDLED NOMINMAX WIN32_LEAN_AND_MEAN)
         if(MINGW)
@@ -217,7 +247,7 @@ elseif(AE_PLATFORM_UPPER STREQUAL "SDL2")
         endif()
     endif()
 else()
-    message(FATAL_ERROR "Unsupported AE_PLATFORM='${AE_PLATFORM}'. Expected NDS, NULL, or SDL2.")
+    message(FATAL_ERROR "Unsupported AE_PLATFORM='${AE_PLATFORM}'. Expected NDS, NULL, or SDL3.")
 endif()
 
 # ---- Host tests ----

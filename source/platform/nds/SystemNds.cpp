@@ -86,6 +86,19 @@ void fatalError(const char* message)
     }
 }
 
+void runMainLoop(void (*frameCallback)(void*), void* userData)
+{
+    while (!shouldQuit())
+    {
+        beginFrame();
+        if (frameCallback != nullptr)
+        {
+            frameCallback(userData);
+        }
+        endFrame();
+    }
+}
+
 void flushDataCache(const void* addr, uint32_t size)
 {
     if (addr != nullptr && size > 0)

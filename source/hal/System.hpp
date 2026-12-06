@@ -55,6 +55,14 @@ volatile int32_t* frameCounter();
 void fatalError(const char* message);
 
 /**
+ * @brief Runs the platform main loop, invoking frameCallback once per 60 Hz frame until exit.
+ * @note Uses emscripten_set_main_loop_arg on Web and a direct while(!shouldQuit()) loop elsewhere.
+ * @param frameCallback Per-frame game tick function (called between beginFrame() and endFrame()).
+ * @param userData Opaque context pointer forwarded to frameCallback.
+ */
+void runMainLoop(void (*frameCallback)(void*), void* userData);
+
+/**
  * @brief Flushes CPU data cache for a memory range prior to DMA (no-op on PC/Null).
  * @param addr Base address of the memory range.
  * @param size Size of the memory range in bytes.
