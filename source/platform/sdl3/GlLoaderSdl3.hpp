@@ -10,20 +10,7 @@
 #include <TargetConditionals.h>
 #endif
 
-#if defined(__3DS__)
-
-#define AE_USE_GLES3 0
-#define AE_USE_OPENGL 0
-
-namespace aegis::hal::sdl3
-{
-inline bool loadGlFunctions()
-{
-    return true;
-}
-} // namespace aegis::hal::sdl3
-
-#elif defined(__EMSCRIPTEN__) || defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
+#if defined(__EMSCRIPTEN__) || defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
 
 #define AE_USE_GLES3 1
 #define AE_USE_OPENGL 1

@@ -1,6 +1,6 @@
 # Aegis Engine
 
-Aegis Engine is a lightweight, data-driven C++23 Entity-Component-System (ECS) game framework targeting the **Nintendo DS** (via **BlocksDS**) and **multi-platform targets** (Windows, Linux, macOS, Web/Emscripten, Nintendo 3DS, Android, and iOS via **SDL3**) through a zero-overhead compile-time Hardware Abstraction Layer (HAL).
+Aegis Engine is a lightweight, data-driven C++23 Entity-Component-System (ECS) game framework targeting the **Nintendo DS** (via **BlocksDS**), **Nintendo 3DS** (via native **libctru + citro3d**), and **Desktop / Web / Mobile** (Windows, Linux, macOS, Web/Emscripten, Android, and iOS via **SDL3**) through a zero-overhead compile-time Hardware Abstraction Layer (HAL).
 
 Built for highly constrained embedded environments (67 MHz ARM946E-S, 4 MB EWRAM, no FPU), Aegis pairs a sparse-set ECS with binary FlatBuffers schemas, fixed-capacity embedded containers, and Q20.12 fixed-point math to maximize cache locality and avoid software floating-point overhead.
 
@@ -25,16 +25,18 @@ Aegis pairs **EnTT**'s sparse-set ECS with **FlatBuffers** data-driven scenes/UI
 
 * **Compile-Time HAL (`AE_PLATFORM`):** Selected at CMake configure time with zero virtual dispatch overhead on DS:
   * `NDS` — Direct BlocksDS (`libnds`, `maxmod9`, `libfat`) implementation for Nintendo DS hardware.
+  * `3DS` — Native Nintendo 3DS (`libctru`, `citro3d` PICA200 hardware GPU, `ndsp` hardware DSP audio, `hid` input) implementation.
   * `NULL` — Headless backend for fast host-side GoogleTest unit tests.
-  * `SDL3` — Cross-platform backend (Windows, Linux, macOS, Web/Emscripten, Nintendo 3DS, Android, iOS) featuring a dual-screen software NDS 2D compositor (4bpp/8bpp/bitmap BGs, 128 OAM sprites, affine transforms, alpha blend, brightness), SDL3 `SDL_AudioStream` PCM streaming + SFX mixer, keyboard/mouse/touch/gamepad input, and an OpenGL 3.3 Core / GLES 3.0 / WebGL 2.0 3D renderer (with software rasterizer fallback on 3DS) powered by a pre-baked NDS GX display-list decoder.
+  * `SDL3` — Cross-platform backend (Windows, Linux, macOS, Web/Emscripten, Android, iOS) featuring a dual-screen software NDS 2D compositor (4bpp/8bpp/bitmap BGs, 128 OAM sprites, affine transforms, alpha blend, brightness), SDL3 `SDL_AudioStream` PCM streaming + SFX mixer, keyboard/mouse/touch/gamepad input, and an OpenGL 3.3 Core / GLES 3.0 / WebGL 2.0 3D renderer powered by a pre-baked NDS GX display-list decoder.
 * **Data-Driven Scenes & UI:** CMake compiles `.fbs` schemas into C++ headers and `.json` definitions into `.bin` FlatBuffers binaries loaded into ECS context/components. UI screens are built in-place using ETL fixed-capacity containers and `etl::variant`.
 
 ### Project layout
 
 * `source/hal/` — Platform-independent HAL headers (`System.hpp`, `Input.hpp`, `Audio.hpp`, `Display2D.hpp`, `Renderer3D.hpp`).
 * `source/platform/nds/` — Nintendo DS (BlocksDS) HAL backend.
+* `source/platform/3ds/` — Nintendo 3DS (`libctru` + `citro3d` PICA200 GPU) HAL backend.
 * `source/platform/null/` — Headless host-test HAL backend.
-* `source/platform/sdl3/` — Multi-platform SDL3 HAL backend (Desktop OpenGL 3.3, WebGL 2.0, Android/iOS GLES 3.0, Nintendo 3DS `SDL_Renderer` + GX display-list decoder).
+* `source/platform/sdl3/` — Multi-platform SDL3 HAL backend (Desktop OpenGL 3.3, WebGL 2.0, Android/iOS GLES 3.0 + GX display-list decoder).
 * `source/systems/`, `source/components/`, `source/controllers/`, `source/environment/`, `source/ui/` — Portable ECS runtime, 2D/3D rendering, audio/video streaming, camera, movement, text, and UI widgets.
 * `source/flatbuffers/` — FlatBuffers schemas and scene JSON source.
 * `source/tests/` — Host-side unit tests.

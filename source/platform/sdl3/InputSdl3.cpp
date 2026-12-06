@@ -199,11 +199,7 @@ void handleInputEvent(const SDL_Event& event, int windowW, int windowH)
         resumeAudioOnGesture();
         [[fallthrough]];
     case SDL_EVENT_FINGER_MOTION:
-#ifdef __3DS__
-        updateTouchNormalized(event.tfinger.x, 0.5f + event.tfinger.y * 0.5f, true);
-#else
         updateTouchNormalized(event.tfinger.x, event.tfinger.y, true);
-#endif
         break;
     case SDL_EVENT_FINGER_UP:
     case SDL_EVENT_FINGER_CANCELED:

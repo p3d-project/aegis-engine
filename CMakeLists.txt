@@ -202,6 +202,39 @@ elseif(AE_PLATFORM_UPPER STREQUAL "NULL")
         source/platform/null/Display2DNull.cpp
         source/platform/null/Renderer3DNull.cpp
     )
+elseif(AE_PLATFORM_UPPER STREQUAL "3DS")
+    find_program(AE_PICASSO_EXE NAMES picasso HINTS "$ENV{DEVKITPRO}/tools/bin" /opt/devkitpro/tools/bin REQUIRED)
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+
+    set(_AE_3DS_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/aegis_3ds_gen")
+    file(MAKE_DIRECTORY "${_AE_3DS_GEN_DIR}")
+    set(_AE_3DS_PICA "${CMAKE_CURRENT_SOURCE_DIR}/source/platform/3ds/aegis_3d.v.pica")
+    set(_AE_3DS_SHBIN "${_AE_3DS_GEN_DIR}/aegis_3d.shbin")
+    set(_AE_3DS_SHBIN_H "${_AE_3DS_GEN_DIR}/aegis_3d_shbin.h")
+
+    add_custom_command(
+        OUTPUT "${_AE_3DS_SHBIN}" "${_AE_3DS_SHBIN_H}"
+        COMMAND "${AE_PICASSO_EXE}" -o "${_AE_3DS_SHBIN}" "${_AE_3DS_PICA}"
+        COMMAND "${Python3_EXECUTABLE}" -c
+            "import pathlib,sys; b=pathlib.Path(sys.argv[1]).read_bytes(); pathlib.Path(sys.argv[2]).write_text('#pragma once\\n#include <cstdint>\\nalignas(4) static constexpr uint8_t aegis_3d_shbin[] = {' + ','.join(str(x) for x in b) + '};\\nstatic constexpr uint32_t aegis_3d_shbin_size = ' + str(len(b)) + 'u;\\n')"
+            "${_AE_3DS_SHBIN}" "${_AE_3DS_SHBIN_H}"
+        DEPENDS "${_AE_3DS_PICA}"
+        COMMENT "Assembling PICA200 vertex shader aegis_3d.v.pica"
+    )
+    add_custom_target(aegis_3ds_shaders DEPENDS "${_AE_3DS_SHBIN_H}")
+    add_dependencies(aegis_engine_lib aegis_3ds_shaders)
+
+    target_include_directories(aegis_engine_lib PRIVATE "${_AE_3DS_GEN_DIR}")
+    target_sources(aegis_engine_lib PRIVATE
+        source/platform/3ds/System3ds.cpp
+        source/platform/3ds/Input3ds.cpp
+        source/platform/3ds/Audio3ds.cpp
+        source/platform/3ds/Display2D3ds.cpp
+        source/platform/3ds/Renderer3D3ds.cpp
+    )
+    target_compile_definitions(aegis_engine_lib PUBLIC __3DS__=1)
+    target_compile_options(aegis_engine_lib PUBLIC -Wno-psabi)
+    target_link_libraries(aegis_engine_lib PUBLIC citro3d ctru m)
 elseif(AE_PLATFORM_UPPER STREQUAL "SDL3")
     if(NOT CMAKE_CROSSCOMPILING OR DEFINED SDL3_DIR)
         find_package(SDL3 QUIET)
@@ -255,9 +288,6 @@ elseif(AE_PLATFORM_UPPER STREQUAL "SDL3")
             "-framework QuartzCore"
         )
         target_compile_definitions(aegis_engine_lib PRIVATE GLES_SILENCE_DEPRECATION=1)
-    elseif(NINTENDO_3DS OR CMAKE_SYSTEM_NAME STREQUAL "Nintendo3DS")
-        target_compile_definitions(aegis_engine_lib PUBLIC __3DS__=1)
-        target_compile_options(aegis_engine_lib PUBLIC -Wno-psabi)
     else()
         find_package(OpenGL REQUIRED)
         target_link_libraries(aegis_engine_lib PUBLIC OpenGL::GL)
@@ -273,7 +303,7 @@ elseif(AE_PLATFORM_UPPER STREQUAL "SDL3")
         endif()
     endif()
 else()
-    message(FATAL_ERROR "Unsupported AE_PLATFORM='${AE_PLATFORM}'. Expected NDS, NULL, or SDL3.")
+    message(FATAL_ERROR "Unsupported AE_PLATFORM='${AE_PLATFORM}'. Expected NDS, 3DS, NULL, or SDL3.")
 endif()
 
 # ---- Host tests ----

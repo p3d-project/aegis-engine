@@ -16,29 +16,18 @@
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
-#ifdef __3DS__
-#include <3ds.h>
-#include <sys/stat.h>
-#endif
 
 namespace aegis::hal
 {
 namespace
 {
 SDL_Window* gWindow = nullptr;
-#if AE_USE_OPENGL
 SDL_GLContext gGlContext = nullptr;
 GLuint gDefaultFramebuffer = 0;
 GLuint gPresentProgram = 0;
 GLuint gPresentVao = 0;
 GLuint gPresentVbo = 0;
 GLuint gScreenTextures[2] = {0, 0};
-#else
-SDL_Window* gWindowBot = nullptr;
-SDL_Renderer* gRenderers[2] = {nullptr, nullptr};
-SDL_Texture* gScreenTexSdl[2] = {nullptr, nullptr};
-bool gDualWindowMode = false;
-#endif
 uint32_t gScreenRgba[2][sdl3::kScreenWidth * sdl3::kScreenHeight]{};
 
 volatile int32_t gFrameCounter = 0;
@@ -48,7 +37,6 @@ uint64_t gFrameStartTicks = 0;
 int gWindowW = sdl3::kScreenWidth * 2;
 int gWindowH = sdl3::kScreenHeight * 4;
 
-#if AE_USE_OPENGL
 #if AE_USE_GLES3
 constexpr const char* kPresentVertSrc = R"(#version 300 es
 precision highp float;
@@ -178,7 +166,6 @@ void initPresentPipeline()
     }
     glBindTexture(GL_TEXTURE_2D, 0);
 }
-#endif
 
 std::string resolveDataPath(int argc, char* argv[])
 {
@@ -186,37 +173,6 @@ std::string resolveDataPath(int argc, char* argv[])
     (void)argc;
     (void)argv;
     return "/data/";
-#elif defined(__3DS__)
-    const char* candidates[] = {
-        "romfs:/data/",
-        "sdmc:/3ds/persona-3-dual/data/",
-        "sdmc:/data/",
-        "./data/",
-    };
-    struct stat st{};
-    for (const char* cand : candidates)
-    {
-        const std::string probe = std::string(cand) + "db/assets_db.bin";
-        if (stat(probe.c_str(), &st) == 0)
-        {
-            return cand;
-        }
-    }
-    if (argc > 0 && argv != nullptr && argv[0] != nullptr)
-    {
-        std::string exe(argv[0]);
-        const size_t slash = exe.find_last_of('/');
-        if (slash != std::string::npos)
-        {
-            const std::string beside = exe.substr(0, slash + 1) + "data/";
-            const std::string probe = beside + "db/assets_db.bin";
-            if (stat(probe.c_str(), &st) == 0)
-            {
-                return beside;
-            }
-        }
-    }
-    return "sdmc:/3ds/persona-3-dual/data/";
 #else
     namespace fs = std::filesystem;
     for (int i = 1; i + 1 < argc; ++i)
@@ -342,10 +298,6 @@ void emscriptenFrameTrampoline(void* arg)
 
 bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
 {
-#ifdef __3DS__
-    romfsInit();
-#endif
-
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
     {
         std::fprintf(stderr, "[SystemSdl3] SDL_Init failed: %s\n", SDL_GetError());
@@ -356,7 +308,6 @@ bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
         std::fprintf(stderr, "[SystemSdl3] Warning: SDL_INIT_AUDIO failed (continuing silent): %s\n", SDL_GetError());
     }
 
-#if AE_USE_OPENGL
 #if AE_USE_GLES3
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
@@ -402,83 +353,6 @@ bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
 
     SDL_GL_SetSwapInterval(1);
     initPresentPipeline();
-#else
-    gDualWindowMode = false;
-    int displayCount = 0;
-    SDL_DisplayID* displays = SDL_GetDisplays(&displayCount);
-    if (displays != nullptr && displayCount >= 2)
-    {
-        SDL_Rect topBounds{};
-        SDL_Rect botBounds{};
-        SDL_GetDisplayBounds(displays[0], &topBounds);
-        SDL_GetDisplayBounds(displays[1], &botBounds);
-
-        SDL_PropertiesID topProps = SDL_CreateProperties();
-        SDL_SetStringProperty(topProps, SDL_PROP_WINDOW_CREATE_TITLE_STRING, "Persona 3 Dual Top");
-        SDL_SetNumberProperty(topProps, SDL_PROP_WINDOW_CREATE_X_NUMBER, SDL_WINDOWPOS_UNDEFINED_DISPLAY(displays[0]));
-        SDL_SetNumberProperty(topProps, SDL_PROP_WINDOW_CREATE_Y_NUMBER, SDL_WINDOWPOS_UNDEFINED_DISPLAY(displays[0]));
-        SDL_SetNumberProperty(topProps, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, topBounds.w > 0 ? topBounds.w : 400);
-        SDL_SetNumberProperty(topProps, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, topBounds.h > 0 ? topBounds.h : 240);
-        SDL_SetBooleanProperty(topProps, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, true);
-        gWindow = SDL_CreateWindowWithProperties(topProps);
-        SDL_DestroyProperties(topProps);
-
-        SDL_PropertiesID botProps = SDL_CreateProperties();
-        SDL_SetStringProperty(botProps, SDL_PROP_WINDOW_CREATE_TITLE_STRING, "Persona 3 Dual Bottom");
-        SDL_SetNumberProperty(botProps, SDL_PROP_WINDOW_CREATE_X_NUMBER, SDL_WINDOWPOS_UNDEFINED_DISPLAY(displays[1]));
-        SDL_SetNumberProperty(botProps, SDL_PROP_WINDOW_CREATE_Y_NUMBER, SDL_WINDOWPOS_UNDEFINED_DISPLAY(displays[1]));
-        SDL_SetNumberProperty(botProps, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, botBounds.w > 0 ? botBounds.w : 320);
-        SDL_SetNumberProperty(botProps, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, botBounds.h > 0 ? botBounds.h : 240);
-        SDL_SetBooleanProperty(botProps, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, true);
-        gWindowBot = SDL_CreateWindowWithProperties(botProps);
-        SDL_DestroyProperties(botProps);
-
-        if (gWindow != nullptr && gWindowBot != nullptr)
-        {
-            gRenderers[0] = SDL_CreateRenderer(gWindow, "software");
-            gRenderers[1] = SDL_CreateRenderer(gWindowBot, "software");
-            gDualWindowMode = (gRenderers[0] != nullptr && gRenderers[1] != nullptr);
-            gWindowW = botBounds.w > 0 ? botBounds.w : 320;
-            gWindowH = botBounds.h > 0 ? botBounds.h : 240;
-        }
-    }
-    if (displays != nullptr)
-    {
-        SDL_free(displays);
-    }
-
-    if (!gDualWindowMode)
-    {
-        gWindowW = 400;
-        gWindowH = 480;
-        gWindow = SDL_CreateWindow("Persona 3 Dual", gWindowW, gWindowH, 0);
-        if (gWindow == nullptr)
-        {
-            std::fprintf(stderr, "[SystemSdl3] SDL_CreateWindow failed: %s\n", SDL_GetError());
-            return false;
-        }
-        gRenderers[0] = SDL_CreateRenderer(gWindow, "software");
-        if (gRenderers[0] == nullptr)
-        {
-            std::fprintf(stderr, "[SystemSdl3] SDL_CreateRenderer failed: %s\n", SDL_GetError());
-            return false;
-        }
-    }
-
-    for (int i = 0; i < 2; ++i)
-    {
-        SDL_Renderer* r = gDualWindowMode ? gRenderers[i] : gRenderers[0];
-        if (r != nullptr)
-        {
-            gScreenTexSdl[i] = SDL_CreateTexture(
-                r, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, sdl3::kScreenWidth, sdl3::kScreenHeight);
-            if (gScreenTexSdl[i] != nullptr)
-            {
-                SDL_SetTextureScaleMode(gScreenTexSdl[i], SDL_SCALEMODE_NEAREST);
-            }
-        }
-    }
-#endif
 
     sdl3::initInputSdl3();
     sdl3::initRenderer3DContext();
@@ -499,7 +373,6 @@ void shutdownSystem()
 {
     sdl3::shutdownRenderer3DContext();
     sdl3::shutdownInputSdl3();
-#if AE_USE_OPENGL
     if (gScreenTextures[0] != 0)
     {
         glDeleteTextures(2, gScreenTextures);
@@ -526,35 +399,12 @@ void shutdownSystem()
         SDL_GL_DestroyContext(gGlContext);
         gGlContext = nullptr;
     }
-#else
-    for (int i = 0; i < 2; ++i)
-    {
-        if (gScreenTexSdl[i] != nullptr)
-        {
-            SDL_DestroyTexture(gScreenTexSdl[i]);
-            gScreenTexSdl[i] = nullptr;
-        }
-        if (gRenderers[i] != nullptr)
-        {
-            SDL_DestroyRenderer(gRenderers[i]);
-            gRenderers[i] = nullptr;
-        }
-    }
-    if (gWindowBot != nullptr)
-    {
-        SDL_DestroyWindow(gWindowBot);
-        gWindowBot = nullptr;
-    }
-#endif
     if (gWindow != nullptr)
     {
         SDL_DestroyWindow(gWindow);
         gWindow = nullptr;
     }
     SDL_Quit();
-#ifdef __3DS__
-    romfsExit();
-#endif
 }
 
 bool shouldQuit()
@@ -617,7 +467,6 @@ void endFrame()
     sdl3::compositeScreen2D(0, gScreenRgba[0], pixels3D);
     sdl3::compositeScreen2D(1, gScreenRgba[1], nullptr);
 
-#if AE_USE_OPENGL
     if (gGlContext == nullptr)
     {
         return;
@@ -665,49 +514,6 @@ void endFrame()
     }
 #endif
     SDL_GL_SwapWindow(gWindow);
-#else
-    if (gDualWindowMode)
-    {
-        for (int i = 0; i < 2; ++i)
-        {
-            if (gRenderers[i] == nullptr || gScreenTexSdl[i] == nullptr)
-            {
-                continue;
-            }
-            int rw = 0;
-            int rh = 0;
-            SDL_GetRenderOutputSize(gRenderers[i], &rw, &rh);
-            SDL_SetRenderDrawColor(gRenderers[i], 0, 0, 0, 255);
-            SDL_RenderClear(gRenderers[i]);
-            SDL_UpdateTexture(gScreenTexSdl[i], nullptr, gScreenRgba[i], sdl3::kScreenWidth * 4);
-            const float dstW = static_cast<float>(sdl3::kScreenWidth);
-            const float dstH = static_cast<float>(sdl3::kScreenHeight);
-            const float dstX = (rw > sdl3::kScreenWidth) ? static_cast<float>(rw - sdl3::kScreenWidth) * 0.5f : 0.0f;
-            const float dstY = (rh > sdl3::kScreenHeight) ? static_cast<float>(rh - sdl3::kScreenHeight) * 0.5f : 0.0f;
-            SDL_FRect dst{dstX, dstY, dstW, dstH};
-            SDL_RenderTexture(gRenderers[i], gScreenTexSdl[i], nullptr, &dst);
-            SDL_RenderPresent(gRenderers[i]);
-        }
-    }
-    else if (gRenderers[0] != nullptr)
-    {
-        SDL_SetRenderDrawColor(gRenderers[0], 0, 0, 0, 255);
-        SDL_RenderClear(gRenderers[0]);
-        for (int i = 0; i < 2; ++i)
-        {
-            if (gScreenTexSdl[i] != nullptr)
-            {
-                SDL_UpdateTexture(gScreenTexSdl[i], nullptr, gScreenRgba[i], sdl3::kScreenWidth * 4);
-                SDL_FRect dst{0.0f,
-                              static_cast<float>(i) * static_cast<float>(gWindowH) * 0.5f,
-                              static_cast<float>(gWindowW),
-                              static_cast<float>(gWindowH) * 0.5f};
-                SDL_RenderTexture(gRenderers[0], gScreenTexSdl[i], nullptr, &dst);
-            }
-        }
-        SDL_RenderPresent(gRenderers[0]);
-    }
-#endif
 }
 
 volatile int32_t* frameCounter()
@@ -718,21 +524,7 @@ volatile int32_t* frameCounter()
 void fatalError(const char* message)
 {
     std::fprintf(stderr, "[AEGIS FATAL] %s\n", message != nullptr ? message : "(null)");
-#ifdef __3DS__
-    consoleInit(GFX_TOP, nullptr);
-    std::printf("\n[AEGIS FATAL ERROR]\n%s\n\nPress START to exit.\n", message != nullptr ? message : "(null)");
-    while (aptMainLoop())
-    {
-        hidScanInput();
-        if (hidKeysDown() & KEY_START)
-        {
-            break;
-        }
-        gfxFlushBuffers();
-        gfxSwapBuffers();
-        gspWaitForVBlank();
-    }
-#elif !defined(__EMSCRIPTEN__)
+#ifndef __EMSCRIPTEN__
     SDL_ShowSimpleMessageBox(
         SDL_MESSAGEBOX_ERROR, "Aegis Engine Fatal Error", message != nullptr ? message : "Fatal error", gWindow);
 #endif
