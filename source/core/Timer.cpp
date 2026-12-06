@@ -49,20 +49,24 @@ bool Timer::isFinished() const
     return (currentTimerFrame() - startFrame) >= durationFrames;
 }
 
-ae::q20_12_t Timer::getDuration()
+ae::q20_12_t Timer::getDuration() const
 {
     return ae::q20_12_t::from_raw_value(
         static_cast<int32_t>((static_cast<uint64_t>(durationFrames) << 12) / TARGET_FPS));
 }
 
-ae::q20_12_t Timer::getElapsed()
+ae::q20_12_t Timer::getElapsed() const
 {
+    if (!running)
+    {
+        return ae::q20_12_t{0};
+    }
     uint32_t elapsedFrames = currentTimerFrame() - startFrame;
     return ae::q20_12_t::from_raw_value(
         static_cast<int32_t>((static_cast<uint64_t>(elapsedFrames) << 12) / TARGET_FPS));
 }
 
-ae::q20_12_t Timer::getProgress()
+ae::q20_12_t Timer::getProgress() const
 {
     ae::q20_12_t duration = getDuration();
     if (duration.raw_value() == 0)

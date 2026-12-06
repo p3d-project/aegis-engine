@@ -13,11 +13,48 @@
 
 #include <etl/vector.h>
 #include <string>
+#include <utility>
 
+/**
+ * @brief Component that loads, tracks, and frees 2D graphic assets (tiles, palettes, and maps) in RAM.
+ */
 class GraphicsComponent
 {
   public:
     bool active = false;
+
+    GraphicsComponent() = default;
+
+    ~GraphicsComponent()
+    {
+        destroy();
+    }
+
+    GraphicsComponent(const GraphicsComponent&) = delete;
+    GraphicsComponent& operator=(const GraphicsComponent&) = delete;
+
+    GraphicsComponent(GraphicsComponent&& other) noexcept
+        : active(other.active), id(other.id), loadedGraphics(std::move(other.loadedGraphics))
+    {
+        other.active = false;
+        other.id = -1;
+        other.loadedGraphics.clear();
+    }
+
+    GraphicsComponent& operator=(GraphicsComponent&& other) noexcept
+    {
+        if (this != &other)
+        {
+            destroy();
+            active = other.active;
+            id = other.id;
+            loadedGraphics = std::move(other.loadedGraphics);
+            other.active = false;
+            other.id = -1;
+            other.loadedGraphics.clear();
+        }
+        return *this;
+    }
 
     void init()
     {

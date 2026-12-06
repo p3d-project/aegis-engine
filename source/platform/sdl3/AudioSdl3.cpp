@@ -49,39 +49,14 @@ ActiveSfx gActiveSfx{};
 std::vector<int16_t> gMusicScratch;
 std::vector<int16_t> gSfxScratch;
 
-void SDLCALL sdlMusicStreamCallback(void*, SDL_AudioStream* stream, int additionalAmount, int)
-{
-    if (additionalAmount <= 0)
-    {
-        return;
-    }
-    {
-        std::lock_guard<std::mutex> lock(gAudioMutex);
-        if (gStreamChannels == 0)
-        {
-            return;
-        }
-        const uint32_t bytesPerFrame = static_cast<uint32_t>(sizeof(int16_t)) * gStreamChannels;
-        const uint32_t minFrames = (static_cast<uint32_t>(additionalAmount) + bytesPerFrame - 1u) / bytesPerFrame;
-        // Pre-buffer at least 2048 frames (~64ms @ 32kHz) into SDL_AudioStream to prevent underruns.
-        const uint32_t framesToPull = std::max<uint32_t>(minFrames, 2048u);
-        const size_t sampleCount = static_cast<size_t>(framesToPull) * gStreamChannels;
-        gMusicScratch.assign(sampleCount, 0);
-        if (gStreamCb != nullptr && !gStreamPaused)
-        {
-            gStreamCb(framesToPull, gMusicScratch.data(), gStreamChannels, gStreamUserData);
-        }
-        SDL_PutAudioStreamData(stream, gMusicScratch.data(), static_cast<int>(sampleCount * sizeof(int16_t)));
-    }
-}
-
 void SDLCALL sdlSfxStreamCallback(void*, SDL_AudioStream* stream, int additionalAmount, int)
 {
     if (additionalAmount <= 0)
     {
         return;
     }
-    const size_t totalSamples = static_cast<size_t>(additionalAmount) / sizeof(int16_t);
+    const size_t outFrames = (static_cast<size_t>(additionalAmount) + 3u) / 4u;
+    const size_t totalSamples = outFrames * 2u;
     {
         std::lock_guard<std::mutex> lock(gAudioMutex);
         gSfxScratch.assign(totalSamples, 0);
@@ -94,7 +69,6 @@ void SDLCALL sdlSfxStreamCallback(void*, SDL_AudioStream* stream, int additional
             }
             else
             {
-                const size_t outFrames = totalSamples / 2u;
                 const size_t srcFrames = wav.samples.size() / wav.channels;
                 const int32_t vol = gActiveSfx.volume;
                 const int32_t panRight = gActiveSfx.panning;
@@ -117,8 +91,10 @@ void SDLCALL sdlSfxStreamCallback(void*, SDL_AudioStream* stream, int additional
                         left = wav.samples[gActiveSfx.posFrames * 2];
                         right = wav.samples[gActiveSfx.posFrames * 2 + 1];
                     }
-                    gSfxScratch[i * 2] = static_cast<int16_t>(((left * vol) >> 8) * panLeft >> 7);
-                    gSfxScratch[i * 2 + 1] = static_cast<int16_t>(((right * vol) >> 8) * panRight >> 7);
+                    const int32_t mixedL = (((left * vol) >> 8) * panLeft) >> 7;
+                    const int32_t mixedR = (((right * vol) >> 8) * panRight) >> 7;
+                    gSfxScratch[i * 2] = static_cast<int16_t>(std::clamp<int32_t>(mixedL, -32768, 32767));
+                    gSfxScratch[i * 2 + 1] = static_cast<int16_t>(std::clamp<int32_t>(mixedR, -32768, 32767));
                     ++gActiveSfx.posFrames;
                 }
             }
@@ -131,30 +107,22 @@ void scanSfxDirectory()
 {
     namespace fs = std::filesystem;
     gSfxPaths.clear();
-    const fs::path base(gDataBasePath);
-    const fs::path candidates[] = {
-        base / ".." / "assets" / "sfx",
-        base / "sfx",
-    };
-    for (const auto& dir : candidates)
+    const fs::path dir = fs::path(gDataBasePath) / "sfx";
+    std::error_code ec;
+    if (!fs::exists(dir, ec) || !fs::is_directory(dir, ec))
     {
-        std::error_code ec;
-        if (!fs::exists(dir, ec) || !fs::is_directory(dir, ec))
+        return;
+    }
+    for (const auto& entry : fs::directory_iterator(dir, ec))
+    {
+        if (entry.is_regular_file() && entry.path().extension() == ".wav")
         {
-            continue;
+            gSfxPaths.push_back(entry.path().generic_string());
         }
-        for (const auto& entry : fs::directory_iterator(dir, ec))
-        {
-            if (entry.is_regular_file() && entry.path().extension() == ".wav")
-            {
-                gSfxPaths.push_back(entry.path().generic_string());
-            }
-        }
-        if (!gSfxPaths.empty())
-        {
-            std::sort(gSfxPaths.begin(), gSfxPaths.end());
-            break;
-        }
+    }
+    if (!gSfxPaths.empty())
+    {
+        std::sort(gSfxPaths.begin(), gSfxPaths.end());
     }
 }
 } // namespace
@@ -217,6 +185,7 @@ void shutdownAudio()
         SDL_CloseAudioDevice(gAudioDevice);
         gAudioDevice = 0;
     }
+    gActiveSfx = ActiveSfx{};
     gLoadedSfx.clear();
     gSfxPaths.clear();
 }
@@ -227,14 +196,6 @@ bool openAudioStream(uint32_t sampleRate, uint8_t channels, uint32_t, AudioStrea
     if (callback == nullptr || sampleRate == 0 || (channels != 1 && channels != 2) || gAudioDevice == 0)
     {
         return false;
-    }
-
-    {
-        std::lock_guard<std::mutex> lock(gAudioMutex);
-        gStreamCb = callback;
-        gStreamUserData = userData;
-        gStreamChannels = channels;
-        gStreamPaused = false;
     }
 
     SDL_AudioSpec srcSpec{};
@@ -250,20 +211,53 @@ bool openAudioStream(uint32_t sampleRate, uint8_t channels, uint32_t, AudioStrea
     {
         return false;
     }
-    SDL_SetAudioStreamGetCallback(gMusicStream, sdlMusicStreamCallback, nullptr);
     if (!SDL_BindAudioStream(gAudioDevice, gMusicStream))
     {
         SDL_DestroyAudioStream(gMusicStream);
         gMusicStream = nullptr;
         return false;
     }
+
+    {
+        std::lock_guard<std::mutex> lock(gAudioMutex);
+        gStreamCb = callback;
+        gStreamUserData = userData;
+        gStreamChannels = channels;
+        gStreamPaused = false;
+    }
+
     SDL_ResumeAudioDevice(gAudioDevice);
     return true;
 }
 
 void updateAudioStream()
 {
-    // SDL3 pulls samples asynchronously via sdlMusicStreamCallback.
+    if (gStreamPaused || gStreamCb == nullptr || gMusicStream == nullptr || gStreamChannels == 0)
+    {
+        return;
+    }
+
+    const int bytesPerFrame = static_cast<int>(sizeof(int16_t)) * gStreamChannels;
+    constexpr uint32_t kTargetFrames = 4096u;
+    constexpr uint32_t kChunkFrames = 1024u;
+    const int targetBytes = static_cast<int>(kTargetFrames) * bytesPerFrame;
+
+    while (SDL_GetAudioStreamQueued(gMusicStream) < targetBytes)
+    {
+        const size_t sampleCount = static_cast<size_t>(kChunkFrames) * gStreamChannels;
+        gMusicScratch.assign(sampleCount, 0);
+        const uint32_t writtenFrames = gStreamCb(kChunkFrames, gMusicScratch.data(), gStreamChannels, gStreamUserData);
+        if (writtenFrames == 0)
+        {
+            break;
+        }
+        const uint32_t clampedFrames = std::min(writtenFrames, kChunkFrames);
+        if (!SDL_PutAudioStreamData(
+                gMusicStream, gMusicScratch.data(), static_cast<int>(clampedFrames) * bytesPerFrame))
+        {
+            break;
+        }
+    }
 }
 
 void pauseAudioStream()
@@ -274,8 +268,10 @@ void pauseAudioStream()
 
 void resumeAudioStream()
 {
-    std::lock_guard<std::mutex> lock(gAudioMutex);
-    gStreamPaused = false;
+    {
+        std::lock_guard<std::mutex> lock(gAudioMutex);
+        gStreamPaused = false;
+    }
     if (gAudioDevice != 0)
     {
         SDL_ResumeAudioDevice(gAudioDevice);
@@ -302,13 +298,12 @@ void loadSfx(uint16_t sfxId)
     {
         return;
     }
-    if (gLoadedSfx.size() <= sfxId)
     {
-        gLoadedSfx.resize(static_cast<size_t>(sfxId) + 1u);
-    }
-    if (!gLoadedSfx[sfxId].samples.empty())
-    {
-        return;
+        std::lock_guard<std::mutex> lock(gAudioMutex);
+        if (sfxId < gLoadedSfx.size() && !gLoadedSfx[sfxId].samples.empty())
+        {
+            return;
+        }
     }
 
     SDL_AudioSpec srcSpec{};
@@ -326,17 +321,29 @@ void loadSfx(uint16_t sfxId)
 
     Uint8* dstBuf = nullptr;
     int dstLen = 0;
-    if (SDL_ConvertAudioSamples(&srcSpec, wavBuf, static_cast<int>(wavLen), &dstSpec, &dstBuf, &dstLen))
-    {
-        const size_t sampleCount = static_cast<size_t>(dstLen) / sizeof(int16_t);
-        std::lock_guard<std::mutex> lock(gAudioMutex);
-        gLoadedSfx[sfxId].samples.resize(sampleCount);
-        std::memcpy(gLoadedSfx[sfxId].samples.data(), dstBuf, static_cast<size_t>(dstLen));
-        gLoadedSfx[sfxId].channels = 2;
-        gLoadedSfx[sfxId].sampleRate = 22050;
-        SDL_free(dstBuf);
-    }
+    LoadedWav localWav{};
+    const bool converted =
+        SDL_ConvertAudioSamples(&srcSpec, wavBuf, static_cast<int>(wavLen), &dstSpec, &dstBuf, &dstLen);
     SDL_free(wavBuf);
+    if (!converted || dstBuf == nullptr || dstLen <= 0)
+    {
+        SDL_free(dstBuf);
+        return;
+    }
+
+    const size_t sampleCount = static_cast<size_t>(dstLen) / sizeof(int16_t);
+    localWav.samples.resize(sampleCount);
+    std::memcpy(localWav.samples.data(), dstBuf, sampleCount * sizeof(int16_t));
+    localWav.channels = 2;
+    localWav.sampleRate = 22050;
+    SDL_free(dstBuf);
+
+    std::lock_guard<std::mutex> lock(gAudioMutex);
+    if (gLoadedSfx.size() <= sfxId)
+    {
+        gLoadedSfx.resize(static_cast<size_t>(sfxId) + 1u);
+    }
+    gLoadedSfx[sfxId] = std::move(localWav);
 }
 
 void playSfx(uint16_t sfxId, uint8_t volume, uint8_t panning)

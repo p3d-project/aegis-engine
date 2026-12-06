@@ -16,6 +16,13 @@
 
 namespace aegis::save
 {
+/**
+ * @brief Migrates an in-memory save structure's header version to @p currentVersion.
+ * @tparam SaveT Trivially-copyable save structure with a `header.version` field.
+ * @param saveData Pointer to the save structure to migrate.
+ * @param currentVersion Target game version to stamp into the save header.
+ * @return true on success, false if @p saveData is null.
+ */
 template <typename SaveT>
     requires std::is_trivially_copyable_v<SaveT>
 bool migrateSaveVersion(SaveT* saveData, const GameVersion& currentVersion)
@@ -31,6 +38,14 @@ bool migrateSaveVersion(SaveT* saveData, const GameVersion& currentVersion)
     return true;
 }
 
+/**
+ * @brief Reads a save file from disk and migrates its version header if needed.
+ * @tparam SaveT Trivially-copyable save structure with a `header.version` field.
+ * @param saveData Destination buffer to populate with save data.
+ * @param currentVersion Expected game version; triggers migrateSaveVersion() on mismatch.
+ * @param savePath Path relative to the I/O base path (defaults to "save/save.sav").
+ * @return true if the save was read (and migrated if needed), false on error.
+ */
 template <typename SaveT>
     requires std::is_trivially_copyable_v<SaveT>
 bool readSave(SaveT* saveData, const GameVersion& currentVersion, std::string savePath = "save/save.sav")
@@ -66,6 +81,13 @@ bool readSave(SaveT* saveData, const GameVersion& currentVersion, std::string sa
     return true;
 }
 
+/**
+ * @brief Writes a save structure atomically to disk.
+ * @tparam SaveT Trivially-copyable save structure.
+ * @param saveData Pointer to the save data to serialize.
+ * @param savePath Path relative to the I/O base path (defaults to "save/save.sav").
+ * @return true on success, false if writing failed.
+ */
 template <typename SaveT>
     requires std::is_trivially_copyable_v<SaveT>
 bool writeSave(SaveT* saveData, std::string savePath = "save/save.sav")

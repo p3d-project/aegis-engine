@@ -19,8 +19,6 @@
 #include <entt/entt.hpp>
 #include <etl/vector.h>
 
-// !Todo replace floats with fixed point math for camera position and target position.
-
 class CameraSystem
 {
   public:
@@ -107,14 +105,14 @@ class CameraSystem
     Vec3<ae::q20_12_t> currentPos = {};
     Vec3<ae::q20_12_t> targetPos = {};
 
-    CharacterPosition charPos;
+    CharacterPosition charPos = {};
     CameraPosition camPos = {};
     ae::q20_12_t angle{0};
-    ae::q20_12_t distance{1.5};
-    ae::q20_12_t height{0.6};
-    ae::q20_12_t lookAhead{0.5};
-    ae::q20_12_t angleIncrement{0.05};
-    ae::q20_12_t freeCameraSpeed{0.02};
+    ae::q20_12_t distance = ae::q20_12_t::from_raw_value(6144);      // 1.5
+    ae::q20_12_t height = ae::q20_12_t::from_raw_value(2458);        // 0.6
+    ae::q20_12_t lookAhead = ae::q20_12_t::from_raw_value(2048);     // 0.5
+    ae::q20_12_t angleIncrement = ae::q20_12_t::from_raw_value(205); // 0.05
+    ae::q20_12_t freeCameraSpeed = ae::q20_12_t::from_raw_value(82); // 0.02
     bool isRotationLocked = false;
 
     // Path playback state

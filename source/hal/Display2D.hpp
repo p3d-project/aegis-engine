@@ -184,7 +184,7 @@ void setBgCenter(int bgHandle, int x, int y);
 void setBgRotateScale(int bgHandle, int16_t angle, int sx, int sy);
 
 /**
- * @brief Returns a writable pointer to a BMP_8 or BMP_16 background's pixel surface (256x192).
+ * @brief Returns a writable pointer to a BMP_8 or BMP_16 background's pixel surface (256px row stride, 256x192 visible region).
  * @param bgHandle Background handle.
  * @return Pointer to uint16_t pixel buffer, or nullptr if invalid.
  */
@@ -351,7 +351,7 @@ void clearSprites(Screen screen, int startIndex, int count);
  * @param fallbackSquare Square fallback dimension if w or h <= 0.
  * @return Matching SpriteDims value.
  */
-inline SpriteDims resolveSpriteDims(int w, int h, int fallbackSquare = 32)
+constexpr SpriteDims resolveSpriteDims(int w, int h, int fallbackSquare = 32)
 {
     if (w <= 0 || h <= 0)
     {
@@ -406,7 +406,7 @@ inline SpriteDims resolveSpriteDims(int w, int h, int fallbackSquare = 32)
  * @param ndsSizeEnum Raw Nds::SpriteSizeMode / SpriteSize integer value.
  * @return Matching SpriteDims value.
  */
-inline SpriteDims resolveSpriteDimsFromNdsSize(int ndsSizeEnum)
+constexpr SpriteDims resolveSpriteDimsFromNdsSize(int ndsSizeEnum)
 {
     switch (ndsSizeEnum)
     {

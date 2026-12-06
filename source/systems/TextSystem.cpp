@@ -136,6 +136,13 @@ void TextSystem::drawGlyph(const Glyph& glyph,
         return;
     }
 
+    const std::uint8_t* activeBitmap =
+        (bold && font->boldLoaded && font->bitmapBold != nullptr) ? font->bitmapBold : font->bitmap;
+    if (activeBitmap == nullptr)
+    {
+        return;
+    }
+
     for (int y = 0; y < glyph.height; y++)
     {
         int distY = italic ? glyph.height - 1 - y : 0; /// Distance from baseline
@@ -147,13 +154,13 @@ void TextSystem::drawGlyph(const Glyph& glyph,
             int bitmapY = glyph.yPos + y;
             int bitmapIndex = bitmapY * font->bitmapWidth + bitmapX;
 
-            if (bitmapIndex >= font->bitmapWidth * font->bitmapHeight)
+            if (bitmapIndex < 0 || bitmapIndex >= font->bitmapWidth * font->bitmapHeight)
             {
                 logMessage(LogSeverity::ERROR, "Bitmap index out of bounds");
                 continue;
             }
 
-            int pixelValue = bold ? font->bitmapBold[bitmapIndex] : font->bitmap[bitmapIndex];
+            int pixelValue = activeBitmap[bitmapIndex];
             if (pixelValue > 0)
             {
                 int screenX = cursorX + x + italicOffset;
@@ -352,6 +359,7 @@ std::unique_ptr<Text> TextSystem::createText(const std::string& text,
     newText->font = font;
     newText->videoBuffer = videoBuffer;
     newText->cursorPos = 0; // Start at the beginning of the text
+    newText->counter = 0;
     newText->bold = false;
     newText->italic = false;
     newText->underline = false;
@@ -395,42 +403,6 @@ void TextSystem::underlineGap(int startX, int y, int width, uint16_t* videoBuffe
         if (screenX >= 0 && screenX < 256 && y >= 0 && y < 192)
         {
             drawPixel(videoBuffer, screenX, y, color);
-        }
-    }
-}
-
-void TextSystem::testBitmap(Font* font, uint16_t* videoBuffer)
-{
-    for (int y = 0; y < 256; y++)
-    {
-        for (int x = 0; x < 256; x++)
-        {
-            int index = font->bitmap[y * font->bitmapWidth + x];
-            int pixelValue = font->bitmap[index];
-            if (pixelValue > 0)
-            {
-                drawPixel(videoBuffer, x, y, static_cast<int>(TextColor::DUAL_GREEN));
-            }
-        }
-    }
-}
-
-void TextSystem::testPalette(uint16_t* videoBuffer)
-{
-    for (int i = 0; i < 128; i += 2)
-    {
-        for (int y = 0; y < 50; y++)
-        {
-            drawPixel(videoBuffer, i, y, i);
-            drawPixel(videoBuffer, i + 1, y, i);
-        }
-    }
-    for (int i = 0; i < 128; i += 2)
-    {
-        for (int y = 0; y < 50; y++)
-        {
-            drawPixel(videoBuffer, i, y + 50, i + 128);
-            drawPixel(videoBuffer, i + 1, y + 50, i + 128);
         }
     }
 }

@@ -7,6 +7,7 @@
 #include "TextUtils.hpp"
 #include "core/Logger.hpp"
 #include "hal/Display2D.hpp"
+#include <algorithm>
 #include <cstring>
 #include <sstream>
 
@@ -138,9 +139,9 @@ bool loadPalette(std::string* path, bool sub)
         return false;
     }
 
+    const uint32_t copyBytes = std::min<uint32_t>(buffer.length(), 256u * sizeof(uint16_t));
     std::uint16_t* fontPalette = reinterpret_cast<std::uint16_t*>(buffer.get());
-    aegis::hal::uploadBgPalette(
-        sub ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN, fontPalette, 256u * sizeof(uint16_t));
+    aegis::hal::uploadBgPalette(sub ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN, fontPalette, copyBytes);
 
     return true;
 }

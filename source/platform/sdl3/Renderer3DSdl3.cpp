@@ -7,21 +7,19 @@
 #include "hal/Renderer3D.hpp"
 #include "platform/sdl3/GxDecoderSdl3.hpp"
 #include "platform/sdl3/Sdl3Internal.hpp"
-#include "utils/MathUtils.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <numbers>
 #include <vector>
 
 namespace aegis::hal
 {
 namespace
 {
-constexpr float kPiF = 3.14159265358979323846f;
-
 struct Mat4
 {
     float m[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
@@ -48,7 +46,7 @@ Mat4 matMul(const Mat4& a, const Mat4& b)
 
 Mat4 matPerspective(float fovDeg, float aspect, float zNear, float zFar)
 {
-    const float f = 1.0f / std::tan((fovDeg * 0.5f) * (kPiF / 180.0f));
+    const float f = 1.0f / std::tan((fovDeg * 0.5f) * (std::numbers::pi_v<float> / 180.0f));
     Mat4 r{};
     std::memset(r.m, 0, sizeof(r.m));
     r.m[0] = f / (aspect > 0.001f ? aspect : 1.333333f);
@@ -266,22 +264,6 @@ void main() {
 
 #undef AE_SHADER_HEADER
 
-GLuint compile3DShader(GLenum type, const char* src)
-{
-    GLuint s = glCreateShader(type);
-    glShaderSource(s, 1, &src, nullptr);
-    glCompileShader(s);
-    GLint ok = 0;
-    glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
-    if (!ok)
-    {
-        char logBuf[512];
-        glGetShaderInfoLog(s, sizeof(logBuf), nullptr, logBuf);
-        std::fprintf(stderr, "[Renderer3DSdl3] Shader compile error: %s\n", logBuf);
-    }
-    return s;
-}
-
 void begin3DPassIfNeeded()
 {
     glBindFramebuffer(GL_FRAMEBUFFER, gFbo);
@@ -337,14 +319,7 @@ void initRenderer3DContext()
         return;
     }
 
-    GLuint vs = compile3DShader(GL_VERTEX_SHADER, k3DVertSrc);
-    GLuint fs = compile3DShader(GL_FRAGMENT_SHADER, k3DFragSrc);
-    gShaderProg = glCreateProgram();
-    glAttachShader(gShaderProg, vs);
-    glAttachShader(gShaderProg, fs);
-    glLinkProgram(gShaderProg);
-    glDeleteShader(vs);
-    glDeleteShader(fs);
+    gShaderProg = linkGlProgram(k3DVertSrc, k3DFragSrc, "Renderer3DSdl3");
 
     gLocProj = glGetUniformLocation(gShaderProg, "uProj");
     gLocModelView = glGetUniformLocation(gShaderProg, "uModelView");
@@ -485,14 +460,23 @@ void init3D(const View3DConfig& config)
     }
 
     gFrameStarted = false;
-    begin3DPassIfNeeded();
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    gFrameStarted = false;
 }
 
 void shutdown3D()
 {
+    if (gContextReady)
+    {
+        for (auto& slot : gTextures)
+        {
+            if (slot.inUse && slot.glId != 0)
+            {
+                glDeleteTextures(1, &slot.glId);
+            }
+        }
+    }
+    gTextures.clear();
     g3DActive = false;
+    gFrameStarted = false;
     gBoundTex = -1;
     std::memset(gFramebufferRgba, 0, sizeof(gFramebufferRgba));
 }
@@ -554,7 +538,7 @@ void destroyTexture3D(TextureHandle tex)
     auto& slot = gTextures[static_cast<size_t>(tex)];
     if (slot.inUse)
     {
-        if (slot.glId != 0)
+        if (gContextReady && slot.glId != 0)
         {
             glDeleteTextures(1, &slot.glId);
         }
@@ -621,13 +605,16 @@ void releaseDisplayList(DisplayListHandle dl)
         return;
     }
     auto* mesh = reinterpret_cast<GlDisplayListMesh*>(dl);
-    if (mesh->vbo != 0)
+    if (gContextReady)
     {
-        glDeleteBuffers(1, &mesh->vbo);
-    }
-    if (mesh->vao != 0)
-    {
-        glDeleteVertexArrays(1, &mesh->vao);
+        if (mesh->vbo != 0)
+        {
+            glDeleteBuffers(1, &mesh->vbo);
+        }
+        if (mesh->vao != 0)
+        {
+            glDeleteVertexArrays(1, &mesh->vao);
+        }
     }
     delete mesh;
 }
@@ -677,19 +664,19 @@ void translateRaw3D(int32_t rawX, int32_t rawY, int32_t rawZ)
 
 void rotateX3D(int16_t angle15)
 {
-    const float rad = (static_cast<float>(angle15) * 2.0f * kPiF) / 32768.0f;
+    const float rad = (static_cast<float>(angle15) * 2.0f * std::numbers::pi_v<float>) / 32768.0f;
     gMvStack[static_cast<size_t>(gMvTop)] = matMul(gMvStack[static_cast<size_t>(gMvTop)], matRotateX(rad));
 }
 
 void rotateY3D(int16_t angle15)
 {
-    const float rad = (static_cast<float>(angle15) * 2.0f * kPiF) / 32768.0f;
+    const float rad = (static_cast<float>(angle15) * 2.0f * std::numbers::pi_v<float>) / 32768.0f;
     gMvStack[static_cast<size_t>(gMvTop)] = matMul(gMvStack[static_cast<size_t>(gMvTop)], matRotateY(rad));
 }
 
 void rotateZ3D(int16_t angle15)
 {
-    const float rad = (static_cast<float>(angle15) * 2.0f * kPiF) / 32768.0f;
+    const float rad = (static_cast<float>(angle15) * 2.0f * std::numbers::pi_v<float>) / 32768.0f;
     gMvStack[static_cast<size_t>(gMvTop)] = matMul(gMvStack[static_cast<size_t>(gMvTop)], matRotateZ(rad));
 }
 
@@ -744,9 +731,9 @@ void drawBillboard3D(ae::q4_12_t x,
         {
             dx /= dist;
             dz /= dist;
+            rX = dz;
+            rZ = -dx;
         }
-        rX = dz;
-        rZ = -dx;
     }
 
     const float rx = rX * hw;
@@ -777,9 +764,13 @@ void drawBillboard3D(ae::q4_12_t x,
 
 void flush3D()
 {
-    if (!gContextReady || !g3DActive || !gFrameStarted)
+    if (!gContextReady || !g3DActive)
     {
         return;
+    }
+    if (!gFrameStarted)
+    {
+        begin3DPassIfNeeded();
     }
     glBindFramebuffer(GL_FRAMEBUFFER, gFbo);
     glFinish();

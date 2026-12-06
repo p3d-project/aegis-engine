@@ -70,32 +70,9 @@ void main() {
 
 #undef AE_SHADER_HEADER
 
-GLuint compileShader(GLenum type, const char* src)
-{
-    GLuint shader = glCreateShader(type);
-    glShaderSource(shader, 1, &src, nullptr);
-    glCompileShader(shader);
-    GLint ok = 0;
-    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
-    if (!ok)
-    {
-        char logBuf[512];
-        glGetShaderInfoLog(shader, sizeof(logBuf), nullptr, logBuf);
-        std::fprintf(stderr, "[SystemSdl3] Shader compile error: %s\n", logBuf);
-    }
-    return shader;
-}
-
 void initPresentPipeline()
 {
-    GLuint vs = compileShader(GL_VERTEX_SHADER, kPresentVertSrc);
-    GLuint fs = compileShader(GL_FRAGMENT_SHADER, kPresentFragSrc);
-    gPresentProgram = glCreateProgram();
-    glAttachShader(gPresentProgram, vs);
-    glAttachShader(gPresentProgram, fs);
-    glLinkProgram(gPresentProgram);
-    glDeleteShader(vs);
-    glDeleteShader(fs);
+    gPresentProgram = sdl3::linkGlProgram(kPresentVertSrc, kPresentFragSrc, "SystemSdl3");
     gPresentTopTexLoc = glGetUniformLocation(gPresentProgram, "uTopTex");
     gPresentBotTexLoc = glGetUniformLocation(gPresentProgram, "uBotTex");
 
@@ -294,10 +271,11 @@ bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 
     const SDL_WindowFlags winFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-    gWindow = SDL_CreateWindow("Persona 3 Dual (Aegis Engine SDL3)", gWindowW, gWindowH, winFlags);
+    gWindow = SDL_CreateWindow("Aegis Engine", gWindowW, gWindowH, winFlags);
     if (gWindow == nullptr)
     {
         std::fprintf(stderr, "[SystemSdl3] SDL_CreateWindow failed: %s\n", SDL_GetError());
+        SDL_Quit();
         return false;
     }
 
@@ -305,12 +283,20 @@ bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
     if (gGlContext == nullptr)
     {
         std::fprintf(stderr, "[SystemSdl3] SDL_GL_CreateContext failed: %s\n", SDL_GetError());
+        SDL_DestroyWindow(gWindow);
+        gWindow = nullptr;
+        SDL_Quit();
         return false;
     }
 
     if (!sdl3::loadGlFunctions())
     {
         std::fprintf(stderr, "[SystemSdl3] OpenGL/WebGL2 functions unavailable.\n");
+        SDL_GL_DestroyContext(gGlContext);
+        gGlContext = nullptr;
+        SDL_DestroyWindow(gWindow);
+        gWindow = nullptr;
+        SDL_Quit();
         return false;
     }
 
@@ -334,13 +320,10 @@ bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
         namespace fs = std::filesystem;
         std::error_code ec;
         const fs::path base(outDataBasePath);
-        if (!fs::exists(base / "video" / "intro.vid", ec) || !fs::exists(base / "graphics", ec))
+        if (!fs::exists(base, ec) || !fs::is_directory(base, ec))
         {
-            std::fprintf(stderr,
-                         "[SystemSdl3] WARNING: Compiled assets appear missing under '%s' (e.g. video/intro.vid).\n"
-                         "             Build assets first via: cmake --preset host-assets && cmake --build --preset "
-                         "build-assets\n",
-                         outDataBasePath.c_str());
+            std::fprintf(
+                stderr, "[SystemSdl3] WARNING: Data directory '%s' does not exist.\n", outDataBasePath.c_str());
         }
     }
 #endif
@@ -463,15 +446,11 @@ void endFrame()
     glClear(GL_COLOR_BUFFER_BIT);
 
     // Preserve exact 2:3 dual-DS aspect ratio (256x384) via centered letterboxing/pillarboxing.
-    int vpW = drawableW;
-    int vpH = (drawableW * 3) / 2;
-    if (vpH > drawableH)
-    {
-        vpH = drawableH;
-        vpW = (drawableH * 2) / 3;
-    }
-    const int vpX = (drawableW - vpW) / 2;
-    const int vpY = (drawableH - vpH) / 2;
+    int vpX = 0;
+    int vpY = 0;
+    int vpW = 0;
+    int vpH = 0;
+    sdl3::computeLetterboxViewport(drawableW, drawableH, vpX, vpY, vpW, vpH);
     glViewport(vpX, vpY, vpW, vpH);
 
     glUseProgram(gPresentProgram);

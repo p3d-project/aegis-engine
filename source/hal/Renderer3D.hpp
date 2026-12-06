@@ -41,6 +41,7 @@ void shutdown3D();
  * @param width Texture width in pixels (power of two: 8..1024).
  * @param height Texture height in pixels (power of two: 8..1024).
  * @param bitmap Pointer to raw 16-bit texel data.
+ * @param isRGBA If true, bit 15 encodes 1-bit alpha (GL_RGBA); if false, all texels are opaque (GL_RGB).
  * @param wrapRepeat If true, enables S/T texture wrapping.
  * @return Valid TextureHandle (>= 0), or -1 on failure.
  */
@@ -162,6 +163,7 @@ void setPolyFormat3D(uint32_t polyFmt);
  * @param u1 Right UV coordinate (Q12.4 texels).
  * @param v1 Bottom UV coordinate (Q12.4 texels).
  * @param tex Texture handle to bind.
+ * @param faceCamera If true, rotates the quad around Y to face (eyeX, eyeZ); if false, aligns with world +X.
  * @param eyeX Camera world X (Q20.12).
  * @param eyeZ Camera world Z (Q20.12).
  */

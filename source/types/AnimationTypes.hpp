@@ -8,6 +8,9 @@
 #include <cstdint>
 #include <vector>
 
+/**
+ * @brief Compiled skeletal model binary format version.
+ */
 enum class ModelVersion
 {
     INVALID,
@@ -15,65 +18,51 @@ enum class ModelVersion
     MDL2
 };
 
-enum class CharacterAnimOption
-{
-    TOGGLE_AUTO_ANIM = 0,
-    ANIM_1 = 1,
-    ANIM_2 = 2,
-    ANIM_3 = 3,
-    ANIM_4 = 4,
-    ANIM_5 = 5,
-    ANIM_6 = 6,
-    ANIM_7 = 7,
-    ANIM_8 = 8,
-    ANIM_9 = 9,
-    ANIM_10 = 10,
-    ANIM_11 = 11,
-    ANIM_12 = 12,
-    ANIM_13 = 13,
-    ANIM_14 = 14,
-    ANIM_15 = 15,
-    ANIM_16 = 16,
-    ANIM_17 = 17,
-    ANIM_18 = 18,
-    ANIM_19 = 19,
-    ANIM_20 = 20,
-    ANIM_21 = 21,
-    ANIM_22 = 22,
-    ANIM_23 = 23,
-    ANIM_24 = 24
-};
-
+/**
+ * @brief Single animation keyframe storing local rotation and translation offsets.
+ */
 struct Keyframe
 {
-    int time;
-    int16_t rotX, rotY, rotZ;
-    int16_t posX, posY, posZ;
+    int time = 0;
+    int16_t rotX = 0, rotY = 0, rotZ = 0;
+    int16_t posX = 0, posY = 0, posZ = 0;
 };
 
+/**
+ * @brief Display-list geometry chunk associated with a single texture slot.
+ */
 struct SubList
 {
-    int texSlot;
+    int texSlot = -1;
     std::vector<uint32_t> displayList;
-    uint32_t displayListSize;
+    uint32_t displayListSize = 0;
 };
 
+/**
+ * @brief Sequence of keyframes for one node within an animation clip.
+ */
 struct AnimTrack
 {
     std::vector<Keyframe> frames;
 };
 
+/**
+ * @brief Named animation clip consisting of per-node keyframe tracks.
+ */
 struct Animation
 {
-    int duration;
+    int duration = 0;
     std::vector<AnimTrack> nodeTracks;
 };
 
+/**
+ * @brief Hierarchical skeletal node with pivot, display sub-lists, and children.
+ */
 struct AnimNode
 {
-    int id;
-    int parentId;
+    int id = 0;
+    int parentId = -1;
     std::vector<SubList> subLists;
     std::vector<int> children;
-    int16_t pivotX, pivotY, pivotZ;
+    int16_t pivotX = 0, pivotY = 0, pivotZ = 0;
 };

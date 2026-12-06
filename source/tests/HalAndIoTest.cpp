@@ -2,6 +2,7 @@
 #include "hal/Input.hpp"
 #include "platform/sdl3/GxDecoderSdl3.hpp"
 #include "utils/IOUtils.hpp"
+#include "utils/MathUtils.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -149,4 +150,47 @@ TEST(HalAndIoTest, GxDecoderDecodesTrianglesAndQuadsWithColorAndUv)
     EXPECT_NEAR(verts[0].v, 32.0f, 1e-4f);
     EXPECT_NEAR(verts[2].x, 1.0f, 1e-4f);
     EXPECT_NEAR(verts[2].y, 1.0f, 1e-4f);
+}
+
+TEST(HalAndIoTest, Display2DNullBitmapSurfaceSupportsFull16bppBounds)
+{
+    using namespace aegis::hal;
+
+    EXPECT_EQ(getBitmapSurface(-1), nullptr);
+    EXPECT_EQ(getBitmapSurface(8), nullptr);
+
+    const int bg = initBg(Screen::MAIN, 3, BgFormat::BMP_16, 0, 0, 0);
+    ASSERT_GE(bg, 0);
+
+    uint16_t* surface = getBitmapSurface(bg);
+    ASSERT_NE(surface, nullptr);
+
+    constexpr size_t kLastVisiblePixel = 191u * 256u + 255u;
+    constexpr size_t kLastStridePixel = 256u * 256u - 1u;
+    surface[0] = 0x801Fu;
+    surface[kLastVisiblePixel] = 0x83E0u;
+    surface[kLastStridePixel] = 0xFC00u;
+
+    EXPECT_EQ(surface[0], 0x801Fu);
+    EXPECT_EQ(surface[kLastVisiblePixel], 0x83E0u);
+    EXPECT_EQ(surface[kLastStridePixel], 0xFC00u);
+
+    clearBitmapSurface(bg, 256u * 256u * sizeof(uint16_t));
+    EXPECT_EQ(surface[0], 0u);
+    EXPECT_EQ(surface[kLastVisiblePixel], 0u);
+    EXPECT_EQ(surface[kLastStridePixel], 0u);
+}
+
+TEST(HalAndIoTest, MathUtilsEaseInOutCubicMatchesExpectedCurve)
+{
+    using aegis::math::ease;
+    using aegis::math::EaseMode;
+
+    EXPECT_NEAR(static_cast<double>(ease(EaseMode::IN_OUT_CUBIC, ae::q20_12_t{-0.5})), 0.0, 1e-3);
+    EXPECT_NEAR(static_cast<double>(ease(EaseMode::IN_OUT_CUBIC, ae::q20_12_t{0.0})), 0.0, 1e-3);
+    EXPECT_NEAR(static_cast<double>(ease(EaseMode::IN_OUT_CUBIC, ae::q20_12_t{0.25})), 0.0625, 1e-2);
+    EXPECT_NEAR(static_cast<double>(ease(EaseMode::IN_OUT_CUBIC, ae::q20_12_t{0.5})), 0.5, 1e-2);
+    EXPECT_NEAR(static_cast<double>(ease(EaseMode::IN_OUT_CUBIC, ae::q20_12_t{0.75})), 0.9375, 1e-2);
+    EXPECT_NEAR(static_cast<double>(ease(EaseMode::IN_OUT_CUBIC, ae::q20_12_t{1.0})), 1.0, 1e-3);
+    EXPECT_NEAR(static_cast<double>(ease(EaseMode::IN_OUT_CUBIC, ae::q20_12_t{1.5})), 1.0, 1e-3);
 }

@@ -74,11 +74,11 @@ void GraphicsComponent::unloadGraphic(GraphicAsset& asset)
     aegis::io::unloadFromRAM(asset.map);
 
     asset.id = -1;
-    asset.tiles = NULL;
+    asset.tiles = nullptr;
     asset.tilesLen = 0;
-    asset.pal = NULL;
+    asset.pal = nullptr;
     asset.palLen = 0;
-    asset.map = NULL;
+    asset.map = nullptr;
     asset.mapLen = 0;
 
     loadedGraphics.erase(it);

@@ -195,14 +195,85 @@ struct UIContext
     UIWidgetTree* activeDrawingTree = nullptr;     ///< Tree currently being drawn.
     LoadedUIScreen* activeDrawingScreen = nullptr; ///< Screen currently being drawn.
 
-    GraphicsComponent* graphics = nullptr;   ///< Shared graphics loader component.
-    TextComponent* textMain = nullptr;       ///< Main screen primary text component.
-    TextComponent* textSub = nullptr;        ///< Sub screen primary text component (ui_role 2).
-    TextComponent* textSubAlt = nullptr;     ///< Sub screen alternate text component (ui_role 3).
-    TextComponent* textSubOptions = nullptr; ///< Sub screen options text component (ui_role 4).
-    uint16_t* textSubVideoBuffer = nullptr;  ///< Sub screen 8bpp text bitmap pointer.
-    int nextOamIndexMain = 0;                ///< Next free main OAM slot index.
-    int nextOamIndexSub = 0;                 ///< Next free sub OAM slot index.
+    GraphicsComponent* graphics = nullptr;          ///< Shared graphics loader component.
+    TextComponent* textMain = nullptr;              ///< Main screen primary text component.
+    TextComponent* textSub = nullptr;               ///< Sub screen primary text component (ui_role 2).
+    TextComponent* textSubAlt = nullptr;            ///< Sub screen alternate text component (ui_role 3).
+    TextComponent* textSubOptions = nullptr;        ///< Sub screen options text component (ui_role 4).
+    uint16_t* textSubVideoBuffer = nullptr;         ///< Sub screen 8bpp text bitmap pointer.
+    static constexpr int maxOamSlots = 128;         ///< Hardware OAM slot count per engine.
+    std::array<bool, maxOamSlots> oamUsedMain = {}; ///< Occupied main OAM slots.
+    std::array<bool, maxOamSlots> oamUsedSub = {};  ///< Occupied sub OAM slots.
+
+    /**
+     * @brief Allocates a contiguous range of @p count OAM slots for the requested engine.
+     * @param subScreen True for sub OAM, false for main OAM.
+     * @param count Number of contiguous slots required.
+     * @return Starting slot index, or -1 if no contiguous range is available.
+     */
+    int allocateOamSlots(bool subScreen, int count = 1)
+    {
+        if (count <= 0 || count > maxOamSlots)
+        {
+            return -1;
+        }
+        auto& used = subScreen ? oamUsedSub : oamUsedMain;
+        int runStart = 0;
+        int runLen = 0;
+        for (int i = 0; i < maxOamSlots; ++i)
+        {
+            if (!used[i])
+            {
+                if (runLen == 0)
+                {
+                    runStart = i;
+                }
+                ++runLen;
+                if (runLen == count)
+                {
+                    for (int j = runStart; j < runStart + count; ++j)
+                    {
+                        used[j] = true;
+                    }
+                    return runStart;
+                }
+            }
+            else
+            {
+                runLen = 0;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * @brief Releases a previously allocated contiguous range of OAM slots.
+     * @param subScreen True for sub OAM, false for main OAM.
+     * @param startIndex Starting OAM slot index.
+     * @param count Number of contiguous slots to release.
+     */
+    void releaseOamSlots(bool subScreen, int startIndex, int count = 1)
+    {
+        if (startIndex < 0 || count <= 0)
+        {
+            return;
+        }
+        auto& used = subScreen ? oamUsedSub : oamUsedMain;
+        const int end = (startIndex + count < maxOamSlots) ? (startIndex + count) : maxOamSlots;
+        for (int i = startIndex; i < end; ++i)
+        {
+            used[i] = false;
+        }
+    }
+
+    /**
+     * @brief Marks all main and sub OAM slots as available.
+     */
+    void resetOamSlots()
+    {
+        oamUsedMain.fill(false);
+        oamUsedSub.fill(false);
+    }
 };
 
 /**

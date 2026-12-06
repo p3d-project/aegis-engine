@@ -6,7 +6,6 @@
 
 #include "hal/Audio.hpp"
 
-#include <cstring>
 #include <etl/vector.h>
 #include <maxmod9.h>
 #include <nds.h>

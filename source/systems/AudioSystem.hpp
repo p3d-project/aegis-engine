@@ -1,6 +1,6 @@
 /**
- * @file AudioManager.hpp
- * @brief Manager for hardware specific audio functions
+ * @file AudioSystem.hpp
+ * @brief ECS audio system and Maxmod QOA/SFX playback controls
  * @author Taha Rashid (TheBossT910 / thebosst)
  */
 
@@ -11,8 +11,16 @@
 #include <etl/vector.h>
 #include <string>
 
+/**
+ * @brief Runtime state for active QOA music streaming and loaded SFX.
+ */
 struct AudioContext
 {
+    AudioContext() = default;
+    ~AudioContext();
+    AudioContext(const AudioContext&) = delete;
+    AudioContext& operator=(const AudioContext&) = delete;
+
     qoaplay_desc* qp = nullptr;
     bool isLoopingEnabled = false;
     bool isAudioRegistered = false;
@@ -28,8 +36,19 @@ void audioSystem(entt::registry& registry);
 
 namespace aegis::audio
 {
+/**
+ * @brief Initializes audio and attaches an AudioContext to the registry.
+ *
+ * @param registry     the ECS registry owning AudioContext
+ * @param soundbankBin optional soundbank binary pointer (nullptr for streaming-only)
+ */
 void init(entt::registry& registry, const void* soundbankBin = nullptr);
 
+/**
+ * @brief Stops active audio streaming and detaches the active AudioContext.
+ *
+ * @param registry the ECS registry owning AudioContext
+ */
 void shutdown(entt::registry& registry);
 
 /**
@@ -54,6 +73,8 @@ void pauseAudio();
 
 /**
      * @brief Deregister the currently registered audio
+     *
+     * @param registry the ECS registry owning AudioContext
      */
 void stopAudio(entt::registry& registry);
 
@@ -81,6 +102,7 @@ void stopSFX();
 /**
      * @brief Get the total duration of the audio
      *
+     * @param registry the ECS registry owning AudioContext
      * @return ae::q20_12_t the duration in seconds
      */
 ae::q20_12_t getDuration(entt::registry& registry); // unused
@@ -88,6 +110,7 @@ ae::q20_12_t getDuration(entt::registry& registry); // unused
 /**
      * @brief Get the current time of the audio
      *
+     * @param registry the ECS registry owning AudioContext
      * @return ae::q20_12_t the time in seconds
      */
 ae::q20_12_t getTime(entt::registry& registry);

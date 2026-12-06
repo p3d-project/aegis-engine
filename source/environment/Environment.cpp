@@ -9,8 +9,8 @@
 #include "hal/Renderer3D.hpp"
 #include "utils/IOUtils.hpp"
 #include <cstdint>
-#include <stdio.h>
-#include <stdlib.h>
+#include <cstdio>
+#include <cstdlib>
 #include <string>
 
 Environment::Environment() : dbEntry(nullptr), fbConfig(nullptr)
@@ -24,28 +24,13 @@ Environment::Environment() : dbEntry(nullptr), fbConfig(nullptr)
     }
 }
 
-bool Environment::load(const EnvironmentDbEntry* entry,
-                       std::array<const unsigned int*, MAX_ENVIRONMENT_TEXTURES> bitmaps)
+bool Environment::loadEnvBinary(const std::string& fullBinaryPath, int maxTextureCount)
 {
-    cleanup();
-
-    // Guard against a missing/oversized db entry before touching it
-    if (!entry || entry->textureCount > MAX_ENVIRONMENT_TEXTURES)
-    {
-        logMessage(LogSeverity::ERROR, "EnvironmentDbEntry textures exceeds MAX_ENVIRONMENT_TEXTURES or entry is null");
-        return false;
-    }
-
-    dbEntry = entry;
-
-    const std::string fullBinaryPath =
-        aegis::io::getBasePath() + "environments/" + entry->name + "/" + entry->binaryFile;
-
 #ifndef NDEBUG
     logMessage(LogSeverity::DEBUG, "Opening '" + fullBinaryPath + "'");
 #endif
 
-    FILE* file = fopen(fullBinaryPath.c_str(), "rb");
+    FILE* file = std::fopen(fullBinaryPath.c_str(), "rb");
     if (!file)
     {
         logMessage(LogSeverity::ERROR, "Failed to open environment file: " + fullBinaryPath);
@@ -54,47 +39,30 @@ bool Environment::load(const EnvironmentDbEntry* entry,
     }
 
     char magic[4];
-    if (fread(magic, 1, 4, file) != 4)
-    {
-        logMessage(LogSeverity::ERROR, "Failed to read environment magic header from: " + fullBinaryPath);
-        fclose(file);
-        cleanup();
-        return false;
-    }
-
-    if (magic[0] != 'E' || magic[1] != 'N' || magic[2] != 'V' || magic[3] != '1')
+    if (std::fread(magic, 1, 4, file) != 4 || magic[0] != 'E' || magic[1] != 'N' || magic[2] != 'V' || magic[3] != '1')
     {
         logMessage(LogSeverity::ERROR, "Invalid environment magic header in: " + fullBinaryPath);
-        fclose(file);
+        std::fclose(file);
         cleanup();
         return false;
     }
 
     uint32_t groupCount = 0;
-    if (fread(&groupCount, sizeof(uint32_t), 1, file) != 1)
+    if (std::fread(&groupCount, sizeof(uint32_t), 1, file) != 1 || groupCount > static_cast<uint32_t>(maxTextureCount))
     {
-        logMessage(LogSeverity::ERROR, "Failed to read groupCount from: " + fullBinaryPath);
-        fclose(file);
+        logMessage(LogSeverity::ERROR, "Invalid groupCount in: " + fullBinaryPath);
+        std::fclose(file);
         cleanup();
         return false;
     }
 
-    if (groupCount > (uint32_t)entry->textureCount)
-    {
-        logMessage(LogSeverity::ERROR, "groupCount exceeds entry->textureCount in: " + fullBinaryPath);
-        fclose(file);
-        cleanup();
-        return false;
-    }
-
-    // Display list load
     for (uint32_t i = 0; i < groupCount; i++)
     {
-        if (fread(&dlSizes[i], sizeof(uint32_t), 1, file) != 1)
+        if (std::fread(&dlSizes[i], sizeof(uint32_t), 1, file) != 1)
         {
             logMessage(LogSeverity::ERROR, "Failed to read display list size in: " + fullBinaryPath);
-            fclose(file);
-            cleanup(); // frees any displayLists[0..i) already allocated this call
+            std::fclose(file);
+            cleanup();
             return false;
         }
 
@@ -102,21 +70,28 @@ bool Environment::load(const EnvironmentDbEntry* entry,
 
         if (dlSizes[i] > 0)
         {
-            displayLists[i] = (uint32_t*)malloc((dlSizes[i] + 1) * sizeof(uint32_t));
+            if (dlSizes[i] > (SIZE_MAX / sizeof(uint32_t)) - 1)
+            {
+                logMessage(LogSeverity::ERROR, "Display list size overflow in: " + fullBinaryPath);
+                std::fclose(file);
+                cleanup();
+                return false;
+            }
 
+            displayLists[i] =
+                static_cast<uint32_t*>(std::malloc((static_cast<size_t>(dlSizes[i]) + 1) * sizeof(uint32_t)));
             if (!displayLists[i])
             {
                 logMessage(LogSeverity::ERROR, "Failed to allocate memory for environment display list");
-                fclose(file);
+                std::fclose(file);
                 cleanup();
                 return false;
             }
 
             displayLists[i][0] = dlSizes[i];
-
-            if (fread(&displayLists[i][1], sizeof(uint32_t), dlSizes[i], file) != dlSizes[i])
+            if (std::fread(&displayLists[i][1], sizeof(uint32_t), dlSizes[i], file) != dlSizes[i])
             {
-                fclose(file);
+                std::fclose(file);
                 cleanup();
                 return false;
             }
@@ -124,14 +99,38 @@ bool Environment::load(const EnvironmentDbEntry* entry,
         }
     }
 
-    fclose(file);
+    std::fclose(file);
+    return true;
+}
+
+bool Environment::load(const EnvironmentDbEntry* entry,
+                       std::array<const unsigned int*, MAX_ENVIRONMENT_TEXTURES> bitmaps)
+{
+    cleanup();
+
+    // Guard against a missing, negative, or oversized db entry before touching it
+    if (!entry || entry->textureCount < 0 || entry->textureCount > MAX_ENVIRONMENT_TEXTURES)
+    {
+        logMessage(LogSeverity::ERROR, "EnvironmentDbEntry textures out of range or entry is null");
+        return false;
+    }
+
+    dbEntry = entry;
+
+    const std::string fullBinaryPath =
+        aegis::io::getBasePath() + "environments/" + entry->name + "/" + entry->binaryFile;
+
+    if (!loadEnvBinary(fullBinaryPath, entry->textureCount))
+    {
+        return false;
+    }
 
     // Texture upload
     for (int i = 0; i < entry->textureCount; i++)
     {
         textureIDs[i] = -1;
 
-        if (bitmaps.empty() || !bitmaps[i])
+        if (!bitmaps[i])
         {
             continue;
         }
@@ -171,77 +170,16 @@ bool Environment::load(const Types::EnvironmentConfig* config,
     const std::string fullBinaryPath =
         aegis::io::getBasePath() + "environments/" + config->name()->str() + "/" + config->binary_file()->str();
 
-#ifndef NDEBUG
-    logMessage(LogSeverity::DEBUG, "Opening '" + fullBinaryPath + "'");
-#endif
-
-    FILE* file = fopen(fullBinaryPath.c_str(), "rb");
-    if (!file)
+    if (!loadEnvBinary(fullBinaryPath, textureCount))
     {
-        logMessage(LogSeverity::ERROR, "Failed to open environment file: " + fullBinaryPath);
-        cleanup();
         return false;
     }
-
-    char magic[4];
-    if (fread(magic, 1, 4, file) != 4 || magic[0] != 'E' || magic[1] != 'N' || magic[2] != 'V' || magic[3] != '1')
-    {
-        logMessage(LogSeverity::ERROR, "Invalid environment magic header in: " + fullBinaryPath);
-        fclose(file);
-        cleanup();
-        return false;
-    }
-
-    uint32_t groupCount = 0;
-    if (fread(&groupCount, sizeof(uint32_t), 1, file) != 1 || groupCount > static_cast<uint32_t>(textureCount))
-    {
-        logMessage(LogSeverity::ERROR, "Invalid groupCount in: " + fullBinaryPath);
-        fclose(file);
-        cleanup();
-        return false;
-    }
-
-    for (uint32_t i = 0; i < groupCount; i++)
-    {
-        if (fread(&dlSizes[i], sizeof(uint32_t), 1, file) != 1)
-        {
-            logMessage(LogSeverity::ERROR, "Failed to read display list size in: " + fullBinaryPath);
-            fclose(file);
-            cleanup();
-            return false;
-        }
-
-        displayLists[i] = nullptr;
-
-        if (dlSizes[i] > 0)
-        {
-            displayLists[i] = (uint32_t*)malloc((dlSizes[i] + 1) * sizeof(uint32_t));
-            if (!displayLists[i])
-            {
-                logMessage(LogSeverity::ERROR, "Failed to allocate memory for environment display list");
-                fclose(file);
-                cleanup();
-                return false;
-            }
-
-            displayLists[i][0] = dlSizes[i];
-            if (fread(&displayLists[i][1], sizeof(uint32_t), dlSizes[i], file) != dlSizes[i])
-            {
-                fclose(file);
-                cleanup();
-                return false;
-            }
-            dlHandles[i] = aegis::hal::registerDisplayList(displayLists[i]);
-        }
-    }
-
-    fclose(file);
 
     for (int i = 0; i < textureCount; i++)
     {
         textureIDs[i] = -1;
 
-        if (bitmaps.empty() || !bitmaps[i])
+        if (!bitmaps[i])
         {
             continue;
         }
@@ -332,7 +270,7 @@ void Environment::drawBillboards(bool faceCamera, ae::q20_12_t camX, ae::q20_12_
     {
         const auto& bb = dbEntry->billboards[i];
         // Skip any billboard that references an out-of-range texture slot
-        if (bb.texSlot >= dbEntry->textureCount)
+        if (bb.texSlot < 0 || bb.texSlot >= dbEntry->textureCount)
         {
             continue;
         }

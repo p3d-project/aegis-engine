@@ -16,10 +16,12 @@
  */
 struct RGBA
 {
-    int8_t red;
-    int8_t green;
-    int8_t blue;
-    int8_t alpha;
+    int8_t red = 0;
+    int8_t green = 0;
+    int8_t blue = 0;
+    int8_t alpha = 0;
+
+    RGBA() = default;
 
     /**
      * @brief Constructor to initialize RGBA data structure .
@@ -40,7 +42,7 @@ struct RGBA
 struct View3DConfig
 {
     /// @brief This is a bitmask of various settings, which will be passed to `glEnable()`.
-    int settings;
+    int settings = 0;
     /// @brief This is a bitmask of various polygon parameters (default: alpha 31 | cull back = 0x1F0080).
     uint32_t polyParams = 2031744u;
 
@@ -50,15 +52,15 @@ struct View3DConfig
 
     int fov = 55;
     ae::q20_12_t aspect = ae::q20_12_t::from_raw_value(5461); // 256 / 192 (4:3)
-    /// @brief Defines how close the cmaera can see.
-    ae::q20_12_t nearPlane = ae::q20_12_t{0.1};
+    /// @brief Defines how close the camera can see.
+    ae::q20_12_t nearPlane = ae::q20_12_t::from_raw_value(410); // 0.1
     /// @brief Defines how far the camera can see.
     int farPlane = 40;
 
     /// @brief Outline color in RGB15 format. If < 0, outline will not be enabled.
     int32_t outlineColor = -1;
 
-    /// @brief RGBA values for the foh color. If the r value is -1, fog will not be enabled.
+    /// @brief RGBA values for the fog color. If the r value is -1, fog will not be enabled.
     RGBA fogColor = RGBA(-1, 0, 0, 0);
     uint8_t shift = 1;
     /// @brief How thick (translucent) the fog is

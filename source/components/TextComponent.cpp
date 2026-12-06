@@ -142,7 +142,7 @@ void TextComponent::appearTextSkip()
     ts.appearTextSkip(appearingText.get());
 }
 
-bool TextComponent::appearTextPaused()
+bool TextComponent::appearTextPaused() const
 {
     return ts.appearTextPaused(appearingText.get());
 }
@@ -157,7 +157,7 @@ void TextComponent::appearTextStop()
     appearingText.reset();
 }
 
-bool TextComponent::appearTextDone()
+bool TextComponent::appearTextDone() const
 {
     return ts.appearTextDone(appearingText.get());
 }
@@ -191,22 +191,22 @@ void TextComponent::clearScreen()
     appearTextStop();
 }
 
-int TextComponent::getFontSize()
+int TextComponent::getFontSize() const
 {
     return fontSize;
 }
 
-int TextComponent::getLineSpacing()
+int TextComponent::getLineSpacing() const
 {
     return lineSpacing;
 }
 
-int TextComponent::getLetterSpacing()
+int TextComponent::getLetterSpacing() const
 {
     return letterSpacing;
 }
 
-int TextComponent::getSpaceWidth()
+int TextComponent::getSpaceWidth() const
 {
     return spaceWidth;
 }
@@ -224,14 +224,4 @@ void TextComponent::setLineSpacing(int value)
 void TextComponent::setSpaceWidth(int value)
 {
     spaceWidth = value;
-}
-
-void TextComponent::testBitmap()
-{
-    ts.testBitmap(font.get(), videoBuffer);
-}
-
-void TextComponent::testPalette()
-{
-    ts.testPalette(videoBuffer);
 }

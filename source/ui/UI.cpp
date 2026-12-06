@@ -1,4 +1,3 @@
-#include <cstdint>
 /**
  * @file    UI.cpp
  * @brief   UI implementation, hardware screen lifecycle & FlatBuffers UIScreenDef loader
@@ -11,6 +10,7 @@
 #include "hal/Display2D.hpp"
 #include "utils/FlatBufferLoader.hpp"
 #include "utils/RenderUtils.hpp"
+#include <cstdint>
 #include <cstdio>
 #include <utility>
 
@@ -398,6 +398,10 @@ void releaseScreenHardware(UIContext& ctx, LoadedUIScreen& screen)
                     sp->altPalAsset = {};
                 }
             }
+            if (sp->oamIndex >= 0)
+            {
+                ctx.releaseOamSlots(sp->subScreen, sp->oamIndex, 1);
+            }
             sp->loaded = false;
             sp->oamIndex = -1;
         }
@@ -411,6 +415,10 @@ void releaseScreenHardware(UIContext& ctx, LoadedUIScreen& screen)
                     aegis::hal::freeSpriteGfx(screenTarget, sg->gfxSlots[i]);
                     sg->gfxSlots[i] = nullptr;
                 }
+            }
+            if (sg->startOamIndex >= 0)
+            {
+                ctx.releaseOamSlots(sg->subScreen, sg->startOamIndex, sg->maxSprites);
             }
             sg->activeCount = 0;
             sg->startOamIndex = -1;
@@ -594,8 +602,7 @@ void unloadAllUIScreens(entt::registry& registry)
         }
         ctx->pendingShow.clear();
         ctx->pendingHide.clear();
-        ctx->nextOamIndexMain = 0;
-        ctx->nextOamIndexSub = 0;
+        ctx->resetOamSlots();
     }
 }
 

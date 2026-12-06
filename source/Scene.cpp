@@ -6,9 +6,8 @@
 
 #include "Scene.hpp"
 #include "components_generated.h"
+#include "utils/FlatBufferLoader.hpp"
 #include <cstdint>
-#include <cstdio>
-#include <cstring>
 #include <utility>
 #include <vector>
 
@@ -38,37 +37,6 @@ SceneFlowState& getOrCreateFlowState(entt::registry& registry)
         return *st;
     }
     return registry.ctx().emplace<SceneFlowState>();
-}
-
-// Reads a whole file into 'out' with a single exact-size allocation.
-bool readFile(etl::string_view path, std::vector<std::uint8_t>& out)
-{
-    char cPath[256];
-    if (path.empty() || path.size() >= sizeof(cPath))
-    {
-        return false;
-    }
-    std::memcpy(cPath, path.data(), path.size());
-    cPath[path.size()] = '\0';
-
-    std::FILE* file = std::fopen(cPath, "rb");
-    if (nullptr == file)
-    {
-        return false;
-    }
-
-    std::fseek(file, 0, SEEK_END);
-    const long size = std::ftell(file);
-    std::rewind(file);
-
-    bool ok = false;
-    if (size > 0)
-    {
-        out.resize(static_cast<std::size_t>(size));
-        ok = std::fread(out.data(), 1u, out.size(), file) == out.size();
-    }
-    std::fclose(file);
-    return ok;
 }
 
 void populateScene(entt::registry& registry, Scenes::SceneDef* sceneDef)
@@ -192,7 +160,7 @@ bool loadScene(entt::registry& registry, etl::string_view binaryPath)
     // Load and verify before unloading, so a bad file leaves the current scene intact.
     // Old and new buffers briefly coexist.
     std::vector<std::uint8_t> buffer;
-    if (!readFile(binaryPath, buffer))
+    if (!aegis::io::readBinaryFile(std::string(binaryPath.data(), binaryPath.size()), buffer))
     {
         return false;
     }
@@ -227,6 +195,10 @@ void unloadScene(entt::registry& registry)
     registry.ctx().erase<const flatbuffers::Vector<flatbuffers::Offset<Types::UIScreenDef>>*>();
     registry.ctx().erase<const Scenes::VideoSceneDef*>();
     registry.ctx().erase<SceneBuffer>();
+    if (auto* flow = registry.ctx().find<SceneFlowState>())
+    {
+        flow->events.clear();
+    }
 }
 
 void requestSceneTransition(entt::registry& registry, etl::string_view sceneRelPath, std::int32_t fadeOutRaw)

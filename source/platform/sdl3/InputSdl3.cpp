@@ -15,6 +15,7 @@ namespace aegis::hal
 namespace
 {
 uint32_t gLiveHeld = 0;
+uint32_t gPendingDown = 0;
 uint32_t gPrevHeld = 0;
 uint32_t gCurDown = 0;
 uint32_t gCurHeld = 0;
@@ -94,7 +95,8 @@ uint32_t mapGamepadButton(uint8_t btn)
     }
 }
 
-void updateTouchNormalized(float normX, float normY, bool pressed, int windowW = 0, int windowH = 0)
+void updateTouchNormalized(
+    float normX, float normY, bool pressed, bool isNewPress = false, int windowW = 0, int windowH = 0)
 {
     if (!pressed)
     {
@@ -107,19 +109,16 @@ void updateTouchNormalized(float normX, float normY, bool pressed, int windowW =
     float v = normY;
     if (windowW > 0 && windowH > 0)
     {
-        const float w = static_cast<float>(windowW);
-        const float h = static_cast<float>(windowH);
-        float vpW = w;
-        float vpH = w * 1.5f;
-        if (vpH > h)
+        int vpX = 0;
+        int vpY = 0;
+        int vpW = 0;
+        int vpH = 0;
+        sdl3::computeLetterboxViewport(windowW, windowH, vpX, vpY, vpW, vpH);
+        if (vpW > 0 && vpH > 0)
         {
-            vpH = h;
-            vpW = h * (2.0f / 3.0f);
+            u = (normX * static_cast<float>(windowW) - static_cast<float>(vpX)) / static_cast<float>(vpW);
+            v = (normY * static_cast<float>(windowH) - static_cast<float>(vpY)) / static_cast<float>(vpH);
         }
-        const float vpX = (w - vpW) * 0.5f;
-        const float vpY = (h - vpH) * 0.5f;
-        u = (normX * w - vpX) / vpW;
-        v = (normY * h - vpY) / vpH;
     }
 
     if (u >= 0.0f && u <= 1.0f && v >= 0.5f && v <= 1.0f)
@@ -130,6 +129,10 @@ void updateTouchNormalized(float normX, float normY, bool pressed, int windowW =
         gTouch.py = static_cast<int16_t>(std::clamp(py, 0, sdl3::kScreenHeight - 1));
         gTouch.active = true;
         gLiveHeld |= keyBit(Key::TOUCH);
+        if (isNewPress)
+        {
+            gPendingDown |= keyBit(Key::TOUCH);
+        }
     }
     else
     {
@@ -175,7 +178,9 @@ void handleInputEvent(const SDL_Event& event, int windowW, int windowH)
         resumeAudioOnGesture();
         if (!event.key.repeat)
         {
-            gLiveHeld |= mapKeycode(event.key.key);
+            const uint32_t bit = mapKeycode(event.key.key);
+            gLiveHeld |= bit;
+            gPendingDown |= bit;
         }
         break;
     case SDL_EVENT_KEY_UP:
@@ -213,8 +218,13 @@ void handleInputEvent(const SDL_Event& event, int windowW, int windowH)
         }
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-        gLiveHeld |= mapGamepadButton(event.gbutton.button);
+    {
+        resumeAudioOnGesture();
+        const uint32_t bit = mapGamepadButton(event.gbutton.button);
+        gLiveHeld |= bit;
+        gPendingDown |= bit;
         break;
+    }
     case SDL_EVENT_GAMEPAD_BUTTON_UP:
         gLiveHeld &= ~mapGamepadButton(event.gbutton.button);
         break;
@@ -224,6 +234,7 @@ void handleInputEvent(const SDL_Event& event, int windowW, int windowH)
         {
             updateTouchNormalized(event.button.x / static_cast<float>(windowW),
                                   event.button.y / static_cast<float>(windowH),
+                                  true,
                                   true,
                                   windowW,
                                   windowH);
@@ -235,6 +246,7 @@ void handleInputEvent(const SDL_Event& event, int windowW, int windowH)
             updateTouchNormalized(event.motion.x / static_cast<float>(windowW),
                                   event.motion.y / static_cast<float>(windowH),
                                   true,
+                                  false,
                                   windowW,
                                   windowH);
         }
@@ -247,9 +259,10 @@ void handleInputEvent(const SDL_Event& event, int windowW, int windowH)
         break;
     case SDL_EVENT_FINGER_DOWN:
         resumeAudioOnGesture();
-        [[fallthrough]];
+        updateTouchNormalized(event.tfinger.x, event.tfinger.y, true, true, windowW, windowH);
+        break;
     case SDL_EVENT_FINGER_MOTION:
-        updateTouchNormalized(event.tfinger.x, event.tfinger.y, true, windowW, windowH);
+        updateTouchNormalized(event.tfinger.x, event.tfinger.y, true, false, windowW, windowH);
         break;
     case SDL_EVENT_FINGER_UP:
     case SDL_EVENT_FINGER_CANCELED:
@@ -263,7 +276,8 @@ void handleInputEvent(const SDL_Event& event, int windowW, int windowH)
 
 void pollInput()
 {
-    gCurDown = gLiveHeld & ~gPrevHeld;
+    gCurDown = (gLiveHeld & ~gPrevHeld) | gPendingDown;
+    gPendingDown = 0;
     gCurHeld = gLiveHeld;
     gPrevHeld = gLiveHeld;
 }

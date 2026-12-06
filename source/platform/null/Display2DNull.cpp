@@ -12,7 +12,7 @@ namespace aegis::hal
 {
 namespace
 {
-uint16_t gBitmapSurfaces[8][256 * 192 / 2]{};
+uint16_t gBitmapSurfaces[8][256 * 256]{};
 uint8_t gDummySpriteSlot = 0;
 } // namespace
 

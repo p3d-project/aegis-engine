@@ -7,9 +7,10 @@
 #include "controllers/AnimationController.hpp"
 #include "core/Logger.hpp"
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <memory>
-#include <stdio.h>
-#include <string.h>
 #include <string>
 
 AnimationController* AnimationController::instance = nullptr;
@@ -70,14 +71,17 @@ static ModelVersion readModelVersion(FILE* file)
 {
     char magic[4];
 
-    fread(magic, 1, 4, file);
+    if (std::fread(magic, 1, 4, file) != 4)
+    {
+        return ModelVersion::INVALID;
+    }
 
-    if (strncmp(magic, "MDL1", 4) == 0)
+    if (std::strncmp(magic, "MDL1", 4) == 0)
     {
         return ModelVersion::MDL1;
     }
 
-    if (strncmp(magic, "MDL2", 4) == 0)
+    if (std::strncmp(magic, "MDL2", 4) == 0)
     {
         return ModelVersion::MDL2;
     }
@@ -85,33 +89,68 @@ static ModelVersion readModelVersion(FILE* file)
     return ModelVersion::INVALID;
 }
 
+void AnimationController::unloadModel()
+{
+    modelNodes.clear();
+    animations.clear();
+    trackIndices.clear();
+    rootNodes.clear();
+    currentAnimIndex = -1;
+    currentFrameFP = 0;
+    isPlaying = false;
+    isFinishing = false;
+}
+
 bool AnimationController::loadModel(const char* filepath)
 {
-    FILE* file = fopen(filepath, "rb");
-    if (!file)
+    unloadModel();
+
+    if (!filepath)
     {
-        logMessage(LogSeverity::ERROR, std::string("Failed to open model file: ") + (filepath ? filepath : "null"));
+        logMessage(LogSeverity::ERROR, "Failed to open model file: null");
         return false;
     }
+
+    FILE* file = std::fopen(filepath, "rb");
+    if (!file)
+    {
+        logMessage(LogSeverity::ERROR, std::string("Failed to open model file: ") + filepath);
+        return false;
+    }
+
+    auto failLoad = [&](const std::string& msg)
+    {
+        logMessage(LogSeverity::ERROR, msg + filepath);
+        std::fclose(file);
+        unloadModel();
+        return false;
+    };
 
     ModelVersion version = readModelVersion(file);
     if (version == ModelVersion::INVALID)
     {
-        logMessage(LogSeverity::ERROR, std::string("Invalid model version in: ") + filepath);
-        fclose(file);
-        return false;
+        return failLoad("Invalid model version in: ");
     }
 
-    uint32_t numNodes, numAnims;
-    fread(&numNodes, sizeof(uint32_t), 1, file);
-    fread(&numAnims, sizeof(uint32_t), 1, file);
+    uint32_t numNodes = 0;
+    uint32_t numAnims = 0;
+    if (std::fread(&numNodes, sizeof(uint32_t), 1, file) != 1 || std::fread(&numAnims, sizeof(uint32_t), 1, file) != 1)
+    {
+        return failLoad("Failed to read model header in: ");
+    }
 
     if (version == ModelVersion::MDL2)
     {
-        uint32_t texCount;
-        fread(&texCount, sizeof(uint32_t), 1, file);
+        uint32_t texCount = 0;
+        if (std::fread(&texCount, sizeof(uint32_t), 1, file) != 1)
+        {
+            return failLoad("Failed to read texture count in: ");
+        }
         // Texture metadata is supplied by the generated model header.
-        fseek(file, (long)(texCount * 72), SEEK_CUR);
+        if (std::fseek(file, static_cast<long>(texCount) * 72L, SEEK_CUR) != 0)
+        {
+            return failLoad("Failed to skip texture metadata in: ");
+        }
     }
 
     releaseModelDisplayLists();
@@ -126,11 +165,15 @@ bool AnimationController::loadModel(const char* filepath)
         node.children.clear();
         node.subLists.clear();
 
-        int32_t pid, px, py, pz;
-        fread(&pid, sizeof(int32_t), 1, file);
-        fread(&px, sizeof(int32_t), 1, file);
-        fread(&py, sizeof(int32_t), 1, file);
-        fread(&pz, sizeof(int32_t), 1, file);
+        int32_t pid = -1;
+        int32_t px = 0;
+        int32_t py = 0;
+        int32_t pz = 0;
+        if (std::fread(&pid, sizeof(int32_t), 1, file) != 1 || std::fread(&px, sizeof(int32_t), 1, file) != 1 ||
+            std::fread(&py, sizeof(int32_t), 1, file) != 1 || std::fread(&pz, sizeof(int32_t), 1, file) != 1)
+        {
+            return failLoad("Failed to read node header in: ");
+        }
 
         node.parentId = pid;
         node.pivotX = static_cast<int16_t>(px);
@@ -139,25 +182,31 @@ bool AnimationController::loadModel(const char* filepath)
 
         if (version == ModelVersion::MDL2)
         {
-            uint32_t subListCount;
-            fread(&subListCount, sizeof(uint32_t), 1, file);
+            uint32_t subListCount = 0;
+            if (std::fread(&subListCount, sizeof(uint32_t), 1, file) != 1)
+            {
+                return failLoad("Failed to read sublist count in: ");
+            }
             node.subLists.resize(subListCount);
 
             for (uint32_t s = 0; s < subListCount; s++)
             {
                 SubList& sl = node.subLists[s];
-                int32_t texSlot;
-                uint32_t dlSize;
-                fread(&texSlot, sizeof(int32_t), 1, file);
-                fread(&dlSize, sizeof(uint32_t), 1, file);
+                int32_t texSlot = -1;
+                uint32_t dlSize = 0;
+                if (std::fread(&texSlot, sizeof(int32_t), 1, file) != 1 ||
+                    std::fread(&dlSize, sizeof(uint32_t), 1, file) != 1)
+                {
+                    return failLoad("Failed to read sublist header in: ");
+                }
 
                 sl.texSlot = (int)texSlot;
                 sl.displayListSize = dlSize;
                 sl.displayList.resize(dlSize + 1);
                 sl.displayList[0] = dlSize;
-                if (dlSize > 0)
+                if (dlSize > 0 && std::fread(&sl.displayList[1], sizeof(uint32_t), dlSize, file) != dlSize)
                 {
-                    fread(&sl.displayList[1], sizeof(uint32_t), dlSize, file);
+                    return failLoad("Failed to read display list data in: ");
                 }
             }
             nodeDlHandles[i].resize(subListCount, 0);
@@ -172,17 +221,20 @@ bool AnimationController::loadModel(const char* filepath)
         else
         {
             // Legacy models contain one untextured display list per node.
-            uint32_t dlSize;
-            fread(&dlSize, sizeof(uint32_t), 1, file);
+            uint32_t dlSize = 0;
+            if (std::fread(&dlSize, sizeof(uint32_t), 1, file) != 1)
+            {
+                return failLoad("Failed to read legacy display list size in: ");
+            }
 
             SubList sl;
             sl.texSlot = -1;
             sl.displayListSize = dlSize;
             sl.displayList.resize(dlSize + 1);
             sl.displayList[0] = dlSize;
-            if (dlSize > 0)
+            if (dlSize > 0 && std::fread(&sl.displayList[1], sizeof(uint32_t), dlSize, file) != dlSize)
             {
-                fread(&sl.displayList[1], sizeof(uint32_t), dlSize, file);
+                return failLoad("Failed to read legacy display list data in: ");
             }
             node.subLists.push_back(sl);
             nodeDlHandles[i].resize(1, 0);
@@ -206,26 +258,32 @@ bool AnimationController::loadModel(const char* filepath)
     for (uint32_t i = 0; i < numAnims; i++)
     {
         Animation& anim = animations[i];
-        fseek(file, 32, SEEK_CUR); // skip the 32-byte name string
-        fread(&anim.duration, sizeof(uint32_t), 1, file);
+        if (std::fseek(file, 32, SEEK_CUR) != 0 || // skip the 32-byte name string
+            std::fread(&anim.duration, sizeof(uint32_t), 1, file) != 1)
+        {
+            return failLoad("Failed to read animation header in: ");
+        }
 
         anim.nodeTracks.resize(numNodes);
         for (uint32_t n = 0; n < numNodes; n++)
         {
             AnimTrack& track = anim.nodeTracks[n];
-            uint32_t numFrames;
-            fread(&numFrames, sizeof(uint32_t), 1, file);
-            track.frames.resize(numFrames);
-            if (numFrames > 0)
+            uint32_t numFrames = 0;
+            if (std::fread(&numFrames, sizeof(uint32_t), 1, file) != 1)
             {
-                fread(track.frames.data(), sizeof(Keyframe), numFrames, file);
+                return failLoad("Failed to read animation track header in: ");
+            }
+            track.frames.resize(numFrames);
+            if (numFrames > 0 && std::fread(track.frames.data(), sizeof(Keyframe), numFrames, file) != numFrames)
+            {
+                return failLoad("Failed to read animation keyframes in: ");
             }
         }
     }
 
-    fclose(file);
+    std::fclose(file);
     trackIndices.assign(modelNodes.size(), 0);
-    logMessage(LogSeverity::DEBUG, "Model loaded successfully: " + std::string(filepath ? filepath : ""));
+    logMessage(LogSeverity::DEBUG, "Model loaded successfully: " + std::string(filepath));
     return true;
 }
 
@@ -321,9 +379,17 @@ void AnimationController::play()
     {
         return;
     }
+    const int duration = animations[currentAnimIndex].duration;
+    if (duration <= 0)
+    {
+        isPlaying = false;
+        isFinishing = false;
+        currentFrameFP = 0;
+        return;
+    }
     isPlaying = true;
     isFinishing = false;
-    if ((currentFrameFP >> 8) >= animations[currentAnimIndex].duration - 1)
+    if ((currentFrameFP >> 8) >= duration - 1)
     {
         currentFrameFP = 0;
         fill(trackIndices.begin(), trackIndices.end(), 0);
@@ -350,10 +416,19 @@ void AnimationController::update()
         return;
     }
 
+    const int duration = animations[currentAnimIndex].duration;
+    if (duration <= 0)
+    {
+        isPlaying = false;
+        isFinishing = false;
+        currentFrameFP = 0;
+        return;
+    }
+
     currentFrameFP += animSpeedFP;
     int currentFrameInt = currentFrameFP >> 8;
 
-    if (currentFrameInt >= animations[currentAnimIndex].duration)
+    if (currentFrameInt >= duration)
     {
         if (isFinishing || !isLooping)
         {
@@ -361,7 +436,7 @@ void AnimationController::update()
             isFinishing = false;
             if (!isLooping)
             {
-                currentFrameFP = (animations[currentAnimIndex].duration - 1) << 8;
+                currentFrameFP = (duration - 1) << 8;
             }
             else
             {

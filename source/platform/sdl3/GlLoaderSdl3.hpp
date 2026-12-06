@@ -13,6 +13,10 @@
 
 namespace aegis::hal::sdl3
 {
+/**
+ * @brief Loads OpenGL 3.3 Core / WebGL 2.0 function pointers via SDL3 (no-op on Emscripten/macOS).
+ * @return True if all required OpenGL entry points are available.
+ */
 inline bool loadGlFunctions()
 {
     return true;
@@ -26,6 +30,10 @@ inline bool loadGlFunctions()
 
 namespace aegis::hal::sdl3
 {
+/**
+ * @brief Loads OpenGL 3.3 Core / WebGL 2.0 function pointers via SDL3 (no-op on Emscripten/macOS).
+ * @return True if all required OpenGL entry points are available.
+ */
 inline bool loadGlFunctions()
 {
     return true;
@@ -82,6 +90,8 @@ namespace aegis::hal::sdl3::gl
     X(PFNGLGENFRAMEBUFFERSPROC, GenFramebuffers)                                                                       \
     X(PFNGLGENRENDERBUFFERSPROC, GenRenderbuffers)                                                                     \
     X(PFNGLGENVERTEXARRAYSPROC, GenVertexArrays)                                                                       \
+    X(PFNGLGETPROGRAMINFOLOGPROC, GetProgramInfoLog)                                                                   \
+    X(PFNGLGETPROGRAMIVPROC, GetProgramiv)                                                                             \
     X(PFNGLGETSHADERINFOLOGPROC, GetShaderInfoLog)                                                                     \
     X(PFNGLGETSHADERIVPROC, GetShaderiv)                                                                               \
     X(PFNGLGETUNIFORMLOCATIONPROC, GetUniformLocation)                                                                 \
@@ -105,6 +115,10 @@ AE_GL_FUNC_LIST(AE_DECLARE_GL_PTR)
 namespace aegis::hal::sdl3
 {
 
+/**
+ * @brief Loads OpenGL 3.3 Core function pointers at runtime via SDL_GL_GetProcAddress.
+ * @return True if all required OpenGL entry points loaded successfully.
+ */
 inline bool loadGlFunctions()
 {
     bool ok = true;
@@ -146,6 +160,8 @@ inline bool loadGlFunctions()
 #define glGenFramebuffers aegis::hal::sdl3::gl::GenFramebuffers
 #define glGenRenderbuffers aegis::hal::sdl3::gl::GenRenderbuffers
 #define glGenVertexArrays aegis::hal::sdl3::gl::GenVertexArrays
+#define glGetProgramInfoLog aegis::hal::sdl3::gl::GetProgramInfoLog
+#define glGetProgramiv aegis::hal::sdl3::gl::GetProgramiv
 #define glGetShaderInfoLog aegis::hal::sdl3::gl::GetShaderInfoLog
 #define glGetShaderiv aegis::hal::sdl3::gl::GetShaderiv
 #define glGetUniformLocation aegis::hal::sdl3::gl::GetUniformLocation

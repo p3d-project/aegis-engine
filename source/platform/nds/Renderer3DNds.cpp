@@ -110,6 +110,11 @@ TextureHandle createTexture3D(uint16_t width, uint16_t height, const void* bitma
 
 void bindTexture3D(TextureHandle tex)
 {
+    if (tex < 0)
+    {
+        glBindTexture(0, 0);
+        return;
+    }
     glBindTexture(GL_TEXTURE_2D, tex);
 }
 
@@ -234,9 +239,9 @@ void drawBillboard3D(ae::q4_12_t x,
         {
             dx = ae::math::div(dx, dist);
             dz = ae::math::div(dz, dist);
+            rX = ae::q4_12_t::from_raw_value(static_cast<int16_t>(dz.raw_value()));
+            rZ = ae::q4_12_t::from_raw_value(static_cast<int16_t>((-dx).raw_value()));
         }
-        rX = ae::q4_12_t::from_raw_value(static_cast<int16_t>(dz.raw_value()));
-        rZ = ae::q4_12_t::from_raw_value(static_cast<int16_t>((-dx).raw_value()));
     }
 
     const ae::q4_12_t rx = rX * halfW;

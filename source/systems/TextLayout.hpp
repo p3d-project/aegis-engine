@@ -14,6 +14,15 @@
 
 namespace TextLayout
 {
+/**
+ * @brief Updates bold, italic, and underline flags from an embedded style instruction byte.
+ *
+ * @param font       Active font (checked for boldLoaded before enabling bold).
+ * @param flags      Bitmask of TextInstruction style flags or TextInstruction::RESET.
+ * @param bold       Output bold state.
+ * @param italic     Output italic state.
+ * @param underline  Output underline state.
+ */
 inline void applyStyle(Font& font, unsigned char flags, bool& bold, bool& italic, bool& underline)
 {
     const bool isReset = (flags == static_cast<unsigned char>(TextInstruction::RESET));
@@ -22,7 +31,15 @@ inline void applyStyle(Font& font, unsigned char flags, bool& bold, bool& italic
     underline = !isReset && ((flags & static_cast<unsigned char>(TextInstruction::STYLE_UNDERLINE)) != 0);
 }
 
-// Measure visible pixels, not trailing letter spacing or embedded instruction bytes.
+/**
+ * @brief Measures the visible pixel width of the word starting at @p position.
+ *
+ * Excludes trailing letter spacing and embedded formatting instruction bytes.
+ *
+ * @param text      Active text state containing content, font, and spacing settings.
+ * @param position  Byte index into @p text.content where the word begins.
+ * @return Visible pixel width of the word.
+ */
 inline int wordWidth(const Text& text, std::size_t position)
 {
     bool bold = text.bold;
@@ -67,27 +84,50 @@ inline int wordWidth(const Text& text, std::size_t position)
     return width;
 }
 
+/**
+ * @brief Advances the text cursor to the start of the next line.
+ *
+ * @param text  Active text state to update.
+ */
 inline void newLine(Text& text)
 {
     text.cursorX = text.startX;
     text.cursorY += text.font->lineHeight + text.lineSpacing;
 }
 
+/**
+ * @brief Checks whether the next line would overflow @p text.maxY and sets @p text.pageBreak.
+ *
+ * @param text  Active text state to inspect and update.
+ * @return true if pagination is enabled and the current page is full.
+ */
 inline bool pageFull(Text& text)
 {
     text.pageBreak = text.maxY > 0 && text.cursorY + text.font->lineHeight > text.maxY;
     return text.pageBreak;
 }
 
+/**
+ * @brief Determines whether the next word after a space should wrap onto a new line.
+ *
+ * @param text  Active text state positioned at a space character.
+ * @return true if the following word exceeds @p text.maxX.
+ */
 inline bool shouldWrapWord(const Text& text)
 {
     return text.cursorX + text.spaceWidth + wordWidth(text, text.cursorPos + 1) > text.maxX;
 }
 
-// Called before drawing a glyph. For dialogue, move the current glyph to a new
-// line when the rest of its word will not fit. This is a visual character-based
-// break, not linguistic hyphenation; the hyphen is drawn separately by the caller.
-// Returns true when the caller should draw that hyphen at the old cursor.
+/**
+ * @brief Prepares the cursor before drawing a glyph, breaking overlong words when hyphenation is enabled.
+ *
+ * Performs a visual character-based break (not linguistic hyphenation) and advances to a new line
+ * when the current glyph or remaining word would overflow @p text.maxX.
+ *
+ * @param text   Active text state to inspect and update.
+ * @param glyph  Glyph about to be drawn.
+ * @return true if the caller should draw a hyphen at the previous cursor position.
+ */
 inline bool prepareGlyph(Text& text, const Glyph& glyph)
 {
     // Leave ordinary text wrapping and pagination to their existing paths.

@@ -52,28 +52,35 @@ void MovementComponent::update(ae::q20_12_t, uint32_t keysHeld, CameraSystem* ca
     rightX = cosVal * config.speed;
     rightZ = sinVal * config.speed;
 
+    int forwardInput = 0;
+    int strafeInput = 0;
+
     if (keysHeld & aegis::hal::keyBit(aegis::hal::Key::UP))
     {
         deltaX += forwardX;
         deltaZ += forwardZ;
+        ++forwardInput;
     }
 
     if (keysHeld & aegis::hal::keyBit(aegis::hal::Key::DOWN))
     {
         deltaX -= forwardX;
         deltaZ -= forwardZ;
+        --forwardInput;
     }
 
     if (keysHeld & aegis::hal::keyBit(aegis::hal::Key::RIGHT))
     {
         deltaX -= rightX;
         deltaZ -= rightZ;
+        ++strafeInput;
     }
 
     if (keysHeld & aegis::hal::keyBit(aegis::hal::Key::LEFT))
     {
         deltaX += rightX;
         deltaZ += rightZ;
+        --strafeInput;
     }
 
     if (deltaX != ae::q20_12_t{0} || deltaZ != ae::q20_12_t{0})
@@ -85,9 +92,9 @@ void MovementComponent::update(ae::q20_12_t, uint32_t keysHeld, CameraSystem* ca
         }
 
         // normalize diagonal movement to prevent faster speed
-        if (deltaX != ae::q20_12_t{0} && deltaZ != ae::q20_12_t{0})
+        if (forwardInput != 0 && strafeInput != 0)
         {
-            const ae::q20_12_t invSqrt2{0.707106781187};
+            constexpr ae::q20_12_t invSqrt2 = ae::q20_12_t::from_raw_value(2896);
             deltaX *= invSqrt2;
             deltaZ *= invSqrt2;
         }
@@ -124,8 +131,9 @@ void MovementComponent::update(ae::q20_12_t, uint32_t keysHeld, CameraSystem* ca
 
     if (deltaX != ae::q20_12_t{0} || deltaZ != ae::q20_12_t{0})
     {
+        constexpr ae::q20_12_t radToDeg = ae::q20_12_t::from_raw_value(234684);
         angleRad = ae::math::atan2(deltaX, deltaZ);
-        config.characterFacingAngle = angleRad * ae::math::div(ae::q20_12_t{180}, ae::q20_12_t{3.14159265});
+        config.characterFacingAngle = angleRad * radToDeg;
     }
     config.height = getGroundHeight(config.characterTranslate.x, config.characterTranslate.z);
 
@@ -150,7 +158,7 @@ void MovementComponent::stop()
     active = false;
 }
 
-CharacterPosition MovementComponent::isCharacterAt()
+CharacterPosition MovementComponent::isCharacterAt() const
 {
     CharacterPosition charPos;
 
@@ -162,14 +170,14 @@ CharacterPosition MovementComponent::isCharacterAt()
     return charPos;
 }
 
-TileType MovementComponent::isTileAt()
+TileType MovementComponent::isTileAt() const
 {
     int tileX = (int)(ae::math::div(config.characterTranslate.x + config.worldOffsetX, config.tileSize));
     int tileZ = (int)(ae::math::div(config.characterTranslate.z + config.worldOffsetZ, config.tileSize));
     return isTileAt(tileX, tileZ);
 }
 
-TileType MovementComponent::isTileAt(int tileX, int tileZ)
+TileType MovementComponent::isTileAt(int tileX, int tileZ) const
 {
     // default
     if (config.collisionMap == nullptr || tileX < 0 || tileX >= config.mapWidth || tileZ < 0 ||
@@ -190,8 +198,9 @@ bool MovementComponent::isTileWalkable(ae::q20_12_t worldX, ae::q20_12_t worldZ)
         return false;
     }
 
-    const ae::q20_12_t radiusX = config.characterSize.x * ae::q20_12_t{0.5};
-    const ae::q20_12_t radiusZ = config.characterSize.z * ae::q20_12_t{0.5};
+    constexpr ae::q20_12_t half = ae::q20_12_t::from_raw_value(2048);
+    const ae::q20_12_t radiusX = config.characterSize.x * half;
+    const ae::q20_12_t radiusZ = config.characterSize.z * half;
     const ae::q20_12_t minX = worldX - radiusX + config.worldOffsetX;
     const ae::q20_12_t maxX = worldX + radiusX + config.worldOffsetX;
     const ae::q20_12_t minZ = worldZ - radiusZ + config.worldOffsetZ;
@@ -221,7 +230,7 @@ bool MovementComponent::isTileWalkable(ae::q20_12_t worldX, ae::q20_12_t worldZ)
     if (config.stairCount > 0 || config.landingCount > 0)
     {
         const ae::q20_12_t heightChange = getGroundHeight(worldX, worldZ) - config.height;
-        const ae::q20_12_t maxStep = ae::q20_12_t{0.08};
+        constexpr ae::q20_12_t maxStep = ae::q20_12_t::from_raw_value(328);
         if (heightChange > maxStep || heightChange < -maxStep)
         {
             return false;

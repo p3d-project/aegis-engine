@@ -39,6 +39,10 @@ bool uploadTexture(int& textureID, bool isRGBA, const int sizeX, const int sizeY
 
     if (textureID >= 0)
     {
+        if (textureID == activeTexture)
+        {
+            activeTexture = -1;
+        }
         aegis::hal::destroyTexture3D(textureID);
         textureID = -1;
     }
@@ -134,6 +138,10 @@ void deleteTexture(int& texture)
 {
     if (texture >= 0)
     {
+        if (texture == activeTexture)
+        {
+            activeTexture = -1;
+        }
         aegis::hal::destroyTexture3D(texture);
         texture = -1;
     }

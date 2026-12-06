@@ -53,10 +53,6 @@ struct KeyRow
     int bottomY;
 
     etl::vector<Key, 12> keys;
-    void addKey(Key key)
-    {
-        keys.push_back(key);
-    }
 
     char checkRow(int x)
     {

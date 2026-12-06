@@ -7,13 +7,12 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <etl/delegate.h>
 #include <etl/string.h>
 #include <etl/string_view.h>
 #include <etl/vector.h>
-#include <etl/visitor.h>
 
+#include "core/Keyboard.hpp"
 #include "hal/Display2D.hpp"
 #include "types/GraphicsTypes.hpp"
 
@@ -257,6 +256,8 @@ struct UINameEntry
     bool bgDirty = false;
     bool cursorDirty = true;
 
+    OnScreenKeyboard keyboard;
+
     etl::delegate<void(etl::string_view, etl::string_view)> onConfirm;
 
     void sendCursorToEndOfLastName()
@@ -274,11 +275,31 @@ struct UINameEntry
 
     void loadNames(const char* last, const char* first)
     {
+        bool lastEnded = (last == nullptr);
+        bool firstEnded = (first == nullptr);
         for (int i = 0; i < 10; ++i)
         {
-            lastName[i] = (last && last[i] != '\0') ? last[i] : ' ';
-            firstName[i] = (first && first[i] != '\0') ? first[i] : ' ';
+            if (!lastEnded && last[i] != '\0')
+            {
+                lastName[i] = last[i];
+            }
+            else
+            {
+                lastEnded = true;
+                lastName[i] = '\0';
+            }
+
+            if (!firstEnded && first[i] != '\0')
+            {
+                firstName[i] = first[i];
+            }
+            else
+            {
+                firstEnded = true;
+                firstName[i] = '\0';
+            }
         }
+        keyboard.reset();
         isShift = false;
         isCapsLock = false;
         isLastName = true;

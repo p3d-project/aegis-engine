@@ -2,7 +2,7 @@
  * @file UIEase.hpp
  * @brief Easing mode alias for UI property animations.
  *
- * Maps onto MathManager::EaseMode so curves stay fixed-point and shared.
+ * Maps onto ae::math::EaseMode so curves stay fixed-point and shared.
  * @author Oles Gedz (olesgedz)
  */
 

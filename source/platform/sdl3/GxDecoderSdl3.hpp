@@ -1,6 +1,6 @@
 /**
  * @file    GxDecoderSdl3.hpp
- * @brief   Decodes pre-baked Nintendo DS GX FIFO display lists into triangle vertex arrays for OpenGL 3.3.
+ * @brief   Decodes pre-baked Nintendo DS GX FIFO display lists into triangle vertex arrays for OpenGL 3.3 / WebGL 2.0.
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
@@ -58,11 +58,16 @@ inline int paramCountForGxCmd(uint8_t cmd)
     case 0x32: // LIGHT_VECTOR
     case 0x33: // LIGHT_COLOR
     case 0x40: // BEGIN
+    case 0x50: // SWAP_BUFFERS
+    case 0x60: // VIEWPORT
+    case 0x72: // VEC_TEST
         return 1;
     case 0x23: // VTX_16
+    case 0x71: // POS_TEST
         return 2;
     case 0x1B: // MTX_SCALE
     case 0x1C: // MTX_TRANS
+    case 0x70: // BOX_TEST
         return 3;
     case 0x17: // MTX_LOAD_4x3
     case 0x19: // MTX_MULT_4x3

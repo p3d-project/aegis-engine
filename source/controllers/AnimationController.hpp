@@ -60,6 +60,9 @@ class AnimationController
      */
     static int getClipIndex(const Types::ModelMeta* meta, const char* clipName);
 
+    /** @brief Clears loaded model geometry, animations, and playback state. */
+    void unloadModel();
+
     /** @brief Deletes all model texture objects from VRAM. */
     void unloadTextures();
 
@@ -80,9 +83,9 @@ class AnimationController
          * @brief Sets animation playback speed.
          * @param speedMultiplier Multiplier relative to the default speed.
          */
-    void setAnimationSpeed(ae::q20_12_t speedMultiplier = ae::q20_12_t{1.0})
+    void setAnimationSpeed(ae::q20_12_t speedMultiplier = ae::q20_12_t{1})
     {
-        animSpeedFP = (int)(speedMultiplier * ae::q20_12_t{128.0});
+        animSpeedFP = (int)(speedMultiplier * ae::q20_12_t{128});
     }
 
     /** @brief Advances the selected animation by one frame tick. */

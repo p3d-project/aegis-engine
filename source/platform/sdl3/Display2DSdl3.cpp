@@ -11,14 +11,13 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <numbers>
 #include <vector>
 
 namespace aegis::hal
 {
 namespace
 {
-constexpr double kPi = 3.14159265358979323846;
-
 struct BgLayerState
 {
     bool active = false;
@@ -233,7 +232,7 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
         return;
     }
 
-    const bool isBlendAlpha = (scr.bldcnt & static_cast<uint16_t>(Nds::BlendFlags_BLEND_ALPHA)) != 0;
+    const bool isBlendAlpha = ((scr.bldcnt >> 6) & 3u) == 1u;
     const bool layerIsSrc = isBlendAlpha && ((scr.bldcnt & (1u << layerIdx)) != 0);
 
     if (bg.format == BgFormat::BMP_8)
@@ -286,7 +285,7 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
                     continue;
                 }
                 const uint16_t raw = bg.bitmap[off];
-                if ((raw & 0x8000u) == 0 && raw == 0)
+                if ((raw & 0x8000u) == 0)
                 {
                     continue;
                 }
@@ -314,7 +313,7 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
     double syFactor = 1.0;
     if (bg.format == BgFormat::EX_ROTATION && bg.hasAffine)
     {
-        const double rad = (static_cast<double>(bg.rotAngle) * 2.0 * kPi) / 32768.0;
+        const double rad = (static_cast<double>(bg.rotAngle) * 2.0 * std::numbers::pi) / 32768.0;
         cosA = std::cos(rad);
         sinA = std::sin(rad);
         sxFactor = static_cast<double>(bg.scaleX) / 256.0;
@@ -331,8 +330,8 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
             {
                 const double dx = static_cast<double>(x - bg.centerX);
                 const double dy = static_cast<double>(y - bg.centerY);
-                srcX = static_cast<int>(std::floor((dx * cosA - dy * sinA) * sxFactor + bg.centerX + bg.scrollX));
-                srcY = static_cast<int>(std::floor((dx * sinA + dy * cosA) * syFactor + bg.centerY + bg.scrollY));
+                srcX = static_cast<int>(std::floor((dx * cosA + dy * sinA) * sxFactor + bg.centerX + bg.scrollX));
+                srcY = static_cast<int>(std::floor((-dx * sinA + dy * cosA) * syFactor + bg.centerY + bg.scrollY));
                 if (srcX < 0 || srcX >= bg.mapWidthPx || srcY < 0 || srcY >= bg.mapHeightPx)
                 {
                     continue;
@@ -447,14 +446,14 @@ void compositeSprite(const ScreenState& scr, const SpriteSlotState& slot, uint32
     if (isAffine)
     {
         const AffineMatrixState& aff = scr.affine[static_cast<size_t>(slot.desc.affineIndex)];
-        const double rad = (static_cast<double>(aff.angle) * 2.0 * kPi) / 32768.0;
+        const double rad = (static_cast<double>(aff.angle) * 2.0 * std::numbers::pi) / 32768.0;
         cosA = std::cos(rad);
         sinA = std::sin(rad);
         sxFactor = static_cast<double>(aff.sx) / 256.0;
         syFactor = static_cast<double>(aff.sy) / 256.0;
     }
 
-    const bool isBlendAlpha = (scr.bldcnt & static_cast<uint16_t>(Nds::BlendFlags_BLEND_ALPHA)) != 0;
+    const bool isBlendAlpha = ((scr.bldcnt >> 6) & 3u) == 1u;
     const bool spriteIsSrc =
         slot.blended || (isBlendAlpha && ((scr.bldcnt & static_cast<uint16_t>(Nds::BlendFlags_SPRITE_SRC)) != 0));
 
@@ -480,9 +479,9 @@ void compositeSprite(const ScreenState& scr, const SpriteSlotState& slot, uint32
                 const double dx = static_cast<double>(lx) - static_cast<double>(boxW) * 0.5;
                 const double dy = static_cast<double>(ly) - static_cast<double>(boxH) * 0.5;
                 srcX =
-                    static_cast<int>(std::floor((dx * cosA - dy * sinA) * sxFactor + static_cast<double>(spW) * 0.5));
+                    static_cast<int>(std::floor((dx * cosA + dy * sinA) * sxFactor + static_cast<double>(spW) * 0.5));
                 srcY =
-                    static_cast<int>(std::floor((dx * sinA + dy * cosA) * syFactor + static_cast<double>(spH) * 0.5));
+                    static_cast<int>(std::floor((-dx * sinA + dy * cosA) * syFactor + static_cast<double>(spH) * 0.5));
                 if (srcX < 0 || srcX >= spW || srcY < 0 || srcY >= spH)
                 {
                     continue;

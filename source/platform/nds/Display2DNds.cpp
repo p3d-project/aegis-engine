@@ -6,6 +6,7 @@
 
 #include "hal/Display2D.hpp"
 
+#include <algorithm>
 #include <nds.h>
 
 namespace aegis::hal
@@ -443,6 +444,8 @@ void resetDisplay2D()
     dmaFillHalfWords(0, VRAM_C, 0x20000);
     dmaFillHalfWords(0, VRAM_D, 0x20000);
     dmaFillHalfWords(0, VRAM_E, 0x10000);
+    dmaFillHalfWords(0, VRAM_F, 0x04000);
+    dmaFillHalfWords(0, VRAM_G, 0x04000);
     dmaFillHalfWords(0, VRAM_H, 0x08000);
     dmaFillHalfWords(0, VRAM_I, 0x04000);
 }
@@ -479,9 +482,10 @@ void uploadSpritePalette(Screen screen, const void* pal, uint32_t len, uint8_t s
     {
         dmaCopy(pal, dst, len);
     }
-    else
+    else if (slot16 < 16)
     {
-        dmaCopy(pal, dst + (static_cast<std::size_t>(slot16) * 16u), 16u * sizeof(uint16_t));
+        const uint32_t copyBytes = std::min<uint32_t>(len, 16u * sizeof(uint16_t));
+        dmaCopy(pal, dst + (static_cast<std::size_t>(slot16) * 16u), copyBytes);
     }
 }
 
@@ -496,12 +500,16 @@ void clearSpritePaletteSlot(Screen screen, uint8_t slot16)
 
 void setSpriteAffine(Screen screen, uint8_t slot, int16_t angle, int sx, int sy)
 {
+    if (slot >= 32)
+    {
+        return;
+    }
     oamRotateScale(oamFor(screen), slot, angle, sx, sy);
 }
 
 void setSprite(Screen screen, int oamIndex, const SpriteDrawDesc& desc)
 {
-    if (oamIndex < 0 || desc.gfx == nullptr)
+    if (oamIndex < 0 || oamIndex >= 128 || desc.gfx == nullptr)
     {
         return;
     }
@@ -524,7 +532,7 @@ void setSprite(Screen screen, int oamIndex, const SpriteDrawDesc& desc)
 
 void setSpriteXY(Screen screen, int oamIndex, int16_t x, int16_t y)
 {
-    if (oamIndex >= 0)
+    if (oamIndex >= 0 && oamIndex < 128)
     {
         oamSetXY(oamFor(screen), oamIndex, x, y);
     }
@@ -532,7 +540,7 @@ void setSpriteXY(Screen screen, int oamIndex, int16_t x, int16_t y)
 
 void setSpriteHidden(Screen screen, int oamIndex, bool hidden)
 {
-    if (oamIndex >= 0)
+    if (oamIndex >= 0 && oamIndex < 128)
     {
         oamSetHidden(oamFor(screen), oamIndex, hidden);
     }
@@ -540,7 +548,7 @@ void setSpriteHidden(Screen screen, int oamIndex, bool hidden)
 
 void setSpriteBlended(Screen screen, int oamIndex, bool blended)
 {
-    if (oamIndex < 0)
+    if (oamIndex < 0 || oamIndex >= 128)
     {
         return;
     }
@@ -557,7 +565,7 @@ void setSpriteBlended(Screen screen, int oamIndex, bool blended)
 
 void clearSprite(Screen screen, int oamIndex)
 {
-    if (oamIndex >= 0)
+    if (oamIndex >= 0 && oamIndex < 128)
     {
         oamClearSprite(oamFor(screen), oamIndex);
     }
@@ -565,9 +573,10 @@ void clearSprite(Screen screen, int oamIndex)
 
 void clearSprites(Screen screen, int startIndex, int count)
 {
-    if (startIndex >= 0 && count > 0)
+    if (startIndex >= 0 && startIndex < 128 && count > 0)
     {
-        oamClear(oamFor(screen), startIndex, count);
+        const int clampedCount = std::min(count, 128 - startIndex);
+        oamClear(oamFor(screen), startIndex, clampedCount);
     }
 }
 

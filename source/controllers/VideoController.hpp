@@ -10,8 +10,8 @@
 #include "types/Types.hpp"
 
 #include <cstdint>
+#include <cstdio>
 #include <entt/entt.hpp>
-#include <stdio.h>
 #include <string>
 
 enum class VideoPlaybackState : uint8_t
@@ -82,7 +82,7 @@ class VideoController
      *
      * @param iFileName Video filename relative to the data video directory.
      * @param iFps Fallback frame rate when the file has no header.
-     * @param iNextState View state returned by update() after playback completes.
+     * @param audioRegistry Optional ECS registry whose active music stream is stopped before playback.
      */
     void init(std::string iFileName, ae::q20_12_t iFps, entt::registry* audioRegistry = nullptr);
 
@@ -106,7 +106,7 @@ class VideoController
     }
     static VideoController* instance; ///< Singleton instance.
 
-    uint8_t fpsInt = 24; ///< Frame rate in whole fps (from the header or fallback).
+    uint16_t fpsInt = 24; ///< Frame rate in whole fps (from the header or fallback).
 
     FILE* videoFile = nullptr; ///< Open .vid file handle.
     bool fileEOF = false;      ///< True once the file (or a read) is exhausted.
