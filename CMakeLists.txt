@@ -23,7 +23,13 @@ if(AE_PLATFORM_UPPER STREQUAL "SDL2")
 endif()
 
 # ---- Dependencies ----
-add_subdirectory(libs/entt EXCLUDE_FROM_ALL)
+if(CMAKE_VERSION VERSION_LESS 3.28)
+    add_library(EnTT INTERFACE)
+    add_library(EnTT::EnTT ALIAS EnTT)
+    target_include_directories(EnTT SYSTEM INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/libs/entt/src")
+else()
+    add_subdirectory(libs/entt EXCLUDE_FROM_ALL)
+endif()
 add_subdirectory(libs/p3d-qoa EXCLUDE_FROM_ALL)
 
 # ---- Host flatc ----
