@@ -35,9 +35,14 @@ if(CMAKE_HOST_WIN32)
 else()
     set(_AE_HOST_EXE_SUFFIX "")
 endif()
-if(CMAKE_CONFIGURATION_TYPES)
+if(CMAKE_GENERATOR STREQUAL "Xcode")
+    set(_AE_FLATC_GENERATOR "Unix Makefiles")
+    set(_AE_FLATC_PATH "${CMAKE_CURRENT_BINARY_DIR}/host-flatc/flatc${_AE_HOST_EXE_SUFFIX}")
+elseif(CMAKE_CONFIGURATION_TYPES)
+    set(_AE_FLATC_GENERATOR "${CMAKE_GENERATOR}")
     set(_AE_FLATC_PATH "${CMAKE_CURRENT_BINARY_DIR}/host-flatc/Release/flatc${_AE_HOST_EXE_SUFFIX}")
 else()
+    set(_AE_FLATC_GENERATOR "${CMAKE_GENERATOR}")
     set(_AE_FLATC_PATH "${CMAKE_CURRENT_BINARY_DIR}/host-flatc/flatc${_AE_HOST_EXE_SUFFIX}")
 endif()
 set(AE_FLATC "${_AE_FLATC_PATH}" CACHE INTERNAL "Path to host-built flatc")
@@ -51,14 +56,33 @@ set(_AE_FLATC_CMAKE_ARGS
 if(CMAKE_CROSSCOMPILING)
     list(APPEND _AE_FLATC_CMAKE_ARGS -DCMAKE_TOOLCHAIN_FILE=)
 endif()
-ExternalProject_Add(host_flatc
-    SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs/flatbuffers"
-    BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/host-flatc"
-    CMAKE_ARGS ${_AE_FLATC_CMAKE_ARGS}
-    BUILD_COMMAND "${CMAKE_COMMAND}" --build <BINARY_DIR> --config Release --target flatc
-    INSTALL_COMMAND ""
-    BUILD_BYPRODUCTS "${AE_FLATC}"
-)
+if(CMAKE_GENERATOR STREQUAL "Xcode")
+    ExternalProject_Add(host_flatc
+        SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs/flatbuffers"
+        BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/host-flatc"
+        CONFIGURE_COMMAND /usr/bin/env -u SDKROOT -u IPHONEOS_DEPLOYMENT_TARGET -u MACOSX_DEPLOYMENT_TARGET -u ARCHS
+            "${CMAKE_COMMAND}" -G "${_AE_FLATC_GENERATOR}"
+            ${_AE_FLATC_CMAKE_ARGS}
+            -DCMAKE_SYSTEM_NAME=Darwin
+            -DCMAKE_OSX_SYSROOT=macosx
+            -DCMAKE_C_COMPILER=/usr/bin/clang
+            -DCMAKE_CXX_COMPILER=/usr/bin/clang++
+            "${CMAKE_CURRENT_SOURCE_DIR}/libs/flatbuffers"
+        BUILD_COMMAND /usr/bin/env -u SDKROOT -u IPHONEOS_DEPLOYMENT_TARGET -u MACOSX_DEPLOYMENT_TARGET -u ARCHS
+            "${CMAKE_COMMAND}" --build <BINARY_DIR> --target flatc --parallel
+        INSTALL_COMMAND ""
+        BUILD_BYPRODUCTS "${AE_FLATC}"
+    )
+else()
+    ExternalProject_Add(host_flatc
+        SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs/flatbuffers"
+        BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/host-flatc"
+        CMAKE_ARGS ${_AE_FLATC_CMAKE_ARGS}
+        BUILD_COMMAND "${CMAKE_COMMAND}" --build <BINARY_DIR> --config Release --target flatc
+        INSTALL_COMMAND ""
+        BUILD_BYPRODUCTS "${AE_FLATC}"
+    )
+endif()
 
 # ---- FlatBuffers: schema headers + NitroFS binaries ----
 set(FB_SRC_DIR  "${CMAKE_CURRENT_SOURCE_DIR}/source/flatbuffers")

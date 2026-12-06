@@ -22,8 +22,24 @@ ENV DEBIAN_FRONTEND=noninteractive
 # ninja-build   – fast multi-core build generator
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
+    ca-certificates \
     cmake \
     ninja-build \
+    pkg-config \
+    libgl-dev \
+    libx11-dev \
+    libxext-dev \
+    libxrandr-dev \
+    libxcursor-dev \
+    libxi-dev \
+    libxfixes-dev \
+    libxss-dev \
+    libwayland-dev \
+    libxkbcommon-dev \
+    libasound2-dev \
+    libpulse-dev \
+    libdbus-1-dev \
+    libudev-dev \
     python3 \
     python3-pip \
     python3-venv \
