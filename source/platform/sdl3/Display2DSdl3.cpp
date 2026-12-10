@@ -330,8 +330,9 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
             {
                 const double dx = static_cast<double>(x - bg.centerX);
                 const double dy = static_cast<double>(y - bg.centerY);
-                srcX = static_cast<int>(std::floor((dx * cosA + dy * sinA) * sxFactor + bg.centerX + bg.scrollX));
-                srcY = static_cast<int>(std::floor((-dx * sinA + dy * cosA) * syFactor + bg.centerY + bg.scrollY));
+                // Matches libnds bgSetRotateScale inverse texture matrix: pa=+cos, pb=-sin, pc=+sin, pd=+cos
+                srcX = static_cast<int>(std::floor((dx * cosA - dy * sinA) * sxFactor + bg.centerX + bg.scrollX));
+                srcY = static_cast<int>(std::floor((dx * sinA + dy * cosA) * syFactor + bg.centerY + bg.scrollY));
                 if (srcX < 0 || srcX >= bg.mapWidthPx || srcY < 0 || srcY >= bg.mapHeightPx)
                 {
                     continue;
@@ -478,10 +479,11 @@ void compositeSprite(const ScreenState& scr, const SpriteSlotState& slot, uint32
             {
                 const double dx = static_cast<double>(lx) - static_cast<double>(boxW) * 0.5;
                 const double dy = static_cast<double>(ly) - static_cast<double>(boxH) * 0.5;
+                // Matches libnds oamRotateScale inverse texture matrix: pa=+cos, pb=-sin, pc=+sin, pd=+cos
                 srcX =
-                    static_cast<int>(std::floor((dx * cosA + dy * sinA) * sxFactor + static_cast<double>(spW) * 0.5));
+                    static_cast<int>(std::floor((dx * cosA - dy * sinA) * sxFactor + static_cast<double>(spW) * 0.5));
                 srcY =
-                    static_cast<int>(std::floor((-dx * sinA + dy * cosA) * syFactor + static_cast<double>(spH) * 0.5));
+                    static_cast<int>(std::floor((dx * sinA + dy * cosA) * syFactor + static_cast<double>(spH) * 0.5));
                 if (srcX < 0 || srcX >= spW || srcY < 0 || srcY >= spH)
                 {
                     continue;
