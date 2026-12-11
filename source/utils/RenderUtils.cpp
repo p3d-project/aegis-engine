@@ -5,7 +5,6 @@
  */
 
 #include "RenderUtils.hpp"
-#include "core/Logger.hpp"
 #include "hal/Display2D.hpp"
 #include "hal/Renderer3D.hpp"
 
@@ -28,34 +27,6 @@ void cleanup3DView()
     aegis::hal::shutdown3D();
 }
 
-bool uploadTexture(int& textureID, bool isRGBA, const int sizeX, const int sizeY, bool wrapRepeat, const void* bitmap)
-{
-    if (bitmap == nullptr)
-    {
-        logMessage(LogSeverity::WARNING, "Called with null texture data");
-        return false;
-    }
-
-    if (textureID >= 0)
-    {
-        if (textureID == activeTexture)
-        {
-            activeTexture = -1;
-        }
-        aegis::hal::destroyTexture3D(textureID);
-        textureID = -1;
-    }
-
-    textureID = aegis::hal::createTexture3D(
-        static_cast<uint16_t>(sizeX), static_cast<uint16_t>(sizeY), bitmap, isRGBA, wrapRepeat);
-    if (textureID < 0)
-    {
-        logMessage(LogSeverity::ERROR, "createTexture3D failed to upload texture");
-        return false;
-    }
-    return true;
-}
-
 void renderTexturedBillboard(
     BillboardData bb, const int texture, bool faceCamera, ae::q20_12_t camX, ae::q20_12_t, ae::q20_12_t camZ)
 {
@@ -66,22 +37,6 @@ void renderTexturedBillboard(
     }
     aegis::hal::drawBillboard3D(
         bb.x, bb.y, bb.z, bb.halfWidth, bb.halfHeight, bb.u0, bb.v0, bb.u1, bb.v1, texture, faceCamera, camX, camZ);
-}
-
-void renderDisplayList(const void* displayList, const int texture)
-{
-    if (!displayList)
-    {
-        return;
-    }
-
-    if (texture != -1 && texture != activeTexture)
-    {
-        aegis::hal::bindTexture3D(texture);
-        activeTexture = texture;
-    }
-
-    aegis::hal::drawDisplayList(reinterpret_cast<aegis::hal::DisplayListHandle>(displayList));
 }
 
 void deleteTexture(int& texture)
