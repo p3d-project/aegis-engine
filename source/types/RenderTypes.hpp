@@ -1,7 +1,7 @@
 /**
  * @file    RenderTypes.hpp
  * @brief   Defines 3D rendering configuration and RGBA color types.
- * @author  Taha Rashid (TheBossT910 / thebosst)
+ * @author  Gregory Munro (ggmini)
  */
 
 #pragma once

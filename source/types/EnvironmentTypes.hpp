@@ -1,7 +1,7 @@
 /**
  * @file    EnvironmentTypes.hpp
  * @brief   Defines 3D environment billboard data types.
- * @author  Taha Rashid (TheBossT910 / thebosst)
+ * @author  darkitxu84
  */
 
 #pragma once

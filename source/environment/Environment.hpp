@@ -1,7 +1,7 @@
 /**
  * @file    Environment.hpp
  * @brief   Declares the 3D environment geometry and billboard renderer.
- * @author  Taha Rashid (TheBossT910 / thebosst)
+ * @author  nClay25
  */
 
 #pragma once

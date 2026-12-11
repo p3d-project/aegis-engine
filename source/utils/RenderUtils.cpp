@@ -1,7 +1,7 @@
 /**
  * @file    RenderUtils.cpp
  * @brief   Implements portable 2D/3D rendering helpers delegating to aegis::hal.
- * @author  Taha Rashid (TheBossT910 / thebosst)
+ * @author  Gregory Munro (ggmini)
  */
 
 #include "RenderUtils.hpp"

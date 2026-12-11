@@ -1,7 +1,7 @@
 /**
  * @file    Timer.cpp
  * @brief   Implements VBlank-driven fixed-point countdown timers.
- * @author  Taha Rashid (TheBossT910 / thebosst)
+ * @author  Nolan Kolb (TrueGiles / themoonwalker8692)
  */
 
 #include "Timer.hpp"

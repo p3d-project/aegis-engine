@@ -1,7 +1,7 @@
 /**
  * @file    TextSystem.cpp
  * @brief   Implements bitmap glyph blitting and text formatting commands.
- * @author  Taha Rashid (TheBossT910 / thebosst)
+ * @author  Gregory Munro (ggmini)
  */
 
 #include "TextSystem.hpp"

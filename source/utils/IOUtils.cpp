@@ -2,6 +2,7 @@
  * @file    IOUtils.cpp
  * @brief   Implements FAT filesystem and asset loading utilities.
  * @author  Taha Rashid (TheBossT910 / thebosst)
+ * @author  Gregory Munro (ggmini)
  */
 
 #include "IOUtils.hpp"

@@ -1,7 +1,7 @@
 /**
  * @file    GraphicsTypes.hpp
  * @brief   Defines 2D graphic asset handles and sprite metadata types.
- * @author  Taha Rashid (TheBossT910 / thebosst)
+ * @author  darkitxu84
  */
 
 #pragma once

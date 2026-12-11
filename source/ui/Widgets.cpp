@@ -2,6 +2,7 @@
  * @file    Widgets.cpp
  * @brief   Hardware-backed NDS 2D BG/OAM/TextComponent widget rendering + host test support
  * @author  Taha Rashid (TheBossT910 / thebosst)
+ * @author  Gregory Munro (ggmini)
  **/
 
 #include "UI.hpp"
