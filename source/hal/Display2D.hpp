@@ -152,13 +152,6 @@ void setBgPaletteColor(Screen screen, uint8_t index, uint16_t rgb555);
 void setBgVisible(int bgHandle, bool visible);
 
 /**
- * @brief Sets a background layer's rendering priority (0 = front, 3 = back).
- * @param bgHandle Background handle.
- * @param priority Priority level 0..3.
- */
-void setBgPriority(int bgHandle, uint8_t priority);
-
-/**
  * @brief Sets a background layer's scroll offset in pixels.
  * @param bgHandle Background handle.
  * @param x Horizontal scroll offset.

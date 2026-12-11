@@ -42,17 +42,6 @@ GraphicAsset GraphicsComponent::loadGraphic(const std::string& path)
     return asset;
 }
 
-GraphicAsset GraphicsComponent::loadSpriteGraphic(const std::string& spritePath, const std::string& filename)
-{
-    if (filename.empty())
-    {
-        logMessage(LogSeverity::WARNING, "Empty filename for sprite");
-        return GraphicAsset{};
-    }
-
-    return loadGraphic(spritePath + filename + "/" + filename);
-}
-
 void GraphicsComponent::unloadGraphic(GraphicAsset& asset)
 {
     if (asset.id < 0)
@@ -61,7 +50,7 @@ void GraphicsComponent::unloadGraphic(GraphicAsset& asset)
     }
 
     auto it = std::find_if(
-        loadedGraphics.begin(), loadedGraphics.end(), [asset](GraphicAsset ga) { return ga.id == asset.id; });
+        loadedGraphics.begin(), loadedGraphics.end(), [id = asset.id](const GraphicAsset& ga) { return ga.id == id; });
 
     // asset was not found
     if (it == loadedGraphics.end())

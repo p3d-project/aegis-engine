@@ -27,22 +27,6 @@ bool initSystem(int argc, char* argv[], std::string& outDataBasePath);
 void shutdownSystem();
 
 /**
- * @brief Returns true when the platform requests application exit (always false on NDS).
- * @return True if the main loop should terminate.
- */
-bool shouldQuit();
-
-/**
- * @brief Waits for the start of the next 60 Hz frame and polls platform events.
- */
-void beginFrame();
-
-/**
- * @brief Commits 2D/OAM state and presents the completed frame to the display.
- */
-void endFrame();
-
-/**
  * @brief Returns a pointer to the monotonic 60 Hz frame counter (used by Timer and Logger).
  * @return Pointer to the platform frame counter.
  */
@@ -56,8 +40,8 @@ void fatalError(const char* message);
 
 /**
  * @brief Runs the platform main loop, invoking frameCallback once per 60 Hz frame until exit.
- * @note Uses emscripten_set_main_loop_arg on Web and a direct while(!shouldQuit()) loop elsewhere.
- * @param frameCallback Per-frame game tick function (called between beginFrame() and endFrame()).
+ * @note Uses emscripten_set_main_loop_arg on Web and a direct frame-paced loop elsewhere.
+ * @param frameCallback Per-frame game tick function.
  * @param userData Opaque context pointer forwarded to frameCallback.
  */
 void runMainLoop(void (*frameCallback)(void*), void* userData);

@@ -19,16 +19,6 @@ jobs:
     if: github.event_name == 'workflow_run'
 
     steps:
-      # Only present on non-PR runs (PRs don't generate a version tag).
-      # continue-on-error ensures PR builds still notify even without the artifact.
-      - name: Download version artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: build-version
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-        continue-on-error: true
-
       - name: Notify Discord
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}

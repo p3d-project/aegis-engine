@@ -1,14 +1,21 @@
 #include "hal/Display2D.hpp"
 #include "hal/Input.hpp"
+#include "hal/Renderer3D.hpp"
 #include "platform/sdl3/GxDecoderSdl3.hpp"
+#include "systems/AudioSystem.hpp"
 #include "utils/IOUtils.hpp"
 #include "utils/MathUtils.hpp"
 
+#include <atomic>
+#include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <entt/entt.hpp>
 #include <filesystem>
 #include <gtest/gtest.h>
+#include <numbers>
 #include <string>
 #include <vector>
 
@@ -24,6 +31,56 @@ uint32_t packVtx16XY(int16_t x, int16_t y)
 {
     return static_cast<uint32_t>(static_cast<uint16_t>(x)) | (static_cast<uint32_t>(static_cast<uint16_t>(y)) << 16);
 }
+
+uint32_t packSigned10x3(int16_t x, int16_t y, int16_t z)
+{
+    const uint32_t ux = static_cast<uint32_t>(x) & 0x3FFu;
+    const uint32_t uy = static_cast<uint32_t>(y) & 0x3FFu;
+    const uint32_t uz = static_cast<uint32_t>(z) & 0x3FFu;
+    return ux | (uy << 10) | (uz << 20);
+}
+
+struct ScopedTempDir
+{
+    std::filesystem::path path;
+
+    explicit ScopedTempDir(const char* prefix)
+    {
+        static std::atomic<uint64_t> counter{0};
+        const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+        const uint64_t seq = counter.fetch_add(1, std::memory_order_relaxed);
+        path = std::filesystem::temp_directory_path() /
+               (std::string("aegis_") + prefix + "_" + std::to_string(stamp) + "_" + std::to_string(seq));
+        std::filesystem::create_directories(path);
+    }
+
+    ~ScopedTempDir()
+    {
+        std::error_code ec;
+        std::filesystem::remove_all(path, ec);
+    }
+
+    ScopedTempDir(const ScopedTempDir&) = delete;
+    ScopedTempDir& operator=(const ScopedTempDir&) = delete;
+};
+
+struct ScopedBasePathGuard
+{
+    std::string previous;
+
+    explicit ScopedBasePathGuard(const std::string& tempBasePath) : previous(aegis::io::getBasePath())
+    {
+        aegis::io::setBasePath(tempBasePath);
+    }
+
+    ~ScopedBasePathGuard()
+    {
+        aegis::io::setBasePath(previous);
+    }
+
+    ScopedBasePathGuard(const ScopedBasePathGuard&) = delete;
+    ScopedBasePathGuard& operator=(const ScopedBasePathGuard&) = delete;
+};
 } // namespace
 
 TEST(HalAndIoTest, ResolveSpriteDimsCoversStandardAndFallbackSizes)
@@ -75,26 +132,27 @@ TEST(HalAndIoTest, SyntheticInputUpdatesKeysAndTouchOnNullHal)
 
 TEST(HalAndIoTest, IOUtilsLoadToRamAndOpenFileRespectBasePath)
 {
-    namespace fs = std::filesystem;
-    const fs::path tmpDir = fs::temp_directory_path() / "aegis_io_test";
-    fs::create_directories(tmpDir);
-    const fs::path filePath = tmpDir / "sample.bin";
+    ScopedTempDir tmpDir("io_test");
+    const std::filesystem::path filePath = tmpDir.path / "sample.bin";
     const char payload[] = "AEGIS_IO_OK";
     {
         FILE* f = std::fopen(filePath.string().c_str(), "wb");
         ASSERT_NE(f, nullptr);
-        ASSERT_EQ(std::fwrite(payload, 1, sizeof(payload) - 1, f), sizeof(payload) - 1);
+        const size_t written = std::fwrite(payload, 1, sizeof(payload) - 1, f);
         std::fclose(f);
+        ASSERT_EQ(written, sizeof(payload) - 1);
     }
 
-    const std::string prevBase = aegis::io::getBasePath();
-    aegis::io::setBasePath(tmpDir.generic_string() + "/");
+    ScopedBasePathGuard baseGuard(tmpDir.path.generic_string() + "/");
 
     uint32_t loadedSize = 0;
     void* ram = aegis::io::loadToRAM("sample.bin", &loadedSize);
     ASSERT_NE(ram, nullptr);
-    ASSERT_EQ(loadedSize, sizeof(payload) - 1);
-    EXPECT_EQ(std::memcmp(ram, payload, loadedSize), 0);
+    EXPECT_EQ(loadedSize, sizeof(payload) - 1);
+    if (loadedSize == sizeof(payload) - 1)
+    {
+        EXPECT_EQ(std::memcmp(ram, payload, loadedSize), 0);
+    }
     aegis::io::unloadFromRAM(ram);
 
     void* raw = aegis::io::openFile("sample.bin");
@@ -108,9 +166,6 @@ TEST(HalAndIoTest, IOUtilsLoadToRamAndOpenFileRespectBasePath)
 
     EXPECT_EQ(aegis::io::loadToRAM("does_not_exist.bin", &loadedSize), nullptr);
     EXPECT_EQ(loadedSize, 0u);
-
-    aegis::io::setBasePath(prevBase);
-    fs::remove_all(tmpDir);
 }
 
 TEST(HalAndIoTest, GxDecoderDecodesTrianglesAndQuadsWithColorAndUv)
@@ -150,6 +205,322 @@ TEST(HalAndIoTest, GxDecoderDecodesTrianglesAndQuadsWithColorAndUv)
     EXPECT_NEAR(verts[0].v, 32.0f, 1e-4f);
     EXPECT_NEAR(verts[2].x, 1.0f, 1e-4f);
     EXPECT_NEAR(verts[2].y, 1.0f, 1e-4f);
+}
+
+TEST(HalAndIoTest, GxDecoderDecodesTrianglesTriangleStripAndQuadStrip)
+{
+    using aegis::hal::sdl3::decodeGxDisplayList;
+
+    // 1) GL_TRIANGLES (primType = 0): 4 verts -> 1 complete triangle (3 verts), trailing vertex ignored
+    {
+        std::vector<uint32_t> dl;
+        dl.push_back(0);
+        dl.push_back(packGxCmds(0x40, 0x23, 0x23, 0x23));
+        dl.push_back(0u); // GL_TRIANGLES
+        dl.push_back(packVtx16XY(0, 0));
+        dl.push_back(0u);
+        dl.push_back(packVtx16XY(4096, 0));
+        dl.push_back(0u);
+        dl.push_back(packVtx16XY(0, 4096));
+        dl.push_back(0u);
+        dl.push_back(packGxCmds(0x23, 0x41)); // trailing incomplete vertex + END
+        dl.push_back(packVtx16XY(8192, 8192));
+        dl.push_back(0u);
+        dl[0] = static_cast<uint32_t>(dl.size() - 1);
+
+        const auto verts = decodeGxDisplayList(dl.data());
+        ASSERT_EQ(verts.size(), 3u);
+        EXPECT_NEAR(verts[0].x, 0.0f, 1e-4f);
+        EXPECT_NEAR(verts[1].x, 1.0f, 1e-4f);
+        EXPECT_NEAR(verts[2].y, 1.0f, 1e-4f);
+    }
+
+    // 2) GL_TRIANGLE_STRIP (primType = 2): 4 verts -> 2 triangles with alternating winding
+    //    tri0 (i=2, even): (v0, v1, v2), tri1 (i=3, odd): (v2, v1, v3)
+    {
+        std::vector<uint32_t> dl;
+        dl.push_back(0);
+        dl.push_back(packGxCmds(0x40, 0x23, 0x23, 0x23));
+        dl.push_back(2u); // GL_TRIANGLE_STRIP
+        dl.push_back(packVtx16XY(0, 0));
+        dl.push_back(0u); // v0 (0, 0)
+        dl.push_back(packVtx16XY(4096, 0));
+        dl.push_back(0u); // v1 (1, 0)
+        dl.push_back(packVtx16XY(0, 4096));
+        dl.push_back(0u); // v2 (0, 1)
+        dl.push_back(packGxCmds(0x23, 0x41));
+        dl.push_back(packVtx16XY(4096, 4096));
+        dl.push_back(0u); // v3 (1, 1)
+        dl[0] = static_cast<uint32_t>(dl.size() - 1);
+
+        const auto verts = decodeGxDisplayList(dl.data());
+        ASSERT_EQ(verts.size(), 6u);
+        // Triangle 0: v0(0,0), v1(1,0), v2(0,1)
+        EXPECT_NEAR(verts[0].x, 0.0f, 1e-4f);
+        EXPECT_NEAR(verts[0].y, 0.0f, 1e-4f);
+        EXPECT_NEAR(verts[1].x, 1.0f, 1e-4f);
+        EXPECT_NEAR(verts[1].y, 0.0f, 1e-4f);
+        EXPECT_NEAR(verts[2].x, 0.0f, 1e-4f);
+        EXPECT_NEAR(verts[2].y, 1.0f, 1e-4f);
+        // Triangle 1 (odd index, swapped winding): v2(0,1), v1(1,0), v3(1,1)
+        EXPECT_NEAR(verts[3].x, 0.0f, 1e-4f);
+        EXPECT_NEAR(verts[3].y, 1.0f, 1e-4f);
+        EXPECT_NEAR(verts[4].x, 1.0f, 1e-4f);
+        EXPECT_NEAR(verts[4].y, 0.0f, 1e-4f);
+        EXPECT_NEAR(verts[5].x, 1.0f, 1e-4f);
+        EXPECT_NEAR(verts[5].y, 1.0f, 1e-4f);
+    }
+
+    // 3) GL_QUAD_STRIP (primType = 3): 6 verts -> 2 quads = 12 triangle verts
+    {
+        std::vector<uint32_t> dl;
+        dl.push_back(0);
+        dl.push_back(packGxCmds(0x40, 0x23, 0x23, 0x23));
+        dl.push_back(3u); // GL_QUAD_STRIP
+        dl.push_back(packVtx16XY(0, 0));
+        dl.push_back(0u); // v0 (0,0)
+        dl.push_back(packVtx16XY(0, 4096));
+        dl.push_back(0u); // v1 (0,1)
+        dl.push_back(packVtx16XY(4096, 0));
+        dl.push_back(0u); // v2 (1,0)
+        dl.push_back(packGxCmds(0x23, 0x23, 0x23, 0x41));
+        dl.push_back(packVtx16XY(4096, 4096));
+        dl.push_back(0u); // v3 (1,1)
+        dl.push_back(packVtx16XY(8192, 0));
+        dl.push_back(0u); // v4 (2,0)
+        dl.push_back(packVtx16XY(8192, 4096));
+        dl.push_back(0u); // v5 (2,1)
+        dl[0] = static_cast<uint32_t>(dl.size() - 1);
+
+        const auto verts = decodeGxDisplayList(dl.data());
+        ASSERT_EQ(verts.size(), 12u);
+        // Quad 0: (v0, v1, v3), (v0, v3, v2)
+        EXPECT_NEAR(verts[0].x, 0.0f, 1e-4f);
+        EXPECT_NEAR(verts[1].y, 1.0f, 1e-4f);
+        EXPECT_NEAR(verts[2].x, 1.0f, 1e-4f);
+        EXPECT_NEAR(verts[2].y, 1.0f, 1e-4f);
+        EXPECT_NEAR(verts[5].x, 1.0f, 1e-4f);
+        EXPECT_NEAR(verts[5].y, 0.0f, 1e-4f);
+        // Quad 1: (v2, v3, v5), (v2, v5, v4)
+        EXPECT_NEAR(verts[6].x, 1.0f, 1e-4f);
+        EXPECT_NEAR(verts[8].x, 2.0f, 1e-4f);
+        EXPECT_NEAR(verts[8].y, 1.0f, 1e-4f);
+        EXPECT_NEAR(verts[11].x, 2.0f, 1e-4f);
+        EXPECT_NEAR(verts[11].y, 0.0f, 1e-4f);
+    }
+}
+
+TEST(HalAndIoTest, GxDecoderDecodesCompactVerticesAndSkipsMultiWordCommands)
+{
+    using aegis::hal::sdl3::decodeGxDisplayList;
+
+    // VTX_10 (0x24) negative signExtend10 values + MTX_MULT_4x4 (0x18, 16 words) skip
+    {
+        std::vector<uint32_t> dl;
+        dl.push_back(0);
+        dl.push_back(packGxCmds(0x40, 0x18, 0x24, 0x24));
+        dl.push_back(0u); // GL_TRIANGLES
+        for (int i = 0; i < 16; ++i)
+        {
+            dl.push_back(0xDEADBEEFu); // 16-word MTX_MULT_4x4 payload to skip
+        }
+        dl.push_back(packSigned10x3(-64, -128, 64));  // (-1.0, -2.0, +1.0)
+        dl.push_back(packSigned10x3(-512, 0, -64));   // (-8.0,  0.0, -1.0)
+        dl.push_back(packGxCmds(0x24, 0x41));         // 3rd vertex + END
+        dl.push_back(packSigned10x3(128, -256, 256)); // (+2.0, -4.0, +4.0)
+        dl[0] = static_cast<uint32_t>(dl.size() - 1);
+
+        const auto verts = decodeGxDisplayList(dl.data());
+        ASSERT_EQ(verts.size(), 3u);
+        EXPECT_NEAR(verts[0].x, -1.0f, 1e-4f);
+        EXPECT_NEAR(verts[0].y, -2.0f, 1e-4f);
+        EXPECT_NEAR(verts[0].z, 1.0f, 1e-4f);
+        EXPECT_NEAR(verts[1].x, -8.0f, 1e-4f);
+        EXPECT_NEAR(verts[1].y, 0.0f, 1e-4f);
+        EXPECT_NEAR(verts[1].z, -1.0f, 1e-4f);
+        EXPECT_NEAR(verts[2].x, 2.0f, 1e-4f);
+        EXPECT_NEAR(verts[2].y, -4.0f, 1e-4f);
+        EXPECT_NEAR(verts[2].z, 4.0f, 1e-4f);
+    }
+
+    // VTX_XY (0x25), VTX_XZ (0x26), VTX_YZ (0x27) axis retention & VTX_DIFF (0x28) accumulation
+    {
+        std::vector<uint32_t> dl;
+        dl.push_back(0);
+        // 6 vertices in GL_TRIANGLES (2 triangles):
+        // v0 = VTX_16(1, 2, 3)
+        // v1 = VTX_XY(4, 5)   -> (4, 5, 3)
+        // v2 = VTX_XZ(6, 7)   -> (6, 5, 7)
+        // v3 = VTX_YZ(3, -1)  -> (6, 3, -1)
+        // v4 = VTX_DIFF(+256, -128, +64) -> (6 + 0.0625, 3 - 0.03125, -1 + 0.015625)
+        // v5 = VTX_DIFF(+256, -128, +64) -> (6 + 0.125,  3 - 0.0625,  -1 + 0.03125)
+        dl.push_back(packGxCmds(0x40, 0x23, 0x25, 0x26));
+        dl.push_back(0u); // GL_TRIANGLES
+        dl.push_back(packVtx16XY(4096, 8192));
+        dl.push_back(12288u);                    // z = 3.0
+        dl.push_back(packVtx16XY(16384, 20480)); // x = 4.0, y = 5.0 (keep z = 3.0)
+        dl.push_back(packVtx16XY(24576, 28672)); // x = 6.0, z = 7.0 (keep y = 5.0)
+        dl.push_back(packGxCmds(0x27, 0x28, 0x28, 0x41));
+        dl.push_back(packVtx16XY(12288, -4096));     // y = 3.0, z = -1.0 (keep x = 6.0)
+        dl.push_back(packSigned10x3(256, -128, 64)); // delta 1
+        dl.push_back(packSigned10x3(256, -128, 64)); // delta 2
+        dl[0] = static_cast<uint32_t>(dl.size() - 1);
+
+        const auto verts = decodeGxDisplayList(dl.data());
+        ASSERT_EQ(verts.size(), 6u);
+        // v1 (VTX_XY retains Z)
+        EXPECT_NEAR(verts[1].x, 4.0f, 1e-4f);
+        EXPECT_NEAR(verts[1].y, 5.0f, 1e-4f);
+        EXPECT_NEAR(verts[1].z, 3.0f, 1e-4f);
+        // v2 (VTX_XZ retains Y)
+        EXPECT_NEAR(verts[2].x, 6.0f, 1e-4f);
+        EXPECT_NEAR(verts[2].y, 5.0f, 1e-4f);
+        EXPECT_NEAR(verts[2].z, 7.0f, 1e-4f);
+        // v3 (VTX_YZ retains X)
+        EXPECT_NEAR(verts[3].x, 6.0f, 1e-4f);
+        EXPECT_NEAR(verts[3].y, 3.0f, 1e-4f);
+        EXPECT_NEAR(verts[3].z, -1.0f, 1e-4f);
+        // v4 (first VTX_DIFF)
+        EXPECT_NEAR(verts[4].x, 6.0625f, 1e-5f);
+        EXPECT_NEAR(verts[4].y, 2.96875f, 1e-5f);
+        EXPECT_NEAR(verts[4].z, -0.984375f, 1e-5f);
+        // v5 (second cumulative VTX_DIFF)
+        EXPECT_NEAR(verts[5].x, 6.125f, 1e-5f);
+        EXPECT_NEAR(verts[5].y, 2.9375f, 1e-5f);
+        EXPECT_NEAR(verts[5].z, -0.96875f, 1e-5f);
+    }
+}
+
+TEST(HalAndIoTest, GxDecoderHandlesTruncatedStreamsSafely)
+{
+    using aegis::hal::sdl3::decodeGxDisplayList;
+
+    // Truncated MTX_MULT_4x4 (only 4 parameter words instead of 16)
+    {
+        const uint32_t dl[] = {5u, packGxCmds(0x18), 1u, 2u, 3u, 4u};
+        EXPECT_TRUE(decodeGxDisplayList(dl).empty());
+    }
+
+    // Complete triangle followed by a truncated VTX_16 (1 param word instead of 2)
+    {
+        std::vector<uint32_t> dl;
+        dl.push_back(0);
+        dl.push_back(packGxCmds(0x40, 0x23, 0x23, 0x23));
+        dl.push_back(0u); // GL_TRIANGLES
+        dl.push_back(packVtx16XY(0, 0));
+        dl.push_back(0u);
+        dl.push_back(packVtx16XY(4096, 0));
+        dl.push_back(0u);
+        dl.push_back(packVtx16XY(0, 4096));
+        dl.push_back(0u);
+        dl.push_back(packGxCmds(0x23)); // needs 2 param words, only 1 follows
+        dl.push_back(packVtx16XY(4096, 4096));
+        dl[0] = static_cast<uint32_t>(dl.size() - 1);
+
+        const auto verts = decodeGxDisplayList(dl.data());
+        ASSERT_EQ(verts.size(), 3u);
+    }
+}
+
+TEST(HalAndIoTest, LibndsAffineRotationParityMatchesInverseTextureMatrix)
+{
+    struct Case
+    {
+        int degrees;
+        int16_t expectedAngle15;
+        double pa;
+        double pb;
+        double pc;
+        double pd;
+        double rightSrcX;
+        double rightSrcY;
+        double downSrcX;
+        double downSrcY;
+    };
+
+    // libnds bgSetRotateScale / oamRotateScale inverse texture matrix:
+    //   pa = +cos(a), pb = -sin(a), pc = +sin(a), pd = +cos(a)
+    //   srcX = dx * pa + dy * pb, srcY = dx * pc + dy * pd
+    const Case cases[] = {
+        {0, 0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0},
+        {90, 8192, 0.0, -1.0, 1.0, 0.0, 0.0, 1.0, -1.0, 0.0},
+        {180, 16384, -1.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, -1.0},
+        {270, 24576, 0.0, 1.0, -1.0, 0.0, 0.0, -1.0, 1.0, 0.0},
+    };
+
+    for (const auto& c : cases)
+    {
+        const int16_t angle15 = aegis::hal::degreesToAngle15(c.degrees);
+        EXPECT_EQ(angle15, c.expectedAngle15);
+
+        const double rad = (static_cast<double>(angle15) * 2.0 * std::numbers::pi) / 32768.0;
+        const double pa = std::cos(rad);
+        const double pb = -std::sin(rad);
+        const double pc = std::sin(rad);
+        const double pd = std::cos(rad);
+
+        EXPECT_NEAR(pa, c.pa, 1e-6);
+        EXPECT_NEAR(pb, c.pb, 1e-6);
+        EXPECT_NEAR(pc, c.pc, 1e-6);
+        EXPECT_NEAR(pd, c.pd, 1e-6);
+
+        // Screen right edge vector (+1, 0) -> texture space
+        EXPECT_NEAR(1.0 * pa + 0.0 * pb, c.rightSrcX, 1e-6);
+        EXPECT_NEAR(1.0 * pc + 0.0 * pd, c.rightSrcY, 1e-6);
+        // Screen down edge vector (0, +1) -> texture space
+        EXPECT_NEAR(0.0 * pa + 1.0 * pb, c.downSrcX, 1e-6);
+        EXPECT_NEAR(0.0 * pc + 1.0 * pd, c.downSrcY, 1e-6);
+    }
+}
+
+TEST(HalAndIoTest, AudioSystemQoaDurationOver12SecondsDoesNotOverflowFixedPoint)
+{
+    ScopedTempDir tmpDir("qoa_duration_test");
+    const std::filesystem::path qoaPath = tmpDir.path / "synthetic_60s.qoa";
+
+    // Build a valid 16-byte QOA header (QOA_MIN_FILESIZE = 16):
+    //   [0..3]  magic = "qoaf"
+    //   [4..7]  samples = 2,646,000 (big-endian) -> 60.0s @ 44,100 Hz
+    //   [8]     channels = 2
+    //   [9..11] samplerate = 44,100 (24-bit big-endian)
+    //   [12..15] frame samples/size = 0 (header decode only inspects magic/samples/channels/samplerate)
+    constexpr uint32_t kSamples = 2646000u;
+    constexpr uint32_t kSampleRate = 44100u;
+    const uint8_t qoaHeader[16] = {
+        'q',
+        'o',
+        'a',
+        'f',
+        static_cast<uint8_t>((kSamples >> 24) & 0xFFu),
+        static_cast<uint8_t>((kSamples >> 16) & 0xFFu),
+        static_cast<uint8_t>((kSamples >> 8) & 0xFFu),
+        static_cast<uint8_t>(kSamples & 0xFFu),
+        2u,
+        static_cast<uint8_t>((kSampleRate >> 16) & 0xFFu),
+        static_cast<uint8_t>((kSampleRate >> 8) & 0xFFu),
+        static_cast<uint8_t>(kSampleRate & 0xFFu),
+        0u,
+        0u,
+        0u,
+        0u,
+    };
+
+    {
+        FILE* f = std::fopen(qoaPath.string().c_str(), "wb");
+        ASSERT_NE(f, nullptr);
+        const size_t written = std::fwrite(qoaHeader, 1, sizeof(qoaHeader), f);
+        std::fclose(f);
+        ASSERT_EQ(written, sizeof(qoaHeader));
+    }
+
+    entt::registry registry;
+    aegis::audio::init(registry);
+    aegis::audio::registerAudio(registry, qoaPath.string(), ae::q20_12_t{0}, ae::q20_12_t{-1});
+
+    const ae::q20_12_t duration = aegis::audio::getDuration(registry);
+    EXPECT_NEAR(static_cast<double>(duration), 60.0, 1e-3);
+
+    aegis::audio::shutdown(registry);
 }
 
 TEST(HalAndIoTest, Display2DNullBitmapSurfaceSupportsFull16bppBounds)

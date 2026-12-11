@@ -20,6 +20,7 @@ void CameraSystem::configure(const CameraConfig& config)
     height = config.height;
     lookAhead = config.lookAhead;
     angleIncrement = config.angleIncrement;
+    targetYOffset = config.targetYOffset;
     path = nullptr;
     pathFrame = 0;
     pathKeyIndex = 0;
@@ -136,7 +137,7 @@ void CameraSystem::update(ae::q20_12_t, uint32_t keysHeld)
         camPos.eye.z = charPos.z - cosA * distance;
 
         camPos.target.x = charPos.x - sinA * lookAhead;
-        camPos.target.y = charPos.y + ae::q20_12_t::from_raw_value(410);
+        camPos.target.y = charPos.y + targetYOffset;
         camPos.target.z = charPos.z + cosA * lookAhead;
         break;
     }

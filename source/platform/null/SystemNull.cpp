@@ -13,17 +13,6 @@ namespace aegis::hal
 namespace
 {
 volatile int32_t gFrameCount = 0;
-} // namespace
-
-bool initSystem(int, char**, std::string& outDataBasePath)
-{
-    outDataBasePath = "data/";
-    return true;
-}
-
-void shutdownSystem()
-{
-}
 
 bool shouldQuit()
 {
@@ -36,6 +25,17 @@ void beginFrame()
 }
 
 void endFrame()
+{
+}
+} // namespace
+
+bool initSystem(int, char**, std::string& outDataBasePath)
+{
+    outDataBasePath = "data/";
+    return true;
+}
+
+void shutdownSystem()
 {
 }
 

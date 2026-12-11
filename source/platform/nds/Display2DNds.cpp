@@ -319,14 +319,6 @@ void setBgVisible(int bgHandle, bool visible)
     }
 }
 
-void setBgPriority(int bgHandle, uint8_t priority)
-{
-    if (bgHandle >= 0)
-    {
-        bgSetPriority(bgHandle, priority);
-    }
-}
-
 void setBgScroll(int bgHandle, int x, int y)
 {
     if (bgHandle >= 0)

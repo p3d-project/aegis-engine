@@ -1,6 +1,6 @@
 /**
  * @file UISequenceAnimation.hpp
- * @brief Ordered groups of UI animations (sequential steps, parallel joins).
+ * @brief Ordered groups of UI animations (sequential steps, parallel joins) backed by UIAnimator's fixed slot pool.
  * @author Oles Gedz (olesgedz)
  */
 
@@ -8,48 +8,75 @@
 
 #include "uiAnimation/UIAnimation.hpp"
 #include "uiAnimation/UIAnimationHandle.hpp"
+#include "uiAnimation/UICallbackAnimation.hpp"
+#include "uiAnimation/UIDelayAnimation.hpp"
+#include "uiAnimation/UIPropertyAnimation.hpp"
 
-#include <concepts>
+#include <cstdint>
 #include <etl/vector.h>
-#include <memory>
-#include <type_traits>
+#include <utility>
 
 class UIAnimator;
 
 /**
- * @brief Plays groups of animations: each step waits until all in the group finish.
+ * @brief Reference to a sequence slot built by UISequenceBuilder::build().
+ */
+struct UISequenceRef
+{
+    static constexpr uint8_t INVALID_SLOT = 0xFF;
+    uint8_t slot = INVALID_SLOT;
+};
+
+/**
+ * @brief Plays groups of pool-indexed child animations: each step waits until all in the group finish.
  */
 class UISequenceAnimation : public UIAnimation
 {
   public:
     static constexpr std::size_t MAX_STEPS = 8;
     static constexpr std::size_t MAX_ANIMATIONS_PER_STEP = 4;
-    using Group = etl::vector<std::shared_ptr<UIAnimation>, MAX_ANIMATIONS_PER_STEP>;
+    static constexpr uint8_t INVALID_SLOT = 0xFF;
+    using Group = etl::vector<uint8_t, MAX_ANIMATIONS_PER_STEP>;
 
-    void appendGroup(std::shared_ptr<UIAnimation> anim)
+    explicit UISequenceAnimation(UIAnimator* animOwner = nullptr) : owner(animOwner)
     {
-        if (steps.full())
+    }
+
+    bool appendGroup(uint8_t childSlot)
+    {
+        if (childSlot == INVALID_SLOT || steps.full())
         {
-            return;
+            return false;
         }
 
         Group group;
-        group.push_back(std::move(anim));
-        steps.push_back(std::move(group));
+        group.push_back(childSlot);
+        steps.push_back(group);
+        return true;
     }
 
-    void joinGroup(std::shared_ptr<UIAnimation> anim)
+    bool joinGroup(uint8_t childSlot)
     {
+        if (childSlot == INVALID_SLOT)
+        {
+            return false;
+        }
         if (steps.empty())
         {
-            appendGroup(std::move(anim));
-            return;
+            return appendGroup(childSlot);
         }
 
-        if (!steps.back().full())
+        if (steps.back().full())
         {
-            steps.back().push_back(std::move(anim));
+            return false;
         }
+        steps.back().push_back(childSlot);
+        return true;
+    }
+
+    const etl::vector<Group, MAX_STEPS>& getSteps() const
+    {
+        return steps;
     }
 
     void reverse() override
@@ -57,105 +84,89 @@ class UISequenceAnimation : public UIAnimation
         // Not reversing whole sequences; individual property steps handle reverse.
     }
 
-    void reset() override
-    {
-        UIAnimation::reset();
-        currentStep = 0;
-        for (auto& group : steps)
-        {
-            for (auto& anim : group)
-            {
-                if (anim)
-                {
-                    anim->reset();
-                }
-            }
-        }
-    }
+    void reset() override;
 
   protected:
-    bool onUpdate(ae::q20_12_t dt) override
-    {
-        if (currentStep >= static_cast<int>(steps.size()))
-        {
-            return true;
-        }
-
-        Group& group = steps[currentStep];
-        bool allDone = true;
-        for (auto& anim : group)
-        {
-            if (anim && !anim->tick(dt))
-            {
-                allDone = false;
-            }
-        }
-        if (allDone)
-        {
-            ++currentStep;
-        }
-
-        return currentStep >= static_cast<int>(steps.size());
-    }
+    bool onUpdate(ae::q20_12_t dt) override;
 
   private:
     etl::vector<Group, MAX_STEPS> steps;
     int currentStep = 0;
+    UIAnimator* owner = nullptr;
 };
 
 /**
- * @brief Fluent builder for UISequenceAnimation. Requires a UIAnimator to start.
+ * @brief Fluent builder for UISequenceAnimation. Allocates slots directly inside its owning UIAnimator.
  */
 class UISequenceBuilder
 {
   public:
-    explicit UISequenceBuilder(UIAnimator* animOwner = nullptr)
-        : seq(std::make_shared<UISequenceAnimation>()), owner(animOwner)
+    explicit UISequenceBuilder(UIAnimator* animOwner = nullptr);
+    ~UISequenceBuilder();
+
+    UISequenceBuilder(const UISequenceBuilder&) = delete;
+    UISequenceBuilder& operator=(const UISequenceBuilder&) = delete;
+
+    UISequenceBuilder(UISequenceBuilder&& other) noexcept
+        : owner(other.owner), slot(other.slot), ownsSlot(other.ownsSlot)
     {
+        other.slot = UISequenceRef::INVALID_SLOT;
+        other.ownsSlot = false;
     }
 
-    template <typename Builder>
-        requires(!std::convertible_to<Builder, std::shared_ptr<UIAnimation>>)
-    UISequenceBuilder& append(Builder&& b)
+    UISequenceBuilder& operator=(UISequenceBuilder&& other) noexcept;
+
+    template <typename T> UISequenceBuilder& append(const UIPropertyAnimationBuilder<T>& b)
     {
-        seq->appendGroup(std::forward<Builder>(b).build());
-        return *this;
+        return append(b.build());
     }
 
-    template <typename Builder>
-        requires(!std::convertible_to<Builder, std::shared_ptr<UIAnimation>>)
-    UISequenceBuilder& join(Builder&& b)
+    template <typename T> UISequenceBuilder& append(UIPropertyAnimation<T> anim);
+    UISequenceBuilder& append(UIDelayAnimation anim);
+    UISequenceBuilder& append(UICallbackAnimation anim);
+    UISequenceBuilder& append(UISequenceRef subSeq);
+    UISequenceBuilder& append(UISequenceBuilder&& subSeq);
+
+    template <typename Arg> UISequenceBuilder& then(Arg&& arg)
     {
-        seq->joinGroup(std::forward<Builder>(b).build());
-        return *this;
+        return append(std::forward<Arg>(arg));
     }
 
-    UISequenceBuilder& append(std::shared_ptr<UIAnimation> anim)
+    template <typename T> UISequenceBuilder& join(const UIPropertyAnimationBuilder<T>& b)
     {
-        seq->appendGroup(std::move(anim));
-        return *this;
+        return join(b.build());
     }
 
-    UISequenceBuilder& join(std::shared_ptr<UIAnimation> anim)
+    template <typename T> UISequenceBuilder& join(UIPropertyAnimation<T> anim);
+    UISequenceBuilder& join(UIDelayAnimation anim);
+    UISequenceBuilder& join(UICallbackAnimation anim);
+    UISequenceBuilder& join(UISequenceRef subSeq);
+    UISequenceBuilder& join(UISequenceBuilder&& subSeq);
+
+    UISequenceBuilder& repeat(UIRepeatMode mode, int count = -1);
+
+    UISequenceBuilder& loop(int count = -1)
     {
-        seq->joinGroup(std::move(anim));
-        return *this;
+        return repeat(UIRepeatMode::LOOP, count);
     }
 
-    UISequenceBuilder& repeat(UIRepeatMode mode, int count = -1)
+    UISequenceBuilder& pingPong(int count = -1)
     {
-        seq->setRepeat(mode, count);
-        return *this;
+        return repeat(UIRepeatMode::PING_PONG, count);
     }
 
-    std::shared_ptr<UIAnimation> build()
+    UISequenceRef build()
     {
-        return seq;
+        ownsSlot = false;
+        const uint8_t builtSlot = slot;
+        slot = UISequenceRef::INVALID_SLOT;
+        return UISequenceRef{builtSlot};
     }
 
     UIAnimationHandle start();
 
   private:
-    std::shared_ptr<UISequenceAnimation> seq;
-    UIAnimator* owner;
+    UIAnimator* owner = nullptr;
+    uint8_t slot = UISequenceRef::INVALID_SLOT;
+    bool ownsSlot = false;
 };

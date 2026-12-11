@@ -55,7 +55,7 @@ struct VideoAudio;
  * @brief Streams video frames and multiplexed QOA audio from a single .vid file.
  *
  * Audio is decoded and streamed by a private QOA/maxmod player inside this
- * class (AudioManager is not used for playback). The audio clock drives frame
+ * class (AudioSystem is not used for playback). The audio clock drives frame
  * pacing; files without audio use a vblank clock instead.
  *
  * The controller is a singleton and owns its file handle, frame buffer and

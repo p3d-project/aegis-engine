@@ -13,7 +13,6 @@ namespace aegis::render
 {
 namespace
 {
-constexpr int32_t ONE_Q12 = 1 << 12;
 int activeTexture = -1;
 } // namespace
 
@@ -55,55 +54,6 @@ bool uploadTexture(int& textureID, bool isRGBA, const int sizeX, const int sizeY
         return false;
     }
     return true;
-}
-
-void renderModelComponent(MDL3Model& model)
-{
-    for (const Node& node : model.nodes)
-    {
-        for (const SubList_N& sl : node.subLists)
-        {
-            const int textureID = sl.texSlot >= 0 && static_cast<size_t>(sl.texSlot) < model.textures.size()
-                                      ? model.textures[sl.texSlot].textureID
-                                      : -1;
-            renderDisplayList(sl.displayList.get(), textureID);
-        }
-    }
-}
-
-void renderModelComponent(MDL3Model& model,
-                          ae::q20_12_t posX,
-                          ae::q20_12_t posY,
-                          ae::q20_12_t posZ,
-                          uint32_t rotX,
-                          uint32_t rotY,
-                          uint32_t rotZ,
-                          ae::q20_12_t scale)
-{
-    aegis::hal::pushMatrix3D();
-    if (posX.raw_value() || posY.raw_value() || posZ.raw_value())
-    {
-        aegis::hal::translate3D(posX, posY, posZ);
-    }
-    if (rotX)
-    {
-        aegis::hal::rotateX3D(static_cast<int16_t>(rotX));
-    }
-    if (rotY)
-    {
-        aegis::hal::rotateY3D(static_cast<int16_t>(rotY));
-    }
-    if (rotZ)
-    {
-        aegis::hal::rotateZ3D(static_cast<int16_t>(rotZ));
-    }
-    if (scale.raw_value() != ONE_Q12)
-    {
-        aegis::hal::scale3D(scale);
-    }
-
-    renderModelComponent(model);
-    aegis::hal::popMatrix3D();
 }
 
 void renderTexturedBillboard(

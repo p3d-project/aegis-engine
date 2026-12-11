@@ -21,6 +21,23 @@ void vblankHandler()
 {
     gFrameCount = gFrameCount + 1;
 }
+
+bool shouldQuit()
+{
+    return false;
+}
+
+void beginFrame()
+{
+    swiWaitForVBlank();
+}
+
+void endFrame()
+{
+    bgUpdate();
+    oamUpdate(&oamMain);
+    oamUpdate(&oamSub);
+}
 } // namespace
 
 bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
@@ -52,23 +69,6 @@ bool initSystem(int argc, char* argv[], std::string& outDataBasePath)
 
 void shutdownSystem()
 {
-}
-
-bool shouldQuit()
-{
-    return false;
-}
-
-void beginFrame()
-{
-    swiWaitForVBlank();
-}
-
-void endFrame()
-{
-    bgUpdate();
-    oamUpdate(&oamMain);
-    oamUpdate(&oamSub);
 }
 
 volatile int32_t* frameCounter()

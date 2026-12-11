@@ -81,10 +81,6 @@ void setBgVisible(int, bool)
 {
 }
 
-void setBgPriority(int, uint8_t)
-{
-}
-
 void setBgScroll(int, int, int)
 {
 }

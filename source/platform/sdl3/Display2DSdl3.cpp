@@ -37,15 +37,28 @@ struct BgLayerState
     bool hasExtPalette = false;
     std::vector<uint8_t> tiles;
     std::vector<uint16_t> map;
-    std::vector<uint16_t> bitmap; // 256 * 256 pixels max (8bpp packed 2/word or 16bpp 1/word)
+    std::vector<uint16_t> bitmap; // 8bpp packed 2/word or 16bpp 1/word (sized to mapWidthPx * mapHeightPx)
 };
 
 struct SpriteTileBuffer
 {
     std::vector<uint8_t> data;
-    SpriteDims dims = SpriteDims::S_32X32;
-    SpriteColorDepth depth = SpriteColorDepth::COLOR_16;
 };
+
+constexpr uint8_t kLayerBg0 = 0;
+constexpr uint8_t kLayerSprite = 4;
+constexpr uint8_t kLayerBackdrop = 5;
+
+inline bool isSecondTarget(uint16_t bldcnt, uint8_t dstLayerId)
+{
+    return (bldcnt & (1u << (8u + dstLayerId))) != 0;
+}
+
+inline int wrapCoord(int v, int dim)
+{
+    int r = v % dim;
+    return r < 0 ? r + dim : r;
+}
 
 struct SpriteSlotState
 {
@@ -224,16 +237,17 @@ inline BgLayerState* bgFromHandle(int handle, int* outScreenIdx = nullptr, int* 
     return &gScreens[sIdx].bg[lIdx];
 }
 
-void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
+void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba, uint8_t* layerIds)
 {
     const BgLayerState& bg = scr.bg[layerIdx];
-    if (!bg.active || !bg.visible)
+    if (!bg.active || !bg.visible || bg.mapWidthPx <= 0 || bg.mapHeightPx <= 0)
     {
         return;
     }
 
     const bool isBlendAlpha = ((scr.bldcnt >> 6) & 3u) == 1u;
     const bool layerIsSrc = isBlendAlpha && ((scr.bldcnt & (1u << layerIdx)) != 0);
+    const size_t bitmapStride = static_cast<size_t>(bg.mapWidthPx);
 
     if (bg.format == BgFormat::BMP_8)
     {
@@ -245,11 +259,11 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
         const size_t maxBytes = bg.bitmap.size() * sizeof(uint16_t);
         for (int y = 0; y < sdl3::kScreenHeight; ++y)
         {
-            const int sy = (y + bg.scrollY) & 255;
+            const int sy = wrapCoord(y + bg.scrollY, bg.mapHeightPx);
             for (int x = 0; x < sdl3::kScreenWidth; ++x)
             {
-                const int sx = (x + bg.scrollX) & 255;
-                const size_t off = static_cast<size_t>(sy) * 256u + static_cast<size_t>(sx);
+                const int sx = wrapCoord(x + bg.scrollX, bg.mapWidthPx);
+                const size_t off = static_cast<size_t>(sy) * bitmapStride + static_cast<size_t>(sx);
                 if (off >= maxBytes)
                 {
                     continue;
@@ -260,8 +274,11 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
                     continue;
                 }
                 const uint32_t c = rgb555ToRgba(scr.bgPalette[idx]);
-                uint32_t& dst = outRgba[y * sdl3::kScreenWidth + x];
-                dst = layerIsSrc ? blendRgba(dst, c, scr.eva, scr.evb) : c;
+                const size_t pixelIdx = static_cast<size_t>(y) * sdl3::kScreenWidth + static_cast<size_t>(x);
+                uint32_t& dst = outRgba[pixelIdx];
+                const bool doBlend = layerIsSrc && isSecondTarget(scr.bldcnt, layerIds[pixelIdx]);
+                dst = doBlend ? blendRgba(dst, c, scr.eva, scr.evb) : c;
+                layerIds[pixelIdx] = static_cast<uint8_t>(layerIdx);
             }
         }
         return;
@@ -275,11 +292,11 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
         }
         for (int y = 0; y < sdl3::kScreenHeight; ++y)
         {
-            const int sy = (y + bg.scrollY) & 255;
+            const int sy = wrapCoord(y + bg.scrollY, bg.mapHeightPx);
             for (int x = 0; x < sdl3::kScreenWidth; ++x)
             {
-                const int sx = (x + bg.scrollX) & 255;
-                const size_t off = static_cast<size_t>(sy) * 256u + static_cast<size_t>(sx);
+                const int sx = wrapCoord(x + bg.scrollX, bg.mapWidthPx);
+                const size_t off = static_cast<size_t>(sy) * bitmapStride + static_cast<size_t>(sx);
                 if (off >= bg.bitmap.size())
                 {
                     continue;
@@ -290,8 +307,11 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
                     continue;
                 }
                 const uint32_t c = rgb555ToRgba(raw);
-                uint32_t& dst = outRgba[y * sdl3::kScreenWidth + x];
-                dst = layerIsSrc ? blendRgba(dst, c, scr.eva, scr.evb) : c;
+                const size_t pixelIdx = static_cast<size_t>(y) * sdl3::kScreenWidth + static_cast<size_t>(x);
+                uint32_t& dst = outRgba[pixelIdx];
+                const bool doBlend = layerIsSrc && isSecondTarget(scr.bldcnt, layerIds[pixelIdx]);
+                dst = doBlend ? blendRgba(dst, c, scr.eva, scr.evb) : c;
+                layerIds[pixelIdx] = static_cast<uint8_t>(layerIdx);
             }
         }
         return;
@@ -303,7 +323,6 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
     }
 
     const int tilesW = bg.mapWidthPx / 8;
-    const int tilesH = bg.mapHeightPx / 8;
     const bool useExtPal = scr.bgExtPaletteEnabled && bg.hasExtPalette;
     const uint16_t* pal = useExtPal ? scr.bgExtPalette[layerIdx].data() : scr.bgPalette.data();
 
@@ -413,13 +432,16 @@ void compositeBgLayer(const ScreenState& scr, int layerIdx, uint32_t* outRgba)
             }
 
             const uint32_t c = rgb555ToRgba(pal[colorIdx]);
-            uint32_t& dst = outRgba[y * sdl3::kScreenWidth + x];
-            dst = layerIsSrc ? blendRgba(dst, c, scr.eva, scr.evb) : c;
+            const size_t pixelIdx = static_cast<size_t>(y) * sdl3::kScreenWidth + static_cast<size_t>(x);
+            uint32_t& dst = outRgba[pixelIdx];
+            const bool doBlend = layerIsSrc && isSecondTarget(scr.bldcnt, layerIds[pixelIdx]);
+            dst = doBlend ? blendRgba(dst, c, scr.eva, scr.evb) : c;
+            layerIds[pixelIdx] = static_cast<uint8_t>(layerIdx);
         }
     }
 }
 
-void compositeSprite(const ScreenState& scr, const SpriteSlotState& slot, uint32_t* outRgba)
+void compositeSprite(const ScreenState& scr, const SpriteSlotState& slot, uint32_t* outRgba, uint8_t* layerIds)
 {
     if (!slot.active || slot.desc.hidden || slot.desc.gfx == nullptr)
     {
@@ -538,8 +560,11 @@ void compositeSprite(const ScreenState& scr, const SpriteSlotState& slot, uint32
             }
 
             const uint32_t c = rgb555ToRgba(scr.spritePalette[colorIdx]);
-            uint32_t& dst = outRgba[screenY * sdl3::kScreenWidth + screenX];
-            dst = spriteIsSrc ? blendRgba(dst, c, scr.eva, scr.evb) : c;
+            const size_t pixelIdx = static_cast<size_t>(screenY) * sdl3::kScreenWidth + static_cast<size_t>(screenX);
+            uint32_t& dst = outRgba[pixelIdx];
+            const bool doBlend = spriteIsSrc && isSecondTarget(scr.bldcnt, layerIds[pixelIdx]);
+            dst = doBlend ? blendRgba(dst, c, scr.eva, scr.evb) : c;
+            layerIds[pixelIdx] = kLayerSprite;
         }
     }
 }
@@ -589,6 +614,11 @@ void compositeScreen2D(int screenIndex, uint32_t* outRgba, const uint32_t* bg0Pi
     const uint32_t backdrop = rgb555ToRgba(scr.bgPalette[0]);
     const size_t totalPx = static_cast<size_t>(kScreenWidth) * static_cast<size_t>(kScreenHeight);
     std::fill(outRgba, outRgba + totalPx, backdrop);
+    uint8_t layerIds[kScreenWidth * kScreenHeight];
+    std::fill(layerIds, layerIds + totalPx, kLayerBackdrop);
+
+    const bool isBlendAlpha = ((scr.bldcnt >> 6) & 3u) == 1u;
+    const bool bg0IsSrc = isBlendAlpha && ((scr.bldcnt & (1u << kLayerBg0)) != 0);
 
     for (int prio = 3; prio >= 0; --prio)
     {
@@ -601,13 +631,16 @@ void compositeScreen2D(int screenIndex, uint32_t* outRgba, const uint32_t* bg0Pi
                     const uint32_t p3d = bg0Pixels3D[i];
                     if ((p3d >> 24) > 0)
                     {
-                        outRgba[i] = p3d | 0xFF000000u;
+                        const uint32_t c = p3d | 0xFF000000u;
+                        const bool doBlend = bg0IsSrc && isSecondTarget(scr.bldcnt, layerIds[i]);
+                        outRgba[i] = doBlend ? blendRgba(outRgba[i], c, scr.eva, scr.evb) : c;
+                        layerIds[i] = kLayerBg0;
                     }
                 }
             }
             if (scr.bg[layer].active && scr.bg[layer].priority == prio)
             {
-                compositeBgLayer(scr, layer, outRgba);
+                compositeBgLayer(scr, layer, outRgba, layerIds);
             }
         }
 
@@ -616,7 +649,7 @@ void compositeScreen2D(int screenIndex, uint32_t* outRgba, const uint32_t* bg0Pi
             const SpriteSlotState& sp = scr.sprites[static_cast<size_t>(oam)];
             if (sp.active && !sp.desc.hidden && sp.desc.priority == prio)
             {
-                compositeSprite(scr, sp, outRgba);
+                compositeSprite(scr, sp, outRgba, layerIds);
             }
         }
     }
@@ -683,7 +716,10 @@ void configureSceneGraphics(const Scenes::GraphicsData* gfx, int outBgHandles[8]
             }
             if (outBgHandles[prio->bg_id()] >= 0)
             {
-                setBgPriority(outBgHandles[prio->bg_id()], static_cast<uint8_t>(prio->priority()));
+                if (BgLayerState* bg = bgFromHandle(outBgHandles[prio->bg_id()]))
+                {
+                    bg->priority = static_cast<uint8_t>(prio->priority()) & 3u;
+                }
             }
             else if (prio->bg_id() == 0)
             {
@@ -734,13 +770,14 @@ int initBg(Screen screen, uint8_t layer, BgFormat format, int sizeEnum, int, int
     bg.visible = true;
     bg.format = format;
     decodeBgSize(sizeEnum, bg.mapWidthPx, bg.mapHeightPx);
+    const size_t bitmapPixels = static_cast<size_t>(bg.mapWidthPx) * static_cast<size_t>(bg.mapHeightPx);
     if (format == BgFormat::BMP_8)
     {
-        bg.bitmap.assign(256u * 256u / 2u, 0);
+        bg.bitmap.assign((bitmapPixels + 1u) / 2u, 0);
     }
     else if (format == BgFormat::BMP_16)
     {
-        bg.bitmap.assign(256u * 256u, 0);
+        bg.bitmap.assign(bitmapPixels, 0);
     }
     return sIdx * 4 + layer;
 }
@@ -826,14 +863,6 @@ void setBgVisible(int bgHandle, bool visible)
     if (BgLayerState* bg = bgFromHandle(bgHandle))
     {
         bg->visible = visible;
-    }
-}
-
-void setBgPriority(int bgHandle, uint8_t priority)
-{
-    if (BgLayerState* bg = bgFromHandle(bgHandle))
-    {
-        bg->priority = priority & 3u;
     }
 }
 
@@ -925,7 +954,11 @@ void setBackdropColor(Screen screen, uint16_t rgb555)
 
 int initVideoDisplay(uint8_t bpp)
 {
+    const int8_t mainBrightness = gScreens[0].brightness;
+    const int8_t subBrightness = gScreens[1].brightness;
     resetDisplay2D();
+    gScreens[0].brightness = mainBrightness;
+    gScreens[1].brightness = subBrightness;
     return initBg(Screen::MAIN,
                   3,
                   (bpp == 1) ? BgFormat::BMP_8 : BgFormat::BMP_16,
@@ -943,12 +976,9 @@ void resetDisplay2D()
     }
 }
 
-SpriteGfxHandle allocSpriteGfx(Screen, SpriteDims dims, SpriteColorDepth depth)
+SpriteGfxHandle allocSpriteGfx(Screen, SpriteDims, SpriteColorDepth)
 {
-    auto* buf = new SpriteTileBuffer{};
-    buf->dims = dims;
-    buf->depth = depth;
-    return buf;
+    return new SpriteTileBuffer{};
 }
 
 void freeSpriteGfx(Screen, SpriteGfxHandle gfx)
@@ -1008,13 +1038,14 @@ void setSpriteAffine(Screen screen, uint8_t slot, int16_t angle, int sx, int sy)
 
 void setSprite(Screen screen, int oamIndex, const SpriteDrawDesc& desc)
 {
-    if (oamIndex < 0 || oamIndex >= 128)
+    if (oamIndex < 0 || oamIndex >= 128 || desc.gfx == nullptr)
     {
         return;
     }
     const int sIdx = (screen == Screen::SUB) ? 1 : 0;
     auto& slot = gScreens[sIdx].sprites[static_cast<size_t>(oamIndex)];
     slot.active = true;
+    slot.blended = false;
     slot.desc = desc;
 }
 

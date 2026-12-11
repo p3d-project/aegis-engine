@@ -73,5 +73,5 @@ ae::q20_12_t Timer::getProgress() const
     {
         return ae::q20_12_t{1};
     }
-    return ae::math::div(getElapsed(), duration);
+    return ae::math::clamp(ae::math::div(getElapsed(), duration), ae::q20_12_t{0}, ae::q20_12_t{1});
 }

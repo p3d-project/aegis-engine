@@ -11,13 +11,13 @@ def load_config(input_file: str) -> dict:
     """Load configuration from a sidecar JSON file next to the input file."""
     base, _ = os.path.splitext(input_file)
 
-    # 1. Check exactly next to the file (e.g., assets/models/akihiko/akihiko.build.json)
+    # 1. Check exactly next to the file (e.g., assets/models/character/character.build.json)
     config_path = base + ".build.json"
     if os.path.exists(config_path):
         with open(config_path, "r") as f:
             return json.load(f)
 
-    # 2. Check the parent directory (e.g., assets/models/akihiko.build.json)
+    # 2. Check the parent directory (e.g., assets/models/character.build.json)
     parent_dir = os.path.dirname(os.path.dirname(input_file))
     file_name = os.path.basename(base)
     parent_config_path = os.path.join(parent_dir, file_name + ".build.json")
@@ -45,7 +45,7 @@ def guess_asset_type(input_file: str) -> Optional[str]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="P3 Dual Project Asset Compiler")
+    parser = argparse.ArgumentParser(description="Aegis Engine Asset Compiler")
     parser.add_argument("input", help="Input file")
     parser.add_argument("output", help="Output file or directory")
     args, unknown = parser.parse_known_args()

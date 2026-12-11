@@ -13,7 +13,7 @@
 #include <cstdlib>
 #include <string>
 
-Environment::Environment() : dbEntry(nullptr), fbConfig(nullptr)
+Environment::Environment() : fbConfig(nullptr)
 {
     for (int i = 0; i < MAX_ENVIRONMENT_TEXTURES; i++)
     {
@@ -103,50 +103,6 @@ bool Environment::loadEnvBinary(const std::string& fullBinaryPath, int maxTextur
     return true;
 }
 
-bool Environment::load(const EnvironmentDbEntry* entry,
-                       std::array<const unsigned int*, MAX_ENVIRONMENT_TEXTURES> bitmaps)
-{
-    cleanup();
-
-    // Guard against a missing, negative, or oversized db entry before touching it
-    if (!entry || entry->textureCount < 0 || entry->textureCount > MAX_ENVIRONMENT_TEXTURES)
-    {
-        logMessage(LogSeverity::ERROR, "EnvironmentDbEntry textures out of range or entry is null");
-        return false;
-    }
-
-    dbEntry = entry;
-
-    const std::string fullBinaryPath =
-        aegis::io::getBasePath() + "environments/" + entry->name + "/" + entry->binaryFile;
-
-    if (!loadEnvBinary(fullBinaryPath, entry->textureCount))
-    {
-        return false;
-    }
-
-    // Texture upload
-    for (int i = 0; i < entry->textureCount; i++)
-    {
-        textureIDs[i] = -1;
-
-        if (!bitmaps[i])
-        {
-            continue;
-        }
-
-        textureIDs[i] = aegis::hal::createTexture3D(static_cast<uint16_t>(entry->textures[i].width),
-                                                    static_cast<uint16_t>(entry->textures[i].height),
-                                                    bitmaps[i],
-                                                    true,
-                                                    true);
-    }
-
-    logMessage(LogSeverity::DEBUG, "Environment loaded successfully: " + std::string(entry->name));
-
-    return true;
-}
-
 bool Environment::load(const Types::EnvironmentConfig* config,
                        std::array<const unsigned int*, MAX_ENVIRONMENT_TEXTURES> bitmaps)
 {
@@ -193,22 +149,14 @@ bool Environment::load(const Types::EnvironmentConfig* config,
     return true;
 }
 
-void Environment::draw()
+void Environment::draw() const
 {
-    int textureCount = 0;
-    if (fbConfig && fbConfig->textures())
-    {
-        textureCount = static_cast<int>(fbConfig->textures()->size());
-    }
-    else if (dbEntry)
-    {
-        textureCount = dbEntry->textureCount;
-    }
-    else
+    if (!fbConfig || !fbConfig->textures())
     {
         return;
     }
 
+    const int textureCount = static_cast<int>(fbConfig->textures()->size());
     for (int i = 0; i < textureCount; i++)
     {
         if (textureIDs[i] < 0)
@@ -224,61 +172,40 @@ void Environment::draw()
     }
 }
 
-void Environment::drawBillboards(bool faceCamera, ae::q20_12_t camX, ae::q20_12_t camY, ae::q20_12_t camZ)
+void Environment::drawBillboards(bool faceCamera, ae::q20_12_t camX, ae::q20_12_t camY, ae::q20_12_t camZ) const
 {
-    if (fbConfig)
-    {
-        const auto* bbs = fbConfig->billboards();
-        const int textureCount = fbConfig->textures() ? static_cast<int>(fbConfig->textures()->size()) : 0;
-        if (!bbs || bbs->size() == 0)
-        {
-            return;
-        }
-
-        for (flatbuffers::uoffset_t i = 0; i < bbs->size(); i++)
-        {
-            const auto* fbb = bbs->Get(i);
-            if (!fbb || fbb->tex_slot() < 0 || fbb->tex_slot() >= textureCount || textureIDs[fbb->tex_slot()] < 0)
-            {
-                continue;
-            }
-
-            BillboardData bb{};
-            bb.name = "";
-            bb.x = ae::q4_12_t::from_raw_value(fbb->x());
-            bb.y = ae::q4_12_t::from_raw_value(fbb->y());
-            bb.z = ae::q4_12_t::from_raw_value(fbb->z());
-            bb.halfWidth = ae::q4_12_t::from_raw_value(fbb->half_width());
-            bb.halfHeight = ae::q4_12_t::from_raw_value(fbb->half_height());
-            bb.texSlot = fbb->tex_slot();
-            bb.u0 = ae::q12_4_t::from_raw_value(fbb->u0());
-            bb.v0 = ae::q12_4_t::from_raw_value(fbb->v0());
-            bb.u1 = ae::q12_4_t::from_raw_value(fbb->u1());
-            bb.v1 = ae::q12_4_t::from_raw_value(fbb->v1());
-
-            aegis::render::renderTexturedBillboard(bb, textureIDs[bb.texSlot], faceCamera, camX, camY, camZ);
-        }
-        return;
-    }
-
-    if (!dbEntry || dbEntry->billboardCount == 0)
+    if (!fbConfig)
     {
         return;
     }
 
-    for (int i = 0; i < dbEntry->billboardCount; i++)
+    const auto* bbs = fbConfig->billboards();
+    const int textureCount = fbConfig->textures() ? static_cast<int>(fbConfig->textures()->size()) : 0;
+    if (!bbs || bbs->size() == 0)
     {
-        const auto& bb = dbEntry->billboards[i];
-        // Skip any billboard that references an out-of-range texture slot
-        if (bb.texSlot < 0 || bb.texSlot >= dbEntry->textureCount)
+        return;
+    }
+
+    for (flatbuffers::uoffset_t i = 0; i < bbs->size(); i++)
+    {
+        const auto* fbb = bbs->Get(i);
+        if (!fbb || fbb->tex_slot() < 0 || fbb->tex_slot() >= textureCount || textureIDs[fbb->tex_slot()] < 0)
         {
             continue;
         }
-        // Skip any billboard that references a texture slot that has no bound texture ID
-        if (textureIDs[bb.texSlot] < 0)
-        {
-            continue;
-        }
+
+        BillboardData bb{};
+        bb.name = "";
+        bb.x = ae::q4_12_t::from_raw_value(fbb->x());
+        bb.y = ae::q4_12_t::from_raw_value(fbb->y());
+        bb.z = ae::q4_12_t::from_raw_value(fbb->z());
+        bb.halfWidth = ae::q4_12_t::from_raw_value(fbb->half_width());
+        bb.halfHeight = ae::q4_12_t::from_raw_value(fbb->half_height());
+        bb.texSlot = fbb->tex_slot();
+        bb.u0 = ae::q12_4_t::from_raw_value(fbb->u0());
+        bb.v0 = ae::q12_4_t::from_raw_value(fbb->v0());
+        bb.u1 = ae::q12_4_t::from_raw_value(fbb->u1());
+        bb.v1 = ae::q12_4_t::from_raw_value(fbb->v1());
 
         aegis::render::renderTexturedBillboard(bb, textureIDs[bb.texSlot], faceCamera, camX, camY, camZ);
     }
@@ -303,11 +230,10 @@ void Environment::cleanup()
 
         if (textureIDs[i] >= 0)
         {
-            aegis::hal::destroyTexture3D(textureIDs[i]);
-            textureIDs[i] = -1;
+            // Release the underlying GPU texture slot so VRAM is not leaked across room transitions.
+            aegis::render::deleteTexture(textureIDs[i]);
         }
     }
 
-    dbEntry = nullptr;
     fbConfig = nullptr;
 }

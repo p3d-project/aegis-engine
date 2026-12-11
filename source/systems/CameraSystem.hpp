@@ -81,15 +81,7 @@ class CameraSystem
     ae::q20_12_t getMovementAngle() const;
 
     /**
-     * @brief Returns the camera position.
-     *
-     * camPos gets updated in the CameraSystem:update(ae::q20_12_t) loop. This is a temporary
-     * helper function that should get removed while certain parts of the
-     * game still do not comply with aegis-engine.
-     *
-     * @todo In practice, code that needs to recieve the CameraPosition should capture
-     * CameraPosition as a Event, which automatically gets broadcasted during the
-     * CameraSystem::update(ae::q20_12_t) loop.
+     * @brief Returns the latest computed camera position.
      *
      * @return The latest camera position.
      */
@@ -112,6 +104,7 @@ class CameraSystem
     ae::q20_12_t height = ae::q20_12_t::from_raw_value(2458);        // 0.6
     ae::q20_12_t lookAhead = ae::q20_12_t::from_raw_value(2048);     // 0.5
     ae::q20_12_t angleIncrement = ae::q20_12_t::from_raw_value(205); // 0.05
+    ae::q20_12_t targetYOffset{0};
     ae::q20_12_t freeCameraSpeed = ae::q20_12_t::from_raw_value(82); // 0.02
     bool isRotationLocked = false;
 

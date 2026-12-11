@@ -14,6 +14,19 @@ namespace aegis::hal
 {
 namespace
 {
+struct HeldScancode
+{
+    SDL_Scancode scancode = SDL_SCANCODE_UNKNOWN;
+    uint32_t bit = 0;
+};
+
+struct HeldGamepadButton
+{
+    SDL_JoystickID which = 0;
+    uint8_t button = 0;
+    uint32_t bit = 0;
+};
+
 uint32_t gLiveHeld = 0;
 uint32_t gPendingDown = 0;
 uint32_t gPrevHeld = 0;
@@ -21,6 +34,26 @@ uint32_t gCurDown = 0;
 uint32_t gCurHeld = 0;
 TouchPoint gTouch{};
 std::vector<SDL_Gamepad*> gGamepads;
+std::vector<HeldScancode> gHeldKeys;
+std::vector<HeldGamepadButton> gHeldGamepadButtons;
+
+void recomputeLiveHeld()
+{
+    uint32_t mask = 0;
+    for (const auto& entry : gHeldKeys)
+    {
+        mask |= entry.bit;
+    }
+    for (const auto& entry : gHeldGamepadButtons)
+    {
+        mask |= entry.bit;
+    }
+    if (gTouch.active)
+    {
+        mask |= keyBit(Key::TOUCH);
+    }
+    gLiveHeld = mask;
+}
 
 uint32_t mapKeycode(SDL_Keycode sym)
 {
@@ -101,7 +134,7 @@ void updateTouchNormalized(
     if (!pressed)
     {
         gTouch.active = false;
-        gLiveHeld &= ~keyBit(Key::TOUCH);
+        recomputeLiveHeld();
         return;
     }
 
@@ -128,7 +161,7 @@ void updateTouchNormalized(
         gTouch.px = static_cast<int16_t>(std::clamp(px, 0, sdl3::kScreenWidth - 1));
         gTouch.py = static_cast<int16_t>(std::clamp(py, 0, sdl3::kScreenHeight - 1));
         gTouch.active = true;
-        gLiveHeld |= keyBit(Key::TOUCH);
+        recomputeLiveHeld();
         if (isNewPress)
         {
             gPendingDown |= keyBit(Key::TOUCH);
@@ -137,7 +170,7 @@ void updateTouchNormalized(
     else
     {
         gTouch.active = false;
-        gLiveHeld &= ~keyBit(Key::TOUCH);
+        recomputeLiveHeld();
     }
 }
 } // namespace
@@ -168,6 +201,11 @@ void shutdownInputSdl3()
         SDL_CloseGamepad(pad);
     }
     gGamepads.clear();
+    gHeldKeys.clear();
+    gHeldGamepadButtons.clear();
+    gTouch = TouchPoint{};
+    gLiveHeld = 0;
+    gPendingDown = 0;
 }
 
 void handleInputEvent(const SDL_Event& event, int windowW, int windowH)
@@ -179,12 +217,35 @@ void handleInputEvent(const SDL_Event& event, int windowW, int windowH)
         if (!event.key.repeat)
         {
             const uint32_t bit = mapKeycode(event.key.key);
-            gLiveHeld |= bit;
-            gPendingDown |= bit;
+            if (bit != 0)
+            {
+                bool found = false;
+                for (auto& entry : gHeldKeys)
+                {
+                    if (entry.scancode == event.key.scancode)
+                    {
+                        entry.bit = bit;
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found)
+                {
+                    gHeldKeys.push_back(HeldScancode{event.key.scancode, bit});
+                }
+                gPendingDown |= bit;
+                recomputeLiveHeld();
+            }
         }
         break;
     case SDL_EVENT_KEY_UP:
-        gLiveHeld &= ~mapKeycode(event.key.key);
+        std::erase_if(gHeldKeys, [&](const HeldScancode& entry) { return entry.scancode == event.key.scancode; });
+        recomputeLiveHeld();
+        break;
+    case SDL_EVENT_WINDOW_FOCUS_LOST:
+        gHeldKeys.clear();
+        gTouch.active = false;
+        recomputeLiveHeld();
         break;
     case SDL_EVENT_GAMEPAD_ADDED:
     {
@@ -216,17 +277,40 @@ void handleInputEvent(const SDL_Event& event, int windowW, int windowH)
                 break;
             }
         }
+        std::erase_if(gHeldGamepadButtons,
+                      [&](const HeldGamepadButton& entry) { return entry.which == event.gdevice.which; });
+        recomputeLiveHeld();
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
     {
         resumeAudioOnGesture();
         const uint32_t bit = mapGamepadButton(event.gbutton.button);
-        gLiveHeld |= bit;
-        gPendingDown |= bit;
+        if (bit != 0)
+        {
+            bool found = false;
+            for (auto& entry : gHeldGamepadButtons)
+            {
+                if (entry.which == event.gbutton.which && entry.button == event.gbutton.button)
+                {
+                    entry.bit = bit;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found)
+            {
+                gHeldGamepadButtons.push_back(HeldGamepadButton{event.gbutton.which, event.gbutton.button, bit});
+            }
+            gPendingDown |= bit;
+            recomputeLiveHeld();
+        }
         break;
     }
     case SDL_EVENT_GAMEPAD_BUTTON_UP:
-        gLiveHeld &= ~mapGamepadButton(event.gbutton.button);
+        std::erase_if(gHeldGamepadButtons,
+                      [&](const HeldGamepadButton& entry)
+                      { return entry.which == event.gbutton.which && entry.button == event.gbutton.button; });
+        recomputeLiveHeld();
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
         resumeAudioOnGesture();

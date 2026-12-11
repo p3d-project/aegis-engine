@@ -8,7 +8,6 @@
 #pragma once
 
 #include "types/GraphicsTypes.hpp"
-#include "types/Types.hpp"
 #include "utils/IOUtils.hpp"
 
 #include <etl/vector.h>
@@ -21,8 +20,6 @@
 class GraphicsComponent
 {
   public:
-    bool active = false;
-
     GraphicsComponent() = default;
 
     ~GraphicsComponent()
@@ -34,9 +31,8 @@ class GraphicsComponent
     GraphicsComponent& operator=(const GraphicsComponent&) = delete;
 
     GraphicsComponent(GraphicsComponent&& other) noexcept
-        : active(other.active), id(other.id), loadedGraphics(std::move(other.loadedGraphics))
+        : id(other.id), loadedGraphics(std::move(other.loadedGraphics))
     {
-        other.active = false;
         other.id = -1;
         other.loadedGraphics.clear();
     }
@@ -46,25 +42,15 @@ class GraphicsComponent
         if (this != &other)
         {
             destroy();
-            active = other.active;
             id = other.id;
             loadedGraphics = std::move(other.loadedGraphics);
-            other.active = false;
             other.id = -1;
             other.loadedGraphics.clear();
         }
         return *this;
     }
 
-    void init()
-    {
-    }
-
     void destroy();
-
-    void update(ae::q20_12_t /*dt*/)
-    {
-    }
 
     /**
      * @brief Loads a graphic asset's tiles, pal, and map into memory
@@ -73,15 +59,6 @@ class GraphicsComponent
      * @return GraphicAsset with the loaded graphics data
      */
     GraphicAsset loadGraphic(const std::string& path);
-
-    /**
-     * @brief Loads a sprite graphic asset into memory
-     *
-     * @param spritePath Base sprite directory path relative to the IO base path.
-     * @param filename Sprite asset leaf name (resolved by the game's asset registry).
-     * @return GraphicAsset with the loaded graphics data
-     */
-    GraphicAsset loadSpriteGraphic(const std::string& spritePath, const std::string& filename);
 
     /**
      * @brief Unload a specific graphic asset from memory

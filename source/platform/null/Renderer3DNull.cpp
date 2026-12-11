@@ -84,15 +84,6 @@ void scale3D(ae::q20_12_t)
 {
 }
 
-int16_t degreesToAngle15(int degrees)
-{
-    return static_cast<int16_t>((degrees * 32768) / 360);
-}
-
-void setPolyFormat3D(uint32_t)
-{
-}
-
 void drawBillboard3D(ae::q4_12_t,
                      ae::q4_12_t,
                      ae::q4_12_t,

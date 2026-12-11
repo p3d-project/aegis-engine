@@ -73,6 +73,10 @@ void main() {
 void initPresentPipeline()
 {
     gPresentProgram = sdl3::linkGlProgram(kPresentVertSrc, kPresentFragSrc, "SystemSdl3");
+    if (gPresentProgram == 0)
+    {
+        return;
+    }
     gPresentTopTexLoc = glGetUniformLocation(gPresentProgram, "uTopTex");
     gPresentBotTexLoc = glGetUniformLocation(gPresentProgram, "uBotTex");
 
@@ -148,12 +152,28 @@ std::string resolveDataPath(int argc, char* argv[])
         }
     }
 
+    auto tryCanonicalDir = [](const fs::path& p, std::string& out) -> bool
+    {
+        std::error_code ec;
+        if (!fs::exists(p, ec) || ec || !fs::is_directory(p, ec) || ec)
+        {
+            return false;
+        }
+        const fs::path resolved = fs::canonical(p, ec);
+        if (ec)
+        {
+            return false;
+        }
+        out = resolved.generic_string() + "/";
+        return true;
+    };
+
+    std::string resolved;
     if (const char* base = SDL_GetBasePath())
     {
-        fs::path bundleData = fs::path(base) / "data";
-        if (fs::exists(bundleData) && fs::is_directory(bundleData))
+        if (tryCanonicalDir(fs::path(base) / "data", resolved))
         {
-            return fs::canonical(bundleData).generic_string() + "/";
+            return resolved;
         }
     }
 
@@ -165,9 +185,9 @@ std::string resolveDataPath(int argc, char* argv[])
     };
     for (const char* cand : candidates)
     {
-        if (fs::exists(cand) && fs::is_directory(cand))
+        if (tryCanonicalDir(fs::path(cand), resolved))
         {
-            return fs::canonical(cand).generic_string() + "/";
+            return resolved;
         }
     }
 
@@ -176,10 +196,9 @@ std::string resolveDataPath(int argc, char* argv[])
         fs::path exeDir = fs::path(argv[0]).parent_path();
         for (int depth = 0; depth < 5 && !exeDir.empty(); ++depth)
         {
-            fs::path cand = exeDir / "data";
-            if (fs::exists(cand) && fs::is_directory(cand))
+            if (tryCanonicalDir(exeDir / "data", resolved))
             {
-                return fs::canonical(cand).generic_string() + "/";
+                return resolved;
             }
             exeDir = exeDir.parent_path();
         }
@@ -193,6 +212,111 @@ struct MainLoopContext
     void (*callback)(void*) = nullptr;
     void* userData = nullptr;
 };
+
+bool shouldQuit()
+{
+    return gQuitRequested;
+}
+
+void beginFrame()
+{
+#ifndef __EMSCRIPTEN__
+    // Pace to ~60 Hz (16.667 ms per frame) on non-browser targets
+    if (gPerfFreq > 0)
+    {
+        const uint64_t targetTicks = gPerfFreq / 60u;
+        const uint64_t now = SDL_GetPerformanceCounter();
+        const uint64_t elapsed = now - gFrameStartTicks;
+        if (elapsed < targetTicks)
+        {
+            const uint32_t delayMs = static_cast<uint32_t>(((targetTicks - elapsed) * 1000u) / gPerfFreq);
+            if (delayMs > 0)
+            {
+                SDL_Delay(delayMs);
+            }
+        }
+        gFrameStartTicks = SDL_GetPerformanceCounter();
+    }
+#endif
+
+    if (gWindow != nullptr)
+    {
+        SDL_GetWindowSize(gWindow, &gWindowW, &gWindowH);
+    }
+
+    SDL_Event ev;
+    while (SDL_PollEvent(&ev))
+    {
+        if (ev.type == SDL_EVENT_QUIT)
+        {
+            gQuitRequested = true;
+        }
+        else if (ev.type == SDL_EVENT_WINDOW_RESIZED)
+        {
+            gWindowW = ev.window.data1;
+            gWindowH = ev.window.data2;
+        }
+        sdl3::handleInputEvent(ev, gWindowW, gWindowH);
+    }
+
+    gFrameCounter = gFrameCounter + 1;
+}
+
+void endFrame()
+{
+    if (gWindow == nullptr)
+    {
+        return;
+    }
+
+    const uint32_t* pixels3D = sdl3::is3DActive() ? sdl3::get3DFramebufferRgba() : nullptr;
+    sdl3::compositeScreen2D(0, gScreenRgba[0], pixels3D);
+    sdl3::compositeScreen2D(1, gScreenRgba[1], nullptr);
+
+    if (gGlContext == nullptr || gPresentProgram == 0)
+    {
+        return;
+    }
+
+    int drawableW = gWindowW;
+    int drawableH = gWindowH;
+    SDL_GetWindowSizeInPixels(gWindow, &drawableW, &drawableH);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, drawableW, drawableH);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_BLEND);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    // Preserve exact 2:3 dual-DS aspect ratio (256x384) via centered letterboxing/pillarboxing.
+    int vpX = 0;
+    int vpY = 0;
+    int vpW = 0;
+    int vpH = 0;
+    sdl3::computeLetterboxViewport(drawableW, drawableH, vpX, vpY, vpW, vpH);
+    glViewport(vpX, vpY, vpW, vpH);
+
+    glUseProgram(gPresentProgram);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, gScreenTextures[0]);
+    glTexSubImage2D(
+        GL_TEXTURE_2D, 0, 0, 0, sdl3::kScreenWidth, sdl3::kScreenHeight, GL_RGBA, GL_UNSIGNED_BYTE, gScreenRgba[0]);
+    glUniform1i(gPresentTopTexLoc, 0);
+
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, gScreenTextures[1]);
+    glTexSubImage2D(
+        GL_TEXTURE_2D, 0, 0, 0, sdl3::kScreenWidth, sdl3::kScreenHeight, GL_RGBA, GL_UNSIGNED_BYTE, gScreenRgba[1]);
+    glUniform1i(gPresentBotTexLoc, 1);
+
+    glBindVertexArray(gPresentVao);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glBindVertexArray(0);
+
+    SDL_GL_SwapWindow(gWindow);
+}
 
 #ifdef __EMSCRIPTEN__
 double gLastEmscriptenTimeMs = 0.0;
@@ -366,111 +490,6 @@ void shutdownSystem()
         gWindow = nullptr;
     }
     SDL_Quit();
-}
-
-bool shouldQuit()
-{
-    return gQuitRequested;
-}
-
-void beginFrame()
-{
-#ifndef __EMSCRIPTEN__
-    // Pace to ~60 Hz (16.667 ms per frame) on non-browser targets
-    if (gPerfFreq > 0)
-    {
-        const uint64_t targetTicks = gPerfFreq / 60u;
-        const uint64_t now = SDL_GetPerformanceCounter();
-        const uint64_t elapsed = now - gFrameStartTicks;
-        if (elapsed < targetTicks)
-        {
-            const uint32_t delayMs = static_cast<uint32_t>(((targetTicks - elapsed) * 1000u) / gPerfFreq);
-            if (delayMs > 0)
-            {
-                SDL_Delay(delayMs);
-            }
-        }
-        gFrameStartTicks = SDL_GetPerformanceCounter();
-    }
-#endif
-
-    if (gWindow != nullptr)
-    {
-        SDL_GetWindowSize(gWindow, &gWindowW, &gWindowH);
-    }
-
-    SDL_Event ev;
-    while (SDL_PollEvent(&ev))
-    {
-        if (ev.type == SDL_EVENT_QUIT)
-        {
-            gQuitRequested = true;
-        }
-        else if (ev.type == SDL_EVENT_WINDOW_RESIZED)
-        {
-            gWindowW = ev.window.data1;
-            gWindowH = ev.window.data2;
-        }
-        sdl3::handleInputEvent(ev, gWindowW, gWindowH);
-    }
-
-    gFrameCounter = gFrameCounter + 1;
-}
-
-void endFrame()
-{
-    if (gWindow == nullptr)
-    {
-        return;
-    }
-
-    const uint32_t* pixels3D = sdl3::is3DActive() ? sdl3::get3DFramebufferRgba() : nullptr;
-    sdl3::compositeScreen2D(0, gScreenRgba[0], pixels3D);
-    sdl3::compositeScreen2D(1, gScreenRgba[1], nullptr);
-
-    if (gGlContext == nullptr)
-    {
-        return;
-    }
-
-    int drawableW = gWindowW;
-    int drawableH = gWindowH;
-    SDL_GetWindowSizeInPixels(gWindow, &drawableW, &drawableH);
-
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(0, 0, drawableW, drawableH);
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_CULL_FACE);
-    glDisable(GL_BLEND);
-    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
-
-    // Preserve exact 2:3 dual-DS aspect ratio (256x384) via centered letterboxing/pillarboxing.
-    int vpX = 0;
-    int vpY = 0;
-    int vpW = 0;
-    int vpH = 0;
-    sdl3::computeLetterboxViewport(drawableW, drawableH, vpX, vpY, vpW, vpH);
-    glViewport(vpX, vpY, vpW, vpH);
-
-    glUseProgram(gPresentProgram);
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, gScreenTextures[0]);
-    glTexSubImage2D(
-        GL_TEXTURE_2D, 0, 0, 0, sdl3::kScreenWidth, sdl3::kScreenHeight, GL_RGBA, GL_UNSIGNED_BYTE, gScreenRgba[0]);
-    glUniform1i(gPresentTopTexLoc, 0);
-
-    glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, gScreenTextures[1]);
-    glTexSubImage2D(
-        GL_TEXTURE_2D, 0, 0, 0, sdl3::kScreenWidth, sdl3::kScreenHeight, GL_RGBA, GL_UNSIGNED_BYTE, gScreenRgba[1]);
-    glUniform1i(gPresentBotTexLoc, 1);
-
-    glBindVertexArray(gPresentVao);
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-    glBindVertexArray(0);
-
-    SDL_GL_SwapWindow(gWindow);
 }
 
 volatile int32_t* frameCounter()

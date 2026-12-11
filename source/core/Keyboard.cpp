@@ -1,41 +1,85 @@
 /**
  * @file    Keyboard.cpp
- * @brief   Implements the Nintendo DS touchscreen QWERTY keyboard evaluator.
+ * @brief   Implements the Nintendo DS touchscreen keyboard evaluator.
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
 #include "Keyboard.hpp"
 #include <cctype>
 
-int OnScreenKeyboard::evaluateInput(const aegis::hal::TouchPoint* touch)
+void OnScreenKeyboard::configure(const Types::KeyboardLayoutDef* layout)
 {
-    if (touch == nullptr)
+    rows.clear();
+    reset();
+
+    if (layout == nullptr || layout->rows() == nullptr)
     {
-        return 0;
+        return;
     }
 
-    for (KeyRow& row : keyboardRows)
+    for (const Types::KeyboardRowDef* fbRow : *layout->rows())
+    {
+        if (fbRow == nullptr)
+        {
+            continue;
+        }
+        if (rows.full())
+        {
+            break;
+        }
+
+        KeyRow row{};
+        row.topY = fbRow->y0();
+        row.bottomY = fbRow->y1();
+
+        if (fbRow->keys() != nullptr)
+        {
+            for (const Types::KeyboardKeyDef* fbKey : *fbRow->keys())
+            {
+                if (fbKey == nullptr)
+                {
+                    continue;
+                }
+                if (row.keys.full())
+                {
+                    break;
+                }
+                row.keys.push_back(Key{fbKey->x0(), fbKey->x1(), static_cast<char>(fbKey->code())});
+            }
+        }
+
+        rows.push_back(row);
+    }
+}
+
+int OnScreenKeyboard::evaluateInput(const aegis::hal::TouchPoint* touch)
+{
+    if (touch == nullptr || rows.empty())
+    {
+        return static_cast<int>(KeyboardAction::NONE);
+    }
+
+    for (const KeyRow& row : rows)
     {
         if (touch->py >= row.topY && touch->py <= row.bottomY)
         {
             char c = row.checkRow(touch->px);
-            if (c == 0)
+            if (c == static_cast<char>(KeyboardAction::NONE))
             {
-                return 0;
+                return static_cast<int>(KeyboardAction::NONE);
             }
-            if (c == static_cast<char>(KEYCODES::CAPSLOCK))
+            if (c == static_cast<char>(KeyboardAction::CAPS_LOCK))
             {
                 isCapsLock = !isCapsLock;
-                return static_cast<int>(
-                    KEYCODES::CAPSLOCK); // currently returning this so the screen image can be changed
+                return static_cast<int>(KeyboardAction::CAPS_LOCK);
             }
-            if (c == static_cast<char>(KEYCODES::SHIFT))
+            if (c == static_cast<char>(KeyboardAction::SHIFT))
             {
                 isShift = !isShift;
-                return static_cast<int>(KEYCODES::SHIFT);
+                return static_cast<int>(KeyboardAction::SHIFT);
             }
-            if (c == static_cast<char>(KEYCODES::BACKSPACE) || c == static_cast<char>(KEYCODES::LEFT) ||
-                c == static_cast<char>(KEYCODES::RIGHT) || c == static_cast<char>(KEYCODES::CONFIRM))
+            if (c == static_cast<char>(KeyboardAction::BACKSPACE) || c == static_cast<char>(KeyboardAction::LEFT) ||
+                c == static_cast<char>(KeyboardAction::RIGHT) || c == static_cast<char>(KeyboardAction::CONFIRM))
             {
                 return static_cast<unsigned char>(c);
             }
@@ -51,7 +95,7 @@ int OnScreenKeyboard::evaluateInput(const aegis::hal::TouchPoint* touch)
             return static_cast<unsigned char>(c);
         }
     }
-    return 0;
+    return static_cast<int>(KeyboardAction::NONE);
 }
 
 void OnScreenKeyboard::reset()

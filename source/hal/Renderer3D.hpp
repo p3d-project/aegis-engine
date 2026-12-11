@@ -143,13 +143,10 @@ void scale3D(ae::q20_12_t factor);
  * @param degrees Angle in integer degrees.
  * @return NDS 15-bit angle value.
  */
-int16_t degreesToAngle15(int degrees);
-
-/**
- * @brief Sets polygon rendering attributes (alpha, cull mode, fog, polygon ID).
- * @param polyFmt Bitmask matching NDS POLY_* flags.
- */
-void setPolyFormat3D(uint32_t polyFmt);
+constexpr inline int16_t degreesToAngle15(int degrees)
+{
+    return static_cast<int16_t>((static_cast<int64_t>(degrees) * 32768) / 360);
+}
 
 /**
  * @brief Draws a Y-axis cylindrical billboard quad facing the camera.

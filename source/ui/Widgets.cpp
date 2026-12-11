@@ -12,6 +12,7 @@
 #include "hal/Display2D.hpp"
 #include "hal/Input.hpp"
 #include "systems/AudioSystem.hpp"
+#include "types/TextTypes.hpp"
 #include "types/UITypes.hpp"
 #include "utils/RenderUtils.hpp"
 #include "utils/TextUtils.hpp"
@@ -104,6 +105,102 @@ void drawPixel8bpp(uint16_t* videoBuffer, int x, int y, int paletteValue)
         videoBuffer[wordIndex] = static_cast<uint16_t>((currentWord & 0x00FF) | ((paletteValue & 0xFF) << 8));
     }
 }
+void appendBoldPrefix(std::string& out)
+{
+    out.push_back(static_cast<char>(kTextInstructionMarker));
+    out.push_back(static_cast<char>(TextOpcode::STYLE_CHANGE));
+    out.push_back(static_cast<char>(TextStyleFlag::BOLD));
+}
+
+void clearSpriteGroupHardware(aegis::hal::Screen screenTarget, UISpriteGroup& widget)
+{
+    if (widget.activeCount > 0)
+    {
+        aegis::hal::clearSprites(screenTarget, widget.startOamIndex, widget.activeCount);
+    }
+    for (int i = 0; i < widget.maxSprites && i < static_cast<int>(maxUISpriteGroupItems); ++i)
+    {
+        if (widget.gfxSlots[i] != nullptr)
+        {
+            aegis::hal::freeSpriteGfx(screenTarget, widget.gfxSlots[i]);
+            widget.gfxSlots[i] = nullptr;
+        }
+    }
+    if (widget.subScreen && widget.paletteSlot >= 0 && widget.paletteSlot < 16)
+    {
+        aegis::hal::clearSpritePaletteSlot(aegis::hal::Screen::SUB, static_cast<uint8_t>(widget.paletteSlot));
+    }
+    widget.activeCount = 0;
+}
+
+void clearListAlertScreen(UIContext* ctx, const UIList& widget)
+{
+    if (ctx)
+    {
+        if (TextComponent* alertTc = widget.subScreen ? ctx->textSub : ctx->textMain)
+        {
+            alertTc->clearScreen();
+        }
+    }
+}
+
+void drawListAlert(UIContext* ctx, const UIList& widget)
+{
+    if (ctx)
+    {
+        if (TextComponent* alertTc = widget.subScreen ? ctx->textSub : ctx->textMain)
+        {
+            alertTc->clearScreen();
+            alertTc->drawText(std::string(widget.alertText.data(), widget.alertText.size()),
+                              widget.alertX,
+                              widget.alertY,
+                              static_cast<TextColor>(widget.alertColor));
+        }
+    }
+}
+
+void dismissListAlert(UIContext* ctx, UIList& widget)
+{
+    widget.alertFrames = 0;
+    widget.alertText = etl::string_view();
+    widget.alertPrinted = false;
+    widget.dirty = true;
+    clearListAlertScreen(ctx, widget);
+    if (widget.onAlertDismissed.is_valid())
+    {
+        widget.onAlertDismissed();
+    }
+}
+
+void moveListSelection(UIList& widget, UIContext* ctx, int delta, int count)
+{
+    playWidgetSfx(widget.moveSfxId);
+    widget.selectedIndex = (widget.selectedIndex + delta + count) % count;
+    if (widget.selectedIndex < widget.scrollOffset)
+    {
+        widget.scrollOffset = widget.selectedIndex;
+    }
+    else if (widget.selectedIndex >= widget.scrollOffset + widget.visibleCount)
+    {
+        widget.scrollOffset = widget.selectedIndex - widget.visibleCount + 1;
+    }
+    if (widget.slideAnim && ctx && ctx->activeDrawingTree)
+    {
+        widget.slideOffsetX = widget.slideFromX;
+        ctx->activeDrawingTree->animator_.animate(widget.slideOffsetX)
+            .from(widget.slideFromX)
+            .to(0)
+            .duration(widget.slideDurationMs)
+            .ease(UIEase::OUT_BACK)
+            .start();
+        widget.slideWasMoving = true;
+    }
+    widget.dirty = true;
+    if (widget.onMove.is_valid())
+    {
+        widget.onMove(widget.selectedIndex);
+    }
+}
 } // namespace
 
 void UIWidget::onDraw(entt::registry& registry, UIEmpty& widget)
@@ -145,7 +242,7 @@ void UIWidget::onDraw(entt::registry& registry, UILabel& widget)
                 std::string str;
                 if (widget.bold)
                 {
-                    str = "\xFF\x02\x01";
+                    appendBoldPrefix(str);
                 }
                 str.append(widget.text.data(), widget.text.size());
                 tc->drawText(str, x_, y_, static_cast<TextColor>(widget.color));
@@ -350,23 +447,7 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
 
     if (widget.clearRequested)
     {
-        if (widget.activeCount > 0)
-        {
-            aegis::hal::clearSprites(screenTarget, widget.startOamIndex, widget.activeCount);
-        }
-        for (int i = 0; i < widget.maxSprites && i < static_cast<int>(maxUISpriteGroupItems); ++i)
-        {
-            if (widget.gfxSlots[i] != nullptr)
-            {
-                aegis::hal::freeSpriteGfx(screenTarget, widget.gfxSlots[i]);
-                widget.gfxSlots[i] = nullptr;
-            }
-        }
-        if (widget.subScreen && widget.paletteSlot >= 0 && widget.paletteSlot < 16)
-        {
-            aegis::hal::clearSpritePaletteSlot(aegis::hal::Screen::SUB, static_cast<uint8_t>(widget.paletteSlot));
-        }
-        widget.activeCount = 0;
+        clearSpriteGroupHardware(screenTarget, widget);
         widget.clearRequested = false;
         return;
     }
@@ -374,22 +455,7 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
     if (widget.dirty && ctx->graphics)
     {
         // Clear previous group sprites & free their VRAM before allocating new ones
-        if (widget.activeCount > 0)
-        {
-            aegis::hal::clearSprites(screenTarget, widget.startOamIndex, widget.activeCount);
-        }
-        for (int i = 0; i < widget.maxSprites && i < static_cast<int>(maxUISpriteGroupItems); ++i)
-        {
-            if (widget.gfxSlots[i] != nullptr)
-            {
-                aegis::hal::freeSpriteGfx(screenTarget, widget.gfxSlots[i]);
-                widget.gfxSlots[i] = nullptr;
-            }
-        }
-        if (widget.subScreen && widget.paletteSlot >= 0 && widget.paletteSlot < 16)
-        {
-            aegis::hal::clearSpritePaletteSlot(aegis::hal::Screen::SUB, static_cast<uint8_t>(widget.paletteSlot));
-        }
+        clearSpriteGroupHardware(screenTarget, widget);
 
         int placed = 0;
         bool paletteCopied = false;
@@ -486,7 +552,7 @@ void UIWidget::onDraw(entt::registry& registry, UITextBox& widget)
     std::string str;
     if (widget.bold)
     {
-        str = "\xFF\x02\x01";
+        appendBoldPrefix(str);
     }
     str.append(widget.text.data(), widget.text.size());
 
@@ -513,42 +579,18 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
     auto* ctx = registry.ctx().find<UIContext>();
     const std::uint32_t keys = readInputKeys(registry);
 
-    // 1. Active alert handling (matches original UISystem::update: blocks menu input until expired or A/B skipped)
+    // 1. Active alert handling (blocks menu input until expired or A/B skipped)
     if (widget.alertFrames > 0)
     {
         if (!widget.alertPrinted)
         {
-            if (ctx)
-            {
-                TextComponent* alertTc = widget.subScreen ? ctx->textSub : ctx->textMain;
-                if (alertTc)
-                {
-                    alertTc->clearScreen();
-                    alertTc->drawText(
-                        std::string(widget.alertText.data(), widget.alertText.size()), 0, 0, TextColor::WHITE);
-                }
-            }
+            drawListAlert(ctx, widget);
             widget.alertPrinted = true;
         }
         else if ((keys & (kKeyA | kKeyB)) != 0)
         {
             playWidgetSfx((keys & kKeyA) ? widget.selectSfxId : widget.cancelSfxId);
-            widget.alertFrames = 0;
-            widget.alertText = etl::string_view();
-            widget.alertPrinted = false;
-            widget.dirty = true;
-            if (ctx)
-            {
-                TextComponent* alertTc = widget.subScreen ? ctx->textSub : ctx->textMain;
-                if (alertTc)
-                {
-                    alertTc->clearScreen();
-                }
-            }
-            if (widget.onAlertDismissed.is_valid())
-            {
-                widget.onAlertDismissed();
-            }
+            dismissListAlert(ctx, widget);
             return;
         }
 
@@ -557,27 +599,13 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
             --widget.alertFrames;
             if (widget.alertFrames == 0)
             {
-                widget.alertText = etl::string_view();
-                widget.alertPrinted = false;
-                widget.dirty = true;
-                if (ctx)
-                {
-                    TextComponent* alertTc = widget.subScreen ? ctx->textSub : ctx->textMain;
-                    if (alertTc)
-                    {
-                        alertTc->clearScreen();
-                    }
-                }
-                if (widget.onAlertDismissed.is_valid())
-                {
-                    widget.onAlertDismissed();
-                }
+                dismissListAlert(ctx, widget);
             }
         }
         return;
     }
 
-    // 2. Selection X-slide animation tracking (matches original UIMenu: -8 -> 0 over 140ms OutBack)
+    // 2. Selection X-slide animation tracking
     if (widget.slideAnim)
     {
         if (widget.slideTriggerPending && ctx && ctx->activeDrawingTree)
@@ -605,61 +633,11 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
     {
         if ((keys & kKeyDown) != 0)
         {
-            playWidgetSfx(widget.moveSfxId);
-            widget.selectedIndex = (widget.selectedIndex + 1) % count;
-            if (widget.selectedIndex < widget.scrollOffset)
-            {
-                widget.scrollOffset = widget.selectedIndex;
-            }
-            else if (widget.selectedIndex >= widget.scrollOffset + widget.visibleCount)
-            {
-                widget.scrollOffset = widget.selectedIndex - widget.visibleCount + 1;
-            }
-            if (widget.slideAnim && ctx && ctx->activeDrawingTree)
-            {
-                widget.slideOffsetX = widget.slideFromX;
-                ctx->activeDrawingTree->animator_.animate(widget.slideOffsetX)
-                    .from(widget.slideFromX)
-                    .to(0)
-                    .duration(widget.slideDurationMs)
-                    .ease(UIEase::OUT_BACK)
-                    .start();
-                widget.slideWasMoving = true;
-            }
-            widget.dirty = true;
-            if (widget.onMove.is_valid())
-            {
-                widget.onMove(widget.selectedIndex);
-            }
+            moveListSelection(widget, ctx, 1, count);
         }
         else if ((keys & kKeyUp) != 0)
         {
-            playWidgetSfx(widget.moveSfxId);
-            widget.selectedIndex = (widget.selectedIndex - 1 + count) % count;
-            if (widget.selectedIndex < widget.scrollOffset)
-            {
-                widget.scrollOffset = widget.selectedIndex;
-            }
-            else if (widget.selectedIndex >= widget.scrollOffset + widget.visibleCount)
-            {
-                widget.scrollOffset = widget.selectedIndex - widget.visibleCount + 1;
-            }
-            if (widget.slideAnim && ctx && ctx->activeDrawingTree)
-            {
-                widget.slideOffsetX = widget.slideFromX;
-                ctx->activeDrawingTree->animator_.animate(widget.slideOffsetX)
-                    .from(widget.slideFromX)
-                    .to(0)
-                    .duration(widget.slideDurationMs)
-                    .ease(UIEase::OUT_BACK)
-                    .start();
-                widget.slideWasMoving = true;
-            }
-            widget.dirty = true;
-            if (widget.onMove.is_valid())
-            {
-                widget.onMove(widget.selectedIndex);
-            }
+            moveListSelection(widget, ctx, -1, count);
         }
         else if ((keys & kKeyA) != 0)
         {
@@ -690,42 +668,38 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
         }
     }
 
-    // If onSelect triggered an alert, draw it immediately on this frame (matches UISystem.cpp lines 143-149)
+    // If onSelect triggered an alert, draw it immediately on this frame
     if (widget.alertFrames > 0 && !widget.alertPrinted)
     {
-        if (ctx)
-        {
-            TextComponent* alertTc = widget.subScreen ? ctx->textSub : ctx->textMain;
-            if (alertTc)
-            {
-                alertTc->clearScreen();
-                alertTc->drawText(
-                    std::string(widget.alertText.data(), widget.alertText.size()), 0, 0, TextColor::WHITE);
-            }
-        }
+        drawListAlert(ctx, widget);
         widget.alertPrinted = true;
         return;
     }
 
-    // 4. Blinking header (matches UISystem.cpp lines 166-176)
+    // 4. Blinking header
     if (ctx && widget.blinkHeader && !widget.headerText.empty())
     {
         TextComponent* hdrTc = widget.subScreen ? ctx->textSub : ctx->textMain;
         if (hdrTc)
         {
             const int hdrH = hdrTc->getFontSize() + hdrTc->getLineSpacing();
+            const uint32_t period =
+                widget.headerBlinkFrames > 0 ? static_cast<uint32_t>(widget.headerBlinkFrames) : 60u;
+            const uint32_t halfPeriod = period / 2u;
             if (widget.dirty)
             {
-                hdrTc->clearArea(0, 0, 256, hdrH);
+                hdrTc->clearArea(widget.headerX, widget.headerY, widget.clearWidth, hdrH);
             }
-            if ((ctx->frameCount % 60u) < 30u)
+            if ((ctx->frameCount % period) < halfPeriod)
             {
-                hdrTc->drawText(
-                    std::string(widget.headerText.data(), widget.headerText.size()), 0, 0, TextColor::WHITE);
+                hdrTc->drawText(std::string(widget.headerText.data(), widget.headerText.size()),
+                                widget.headerX,
+                                widget.headerY,
+                                static_cast<TextColor>(widget.headerColor));
             }
             else
             {
-                hdrTc->clearArea(0, 0, 256, hdrH);
+                hdrTc->clearArea(widget.headerX, widget.headerY, widget.clearWidth, hdrH);
             }
         }
     }
@@ -816,7 +790,7 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
     auto* ctx = registry.ctx().find<UIContext>();
     const std::uint32_t keys = readInputKeys(registry);
 
-    // Hardware buttons (exact SignContractScreen::update() behavior + SFX)
+    // Hardware button actions
     if ((keys & kKeyA) != 0)
     {
         playWidgetSfx(widget.touchSfxId);
@@ -841,7 +815,7 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
         widget.moveCursorRight();
     }
 
-    // Touch keyboard input (exact SignContractScreen::onTouch() behavior)
+    // Touch keyboard input
     if ((keys & kKeyTouch) != 0)
     {
         const aegis::hal::TouchPoint touch = aegis::hal::readTouch();
@@ -850,25 +824,25 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
 
         switch (input)
         {
-        case static_cast<unsigned char>(KEYCODES::CAPSLOCK):
+        case static_cast<unsigned char>(KeyboardAction::CAPS_LOCK):
             widget.toggleCapsLock();
             break;
-        case static_cast<unsigned char>(KEYCODES::SHIFT):
+        case static_cast<unsigned char>(KeyboardAction::SHIFT):
             widget.toggleShift();
             break;
-        case static_cast<unsigned char>(KEYCODES::BACKSPACE):
+        case static_cast<unsigned char>(KeyboardAction::BACKSPACE):
             widget.backSpaceAction();
             break;
-        case static_cast<unsigned char>(KEYCODES::LEFT):
+        case static_cast<unsigned char>(KeyboardAction::LEFT):
             widget.moveCursorLeft();
             break;
-        case static_cast<unsigned char>(KEYCODES::RIGHT):
+        case static_cast<unsigned char>(KeyboardAction::RIGHT):
             widget.moveCursorRight();
             break;
-        case static_cast<unsigned char>(KEYCODES::CONFIRM):
+        case static_cast<unsigned char>(KeyboardAction::CONFIRM):
             confirmed = widget.confirmAction();
             break;
-        case 0:
+        case static_cast<unsigned char>(KeyboardAction::NONE):
             break;
         default:
             if (widget.index < 20)
@@ -912,27 +886,39 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
     const int lineSpacing = text->getLineSpacing();
     const int fontSize = text->getFontSize();
 
-    // Status prompt at (10, 5)
+    // Data-driven status prompt
     if (widget.statusDirty)
     {
-        text->clearArea(10, 5, 246, fontSize + lineSpacing);
-        text->drawText(widget.isLastName ? "Enter your last name" : "Enter your first name", 10, 5, TextColor::WHITE);
+        text->clearArea(widget.promptX, widget.promptY, widget.promptClearW, fontSize + lineSpacing);
+        const auto& prompt = widget.isLastName ? widget.promptLine1 : widget.promptLine2;
+        if (!prompt.empty())
+        {
+            text->drawText(std::string(prompt.data(), prompt.size()),
+                           widget.promptX,
+                           widget.promptY,
+                           static_cast<TextColor>(widget.promptColor));
+        }
         widget.statusDirty = false;
     }
 
-    // Render 10+10 bold character grid at (65 + 13*i, 31/48 - lineSpacing)
+    // Render 10+10 character grid
     if (widget.dirty)
     {
-        text->clearArea(65, 31 - lineSpacing, 132, 34 + lineSpacing);
+        text->clearArea(
+            widget.gridX, widget.gridRow1Y - lineSpacing, widget.gridClearW, widget.gridClearH + lineSpacing);
         for (int i = 0; i < 10; ++i)
         {
             if (widget.lastName[i] == '\0' || widget.lastName[i] == ' ')
             {
                 continue;
             }
-            if (Glyph* g = text->getGlyph(widget.lastName[i], true))
+            if (const Glyph* g = text->getGlyph(widget.lastName[i], widget.boldChars))
             {
-                text->drawGlyph(*g, 65 + (13 * i), 31 - lineSpacing, widget.textColor, true);
+                text->drawGlyph(*g,
+                                widget.gridX + (widget.gridCharStepX * i),
+                                widget.gridRow1Y - lineSpacing,
+                                widget.textColor,
+                                widget.boldChars);
             }
         }
         for (int i = 0; i < 10; ++i)
@@ -941,40 +927,52 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
             {
                 continue;
             }
-            if (Glyph* g = text->getGlyph(widget.firstName[i], true))
+            if (const Glyph* g = text->getGlyph(widget.firstName[i], widget.boldChars))
             {
-                text->drawGlyph(*g, 65 + (13 * i), 48 - lineSpacing, widget.textColor, true);
+                text->drawGlyph(*g,
+                                widget.gridX + (widget.gridCharStepX * i),
+                                widget.gridRow2Y - lineSpacing,
+                                widget.textColor,
+                                widget.boldChars);
             }
         }
         widget.dirty = false;
     }
 
-    // Blinking 9px RichBlue underline cursor every 60 frames (frame % 60 == 30) or immediate redraw
-    const bool blinkToggle = ((ctx->frameCount % 60u) == 30u);
+    // Blinking underline cursor or immediate redraw
+    const uint32_t blinkPeriod = widget.blinkPeriodFrames > 0 ? static_cast<uint32_t>(widget.blinkPeriodFrames) : 60u;
+    const bool blinkToggle = ((ctx->frameCount % blinkPeriod) == (blinkPeriod / 2u));
     if (blinkToggle || widget.cursorDirty)
     {
         const bool showCursor = widget.cursorDirty ? true : !widget.cursorRendered;
         widget.cursorDirty = false;
 
         // Clear both cursor rows first
-        text->clearArea(65, 42, 126, 1);
-        text->clearArea(65, 59, 126, 1);
+        text->clearArea(widget.gridX, widget.cursorRow1Y, widget.cursorClearW, 1);
+        text->clearArea(widget.gridX, widget.cursorRow2Y, widget.cursorClearW, 1);
         if (widget.index < 20)
         {
-            text->clearArea(197, 48 - lineSpacing, 30, 10);
+            text->clearArea(widget.confirmX, widget.confirmY - lineSpacing, widget.confirmClearW, widget.confirmClearH);
         }
 
         if (showCursor)
         {
             if (widget.index >= 20)
             {
-                text->drawText("End", 197, 48 - lineSpacing, TextColor::WHITE);
+                if (!widget.confirmLabel.empty())
+                {
+                    text->drawText(std::string(widget.confirmLabel.data(), widget.confirmLabel.size()),
+                                   widget.confirmX,
+                                   widget.confirmY - lineSpacing,
+                                   static_cast<TextColor>(widget.promptColor));
+                }
             }
             else if (ctx->textSubVideoBuffer != nullptr)
             {
-                const int cy = widget.isLastName ? 42 : 59;
-                const int cx = 65 + (13 * (widget.isLastName ? widget.index : widget.index - 10));
-                for (int i = 0; i < 9; ++i)
+                const int cy = widget.isLastName ? widget.cursorRow1Y : widget.cursorRow2Y;
+                const int cx =
+                    widget.gridX + (widget.gridCharStepX * (widget.isLastName ? widget.index : widget.index - 10));
+                for (int i = 0; i < widget.cursorWidth; ++i)
                 {
                     drawPixel8bpp(ctx->textSubVideoBuffer, cx + i, cy, widget.cursorColor);
                 }

@@ -111,9 +111,9 @@ class AnimationController
     ~AnimationController();
     static AnimationController* instance;
 
+    void releaseModelDisplayLists();
     void renderNode(int nodeId);
     Keyframe getInterpolatedFrame(const AnimTrack& track, int timeFP, int nodeId);
-    void releaseModelDisplayLists();
 
     std::vector<AnimNode> modelNodes;
     std::vector<std::vector<aegis::hal::DisplayListHandle>> nodeDlHandles;

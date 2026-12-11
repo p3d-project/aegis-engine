@@ -29,13 +29,13 @@ void TextSystem::drawText(const std::string& text,
         return;
     }
 
-    auto textObj =
-        createText(text, font, videoBuffer, startX, startY, color, letterSpacing, lineSpacing, spaceWidth, xBoundary);
+    Text textObj =
+        makeText(text, font, videoBuffer, startX, startY, color, letterSpacing, lineSpacing, spaceWidth, xBoundary);
 
-    while (textObj->cursorPos < (int)textObj->content.size())
+    while (textObj.cursorPos < static_cast<int>(textObj.content.size()))
     {
-        drawNextFromText(textObj.get());
-        textObj->cursorPos++;
+        drawNextFromText(&textObj);
+        textObj.cursorPos++;
     }
 }
 
@@ -63,8 +63,8 @@ void TextSystem::appearText(std::unique_ptr<Text>& appearingText,
     {
         appearingText.reset();
     }
-    appearingText = createText(
-        content, font, videoBuffer, startX, startY, color, letterSpacing, lineSpacing, spaceWidth, maxX, maxY);
+    appearingText = std::make_unique<Text>(makeText(
+        content, font, videoBuffer, startX, startY, color, letterSpacing, lineSpacing, spaceWidth, maxX, maxY));
     appearingText->hyphenate = hyphenate;
 }
 
@@ -83,7 +83,7 @@ void TextSystem::appearTextSkip(Text* appearingText)
     }
 }
 
-bool TextSystem::appearTextPaused(Text* appearingText)
+bool TextSystem::appearTextPaused(const Text* appearingText) const
 {
     return appearingText != nullptr && appearingText->pageBreak;
 }
@@ -106,7 +106,7 @@ void TextSystem::appearTextNextPage(Text* appearingText)
     appearingText->pageBreak = false;
 }
 
-bool TextSystem::appearTextDone(Text* appearingText)
+bool TextSystem::appearTextDone(const Text* appearingText) const
 {
     if (appearingText == nullptr)
     {
@@ -209,7 +209,7 @@ void TextSystem::clearArea(uint16_t* videoBuffer, int x, int y, int width, int h
         rowEnd = std::min(rowEnd, 256);
         if (rowStart < rowEnd)
         {
-            // Clear unaligned edge pixels individually, then fill the aligned span with DMA.
+            // Clear unaligned edge pixels individually, then zero-fill the aligned halfword span.
             if (rowStart % 2 != 0)
             {
                 drawPixel(videoBuffer, rowStart, pixelY, static_cast<int>(TextColor::TRANSPARENT));
@@ -221,7 +221,11 @@ void TextSystem::clearArea(uint16_t* videoBuffer, int x, int y, int width, int h
                 drawPixel(videoBuffer, rowEnd, pixelY, static_cast<int>(TextColor::TRANSPARENT));
             }
 
-            std::memset(videoBuffer + (pixelY * 256 + rowStart) / 2, 0, static_cast<std::size_t>(rowEnd - rowStart));
+            if (rowStart < rowEnd)
+            {
+                std::memset(
+                    videoBuffer + (pixelY * 256 + rowStart) / 2, 0, static_cast<std::size_t>(rowEnd - rowStart));
+            }
         }
     }
 }
@@ -260,22 +264,22 @@ void TextSystem::drawNextFromText(Text* text)
             text->cursorX += text->spaceWidth;
         }
     }
-    else if (c == TextInstructionMarker) /// Handle special instructions for text formatting
+    else if (c == kTextInstructionMarker) /// Handle special instructions for text formatting
     {
         c = getNextChar(text);
-        if (c == static_cast<unsigned char>(TextInstruction::COLOR_CHANGE)) /// Color change
+        if (c == static_cast<uint8_t>(TextOpcode::COLOR_CHANGE)) /// Color change
         {
             c = getNextChar(text);
-            if (c == static_cast<unsigned char>(TextInstruction::RESET)) /// Reset to base color
+            if (c == kTextColorReset) /// Reset to base color
             {
                 text->activeColor = text->baseColor;
             }
-            else /// bg palette has 256 colors (uint8_t range 0..255)
+            else
             {
                 text->activeColor = static_cast<int>(c);
             }
         }
-        else if (c == static_cast<unsigned char>(TextInstruction::STYLE_CHANGE))
+        else if (c == static_cast<uint8_t>(TextOpcode::STYLE_CHANGE))
         {
             c = getNextChar(text);
             TextLayout::applyStyle(*text->font, c, text->bold, text->italic, text->underline);
@@ -336,49 +340,49 @@ void TextSystem::drawNextFromText(Text* text)
     }
 }
 
-std::unique_ptr<Text> TextSystem::createText(const std::string& text,
-                                             Font* font,
-                                             uint16_t* videoBuffer,
-                                             int startX,
-                                             int startY,
-                                             int color,
-                                             int letterSpacing,
-                                             int lineSpacing,
-                                             int spaceWidth,
-                                             int maxX,
-                                             int maxY)
+Text TextSystem::makeText(const std::string& text,
+                          Font* font,
+                          uint16_t* videoBuffer,
+                          int startX,
+                          int startY,
+                          int color,
+                          int letterSpacing,
+                          int lineSpacing,
+                          int spaceWidth,
+                          int maxX,
+                          int maxY)
 {
-    auto newText = std::make_unique<Text>();
-    newText->cursorX = startX;
-    newText->cursorY = startY;
-    newText->startX = startX;
-    newText->startY = startY;
-    newText->content = text;
-    newText->baseColor = color;
-    newText->activeColor = color;
-    newText->font = font;
-    newText->videoBuffer = videoBuffer;
-    newText->cursorPos = 0; // Start at the beginning of the text
-    newText->counter = 0;
-    newText->bold = false;
-    newText->italic = false;
-    newText->underline = false;
-    newText->letterSpacing = letterSpacing;
-    newText->lineSpacing = lineSpacing;
-    newText->spaceWidth = spaceWidth;
-    newText->maxX = maxX;
-    newText->maxY = maxY;
-    newText->pageBreak = false;
+    Text newText;
+    newText.cursorX = startX;
+    newText.cursorY = startY;
+    newText.startX = startX;
+    newText.startY = startY;
+    newText.content = text;
+    newText.baseColor = color;
+    newText.activeColor = color;
+    newText.font = font;
+    newText.videoBuffer = videoBuffer;
+    newText.cursorPos = 0; // Start at the beginning of the text
+    newText.counter = 0;
+    newText.bold = false;
+    newText.italic = false;
+    newText.underline = false;
+    newText.letterSpacing = letterSpacing;
+    newText.lineSpacing = lineSpacing;
+    newText.spaceWidth = spaceWidth;
+    newText.maxX = maxX;
+    newText.maxY = maxY;
+    newText.pageBreak = false;
     return newText;
 }
 
-char TextSystem::getNextChar(Text* text)
+uint8_t TextSystem::getNextChar(Text* text)
 {
-    if (text->cursorPos + 1 < (int)text->content.size())
+    if (text->cursorPos + 1 < static_cast<int>(text->content.size()))
     {
-        return text->content[++text->cursorPos];
+        return static_cast<uint8_t>(text->content[++text->cursorPos]);
     }
-    return 0xFE; /// Return a special value indicating no more characters
+    return 0xFEu; /// Return a special value indicating no more characters
 }
 
 void TextSystem::drawPixel(uint16_t* videoBuffer, int x, int y, int paletteValue)

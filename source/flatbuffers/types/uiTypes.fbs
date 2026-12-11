@@ -7,7 +7,6 @@ table UIButtonDef {
   length:int32 = 0;
   width:int32 = 0;
   label:string;
-  action_id:string;
 }
 
 table UILabelDef {
@@ -28,8 +27,6 @@ table UIPanelDef {
 
 table UIImageDef {
   asset_path:string;
-  width:int32 = 0;
-  height:int32 = 0;
   sub_screen:bool = false;
   bg_layer:int32 = -1;
   copy_to_sprite_palette:bool = false;
@@ -38,8 +35,6 @@ table UIImageDef {
 
 table UISpriteDef {
   asset_path:string;
-  sprite_type:int32 = 0;
-  sprite_variant:int32 = 0;
   priority:int32 = 1;
   hflip:bool = false;
   vflip:bool = false;
@@ -60,18 +55,15 @@ table UISpriteGroupDef {
   palette_slot:int32 = 1;
   sub_screen:bool = true;
   max_sprites:int32 = 12;
+  focus_shake_px:int16 = 3;
+  focus_shake_ms:uint16 = 210;
 }
 
 table UITextBoxDef {
   text:string;
-  font_name:string;
-  font_size:int32 = 12;
   width:int32 = 240;
   height:int32 = 48;
   color:int32 = 236;
-  letter_spacing:int32 = 0;
-  line_spacing:int32 = 2;
-  space_width:int32 = 4;
   typewriter:bool = false;
   hyphenate:bool = false;
   sub_screen:bool = true;
@@ -102,13 +94,60 @@ table UIListDef {
   cancel_sfx_id:int32 = -1;
   selected_prefix:string;
   unselected_prefix:string;
+  header_x:int16 = 0;
+  header_y:int16 = 0;
+  header_color:uint8 = 236;
+  header_blink_frames:uint16 = 60;
+  alert_x:int16 = 0;
+  alert_y:int16 = 0;
+  alert_color:uint8 = 236;
+}
+
+struct KeyboardKeyDef {
+  x0:int16;
+  x1:int16;
+  code:uint8;
+}
+
+table KeyboardRowDef {
+  y0:int16;
+  y1:int16;
+  keys:[KeyboardKeyDef];
+}
+
+table KeyboardLayoutDef {
+  rows:[KeyboardRowDef];
 }
 
 table UINameEntryDef {
   bg_widget_id:string;
   touch_sfx_id:int32 = -1;
-  cursor_color:int32 = 243;
-  text_color:int32 = 236;
+  cursor_color:uint8 = 243;
+  text_color:uint8 = 236;
+  prompt_color:uint8 = 236;
+  prompt_line_1:string;
+  prompt_line_2:string;
+  confirm_label:string;
+  prompt_x:int16 = 10;
+  prompt_y:int16 = 5;
+  prompt_clear_w:int16 = 246;
+  grid_x:int16 = 65;
+  char_step_x:int16 = 13;
+  row1_y:int16 = 31;
+  row2_y:int16 = 48;
+  grid_clear_w:int16 = 132;
+  grid_clear_h:int16 = 34;
+  cursor_row1_y:int16 = 42;
+  cursor_row2_y:int16 = 59;
+  cursor_width:int16 = 9;
+  cursor_clear_w:int16 = 126;
+  confirm_x:int16 = 197;
+  confirm_y:int16 = 48;
+  confirm_clear_w:int16 = 30;
+  confirm_clear_h:int16 = 10;
+  blink_period_frames:uint16 = 60;
+  bold_chars:bool = true;
+  keyboard_layout:KeyboardLayoutDef;
 }
 
 table UIProgressBarDef {
@@ -123,7 +162,6 @@ table UIProgressBarDef {
 table UITouchAreaDef {
   width:int32 = 0;
   height:int32 = 0;
-  action_id:string;
   touch_sfx_id:int32 = -1;
 }
 

@@ -79,8 +79,6 @@ struct UIPanel
 struct UIImage
 {
     etl::string_view assetPath;
-    int width = 0;
-    int height = 0;
     bool subScreen = false;
     int bgLayer = -1;
     bool copyToSpritePalette = false;
@@ -96,8 +94,6 @@ struct UIImage
 struct UISprite
 {
     etl::string_view assetPath;
-    int spriteType = 0;
-    int spriteVariant = 0;
     int spriteSize = 64;
     int colorFormat = 16;
     int priority = 1;
@@ -147,6 +143,8 @@ struct UISpriteGroup
     int paletteSlot = 1;
     bool subScreen = true;
     int maxSprites = static_cast<int>(maxUISpriteGroupItems);
+    int16_t focusShakePx = 3;
+    uint16_t focusShakeMs = 210;
     int startOamIndex = -1;
     int activeCount = 0;
     int offsetX = 0;
@@ -163,14 +161,9 @@ struct UISpriteGroup
 struct UITextBox
 {
     etl::string_view text;
-    etl::string_view fontName;
-    int fontSize = 12;
     int width = 240;
     int height = 48;
     int color = 236;
-    int letterSpacing = 0;
-    int lineSpacing = 2;
-    int spaceWidth = 4;
     bool typewriter = false;
     bool hyphenate = false;
     bool subScreen = true;
@@ -198,7 +191,7 @@ struct UIList
     int clearWidth = 256;
     bool clearBeforeDraw = true;
 
-    // Selection X-slide animation (matches original UIMenu: -8 -> 0 over 140ms OutBack)
+    // Selection X-slide animation
     bool slideAnim = false;
     int slideFromX = -8;
     int slideDurationMs = 140;
@@ -206,9 +199,13 @@ struct UIList
     bool slideTriggerPending = false;
     bool slideWasMoving = false;
 
-    // Optional blinking header (matches original UIMenu::pauseMessage at (0, 0))
+    // Optional blinking header
     etl::string_view headerText;
     bool blinkHeader = false;
+    int16_t headerX = 0;
+    int16_t headerY = 0;
+    uint8_t headerColor = 236;
+    uint16_t headerBlinkFrames = 60;
 
     // Optional built-in SFX IDs (-1 = none)
     int moveSfxId = -1;
@@ -226,6 +223,9 @@ struct UIList
     etl::string_view alertText;
     int alertFrames = 0;
     bool alertPrinted = false;
+    int16_t alertX = 0;
+    int16_t alertY = 0;
+    uint8_t alertColor = 236;
 
     etl::delegate<void(int)> onSelect;
     etl::delegate<void(int)> onMove;
@@ -242,6 +242,31 @@ struct UINameEntry
     int touchSfxId = -1;
     int cursorColor = 243;
     int textColor = 236;
+    int promptColor = 236;
+
+    etl::string<48> promptLine1;
+    etl::string<48> promptLine2;
+    etl::string<16> confirmLabel;
+
+    int16_t promptX = 10;
+    int16_t promptY = 5;
+    int16_t promptClearW = 246;
+    int16_t gridX = 65;
+    int16_t gridCharStepX = 13;
+    int16_t gridRow1Y = 31;
+    int16_t gridRow2Y = 48;
+    int16_t gridClearW = 132;
+    int16_t gridClearH = 34;
+    int16_t cursorRow1Y = 42;
+    int16_t cursorRow2Y = 59;
+    int16_t cursorWidth = 9;
+    int16_t cursorClearW = 126;
+    int16_t confirmX = 197;
+    int16_t confirmY = 48;
+    int16_t confirmClearW = 30;
+    int16_t confirmClearH = 10;
+    uint16_t blinkPeriodFrames = 60;
+    bool boldChars = true;
 
     char lastName[10] = {' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '};
     char firstName[10] = {' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '};
@@ -286,7 +311,7 @@ struct UINameEntry
             else
             {
                 lastEnded = true;
-                lastName[i] = '\0';
+                lastName[i] = ' ';
             }
 
             if (!firstEnded && first[i] != '\0')
@@ -296,7 +321,7 @@ struct UINameEntry
             else
             {
                 firstEnded = true;
-                firstName[i] = '\0';
+                firstName[i] = ' ';
             }
         }
         keyboard.reset();

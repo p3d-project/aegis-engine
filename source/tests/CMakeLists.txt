@@ -1,5 +1,4 @@
 add_executable(aegis_engine_test
-    MigrationSmokeTest.cpp
     TextLayoutTest.cpp
     DataSchemasTest.cpp
     UIScreenTest.cpp

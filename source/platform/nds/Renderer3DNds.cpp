@@ -201,16 +201,6 @@ void scale3D(ae::q20_12_t factor)
     glScalef32(factor.raw_value(), factor.raw_value(), factor.raw_value());
 }
 
-int16_t degreesToAngle15(int degrees)
-{
-    return static_cast<int16_t>(degreesToAngle(degrees));
-}
-
-void setPolyFormat3D(uint32_t polyFmt)
-{
-    glPolyFmt(polyFmt);
-}
-
 void drawBillboard3D(ae::q4_12_t x,
                      ae::q4_12_t y,
                      ae::q4_12_t z,

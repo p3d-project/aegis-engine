@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdio>
 #include <cstring>
 #include <numbers>
 #include <vector>
@@ -320,6 +319,10 @@ void initRenderer3DContext()
     }
 
     gShaderProg = linkGlProgram(k3DVertSrc, k3DFragSrc, "Renderer3DSdl3");
+    if (gShaderProg == 0)
+    {
+        return;
+    }
 
     gLocProj = glGetUniformLocation(gShaderProg, "uProj");
     gLocModelView = glGetUniformLocation(gShaderProg, "uModelView");
@@ -684,15 +687,6 @@ void scale3D(ae::q20_12_t factor)
 {
     const float s = static_cast<float>(factor.raw_value()) / 4096.0f;
     gMvStack[static_cast<size_t>(gMvTop)] = matMul(gMvStack[static_cast<size_t>(gMvTop)], matScale(s));
-}
-
-int16_t degreesToAngle15(int degrees)
-{
-    return static_cast<int16_t>((degrees * 32768) / 360);
-}
-
-void setPolyFormat3D(uint32_t)
-{
 }
 
 void drawBillboard3D(ae::q4_12_t x,

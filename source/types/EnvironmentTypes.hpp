@@ -1,6 +1,6 @@
 /**
  * @file    EnvironmentTypes.hpp
- * @brief   Defines 3D environment model and billboard data types.
+ * @brief   Defines 3D environment billboard data types.
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
@@ -8,15 +8,6 @@
 
 #include "types/NdsTypes.hpp"
 #include "types/Types.hpp"
-
-struct EnvironmentTexture
-{
-    const char* name;
-    int width;
-    int height;
-
-    const unsigned int* bitmap;
-};
 
 struct BillboardData
 {
@@ -29,27 +20,4 @@ struct BillboardData
 
     ae::q12_4_t u0, v0;
     ae::q12_4_t u1, v1;
-};
-
-struct EnvironmentDbEntry
-{
-    // Name/debugging
-    const char* name;
-
-    // Binary display list file
-    const char* binaryFile;
-
-    // World bounds
-    ae::q20_12_t worldOffsetX;
-    ae::q20_12_t worldOffsetZ;
-    ae::q20_12_t worldWidth;
-    ae::q20_12_t worldDepth;
-
-    // Texture information
-    int textureCount;
-    const EnvironmentTexture* textures;
-
-    // Billboards
-    int billboardCount;
-    const BillboardData* billboards;
 };

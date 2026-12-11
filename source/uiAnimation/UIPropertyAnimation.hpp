@@ -7,13 +7,11 @@
 #pragma once
 
 #include "core/Geometry.hpp"
-#include "uiAnimation/UIAnimated.hpp"
 #include "uiAnimation/UIAnimation.hpp"
 #include "uiAnimation/UIAnimationHandle.hpp"
 #include "uiAnimation/UIEase.hpp"
 #include "utils/MathUtils.hpp"
 
-#include <memory>
 #include <type_traits>
 #include <utility>
 
@@ -36,11 +34,6 @@ template <typename T> class UIPropertyAnimation : public UIAnimation
         elapsed = ae::q20_12_t{0};
         done = false;
         cancelled = false;
-    }
-
-    void reset() override
-    {
-        UIAnimation::reset();
     }
 
   protected:
@@ -145,12 +138,12 @@ template <typename T> class UIPropertyAnimationBuilder
         return repeat(UIRepeatMode::PING_PONG, count);
     }
 
-    std::shared_ptr<UIAnimation> build() const
+    UIPropertyAnimation<T> build() const
     {
         const ae::q20_12_t durationSec = ae::math::div(ae::q20_12_t{durationMs}, ae::q20_12_t{1000});
         T f = hasFrom ? fromVal : *ptr;
-        auto anim = std::make_shared<UIPropertyAnimation<T>>(ptr, f, toVal, durationSec, easeType);
-        anim->setRepeat(repeatMode, repeatCount);
+        UIPropertyAnimation<T> anim(ptr, f, toVal, durationSec, easeType);
+        anim.setRepeat(repeatMode, repeatCount);
         return anim;
     }
 

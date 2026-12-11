@@ -13,7 +13,7 @@
 #include <etl/string_view.h>
 #include <string>
 
-constexpr etl::string_view scenesPath = "nitro:/scenes.bin";
+constexpr etl::string_view scenesPath = "scenes.bin";
 
 namespace
 {
@@ -42,7 +42,7 @@ int main(int argc, char* argv[])
     aegis::io::setBasePath(basePath);
 
     entt::registry registry;
-    loadScene(registry, scenesPath);
+    requestSceneTransition(registry, scenesPath);
 
     aegis::hal::runMainLoop(demoFrameTick, &registry);
 
