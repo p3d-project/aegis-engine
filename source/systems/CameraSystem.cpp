@@ -1,7 +1,7 @@
 /**
  * @file    CameraSystem.cpp
  * @brief   Implements 3D camera modes (Free, Static, CCTV, Follow, Path).
- * @author  Taha Rashid (TheBossT910 / thebosst)
+ * @author  Oles Gedz (olesgedz)
  */
 
 #include "CameraSystem.hpp"

@@ -1,7 +1,7 @@
 /**
  * @file    RenderUtils.cpp
  * @brief   Implements Nintendo DS 2D/3D hardware rendering helpers.
- * @author  Taha Rashid (TheBossT910 / thebosst)
+ * @author  Gregory Munro (ggmini)
  */
 
 #include "RenderUtils.hpp"

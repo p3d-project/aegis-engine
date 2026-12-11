@@ -1,7 +1,7 @@
 /**
  * @file    CameraTypes.hpp
  * @brief   Defines camera modes, keyframes, paths, and configuration structs.
- * @author  Taha Rashid (TheBossT910 / thebosst)
+ * @author  darkitxu84
  */
 
 #pragma once

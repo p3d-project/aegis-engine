@@ -1,6 +1,7 @@
 /**
  * @file    TextComponent.cpp
  * @brief   Implements 8bpp bitmap text rendering and typewriter effects.
+ * @author  Gregory Munro (ggmini)
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 

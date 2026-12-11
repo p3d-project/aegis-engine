@@ -1,7 +1,7 @@
 /**
  * @file    AnimationTypes.hpp
  * @brief   Defines skeletal model and animation data structures.
- * @author  Taha Rashid (TheBossT910 / thebosst)
+ * @author  darkitxu84
  */
 
 #pragma once

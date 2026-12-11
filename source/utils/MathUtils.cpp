@@ -2,6 +2,7 @@
  * @file    MathUtils.cpp
  * @brief   Implements hardware-accelerated NDS and host fixed-point math utilities.
  * @author  Taha Rashid (TheBossT910 / thebosst)
+ * @author  Nolan Kolb (TrueGiles / themoonwalker8692)
  */
 
 #include "MathUtils.hpp"

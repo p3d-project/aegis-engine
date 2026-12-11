@@ -1,7 +1,7 @@
 /**
  * @file    TextTypes.hpp
  * @brief   Defines text colors, formatting instructions, glyphs, fonts, and text state.
- * @author  Taha Rashid (TheBossT910 / thebosst)
+ * @author  darkitxu84
  */
 
 #pragma once

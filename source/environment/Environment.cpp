@@ -1,7 +1,7 @@
 /**
  * @file    Environment.cpp
  * @brief   Implements 3D room environment geometry and billboard rendering.
- * @author  Taha Rashid (TheBossT910 / thebosst)
+ * @author  nClay25
  */
 
 #include "Environment.hpp"
