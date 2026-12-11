@@ -65,7 +65,7 @@ void TextComponent::configureText(const TextConfig& config, bool loadDefaultPale
     // load font
     if (config.fontNamePath != nullptr)
     {
-        font = aegis::text::loadFont(config.fontNamePath, config.fontSize);
+        font = aegis::text::loadFont(*config.fontNamePath, config.fontSize);
         fontSize = config.fontSize;
 
         /// Auto-derive spacing from fontSize, using the same ratios the old fixed
@@ -78,7 +78,7 @@ void TextComponent::configureText(const TextConfig& config, bool loadDefaultPale
     // load font palette
     else if (config.fontPalettePath != nullptr)
     {
-        aegis::text::loadPalette(config.fontPalettePath, config.isSub);
+        aegis::text::loadPalette(*config.fontPalettePath, config.isSub);
     }
 
     // load default font palette
@@ -167,7 +167,7 @@ void TextComponent::drawGlyph(const Glyph& glyph, int x, int y, int color, bool 
     ts.drawGlyph(glyph, font.get(), videoBuffer, x, y, color, bold, italic, underline);
 }
 
-Glyph* TextComponent::getGlyph(const char& c, bool bold)
+const Glyph* TextComponent::getGlyph(char c, bool bold) const
 {
     if (font == nullptr)
     {

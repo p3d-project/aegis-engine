@@ -6,6 +6,7 @@
 
 #include "controllers/AnimationController.hpp"
 #include "core/Logger.hpp"
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -47,6 +48,7 @@ AnimationController::AnimationController()
 
 AnimationController::~AnimationController()
 {
+    unloadModel();
     unloadTextures();
 }
 
@@ -106,12 +108,27 @@ static ModelVersion readModelVersion(FILE* file)
     return ModelVersion::INVALID;
 }
 
+void AnimationController::releaseModelDisplayLists()
+{
+    for (AnimNode& node : modelNodes)
+    {
+        for (SubList& sl : node.subLists)
+        {
+            std::vector<uint32_t>().swap(sl.displayList);
+            sl.displayListSize = 0;
+        }
+        std::vector<SubList>().swap(node.subLists);
+        std::vector<int>().swap(node.children);
+    }
+}
+
 void AnimationController::unloadModel()
 {
-    modelNodes.clear();
-    animations.clear();
-    trackIndices.clear();
-    rootNodes.clear();
+    releaseModelDisplayLists();
+    std::vector<AnimNode>().swap(modelNodes);
+    std::vector<Animation>().swap(animations);
+    std::vector<int>().swap(trackIndices);
+    std::vector<int>().swap(rootNodes);
     currentAnimIndex = -1;
     currentFrameFP = 0;
     isPlaying = false;
@@ -377,7 +394,7 @@ void AnimationController::set(int animIndex, bool loop)
     animSpeedFP = 128; // 30FPS to 60FPS
     isFinishing = false;
     isLooping = loop;
-    fill(trackIndices.begin(), trackIndices.end(), 0);
+    std::fill(trackIndices.begin(), trackIndices.end(), 0);
 }
 
 void AnimationController::play()
@@ -399,7 +416,7 @@ void AnimationController::play()
     if ((currentFrameFP >> 8) >= duration - 1)
     {
         currentFrameFP = 0;
-        fill(trackIndices.begin(), trackIndices.end(), 0);
+        std::fill(trackIndices.begin(), trackIndices.end(), 0);
     }
 }
 
@@ -408,7 +425,7 @@ void AnimationController::stop()
     isPlaying = false;
     isFinishing = false;
     currentFrameFP = 0;
-    fill(trackIndices.begin(), trackIndices.end(), 0);
+    std::fill(trackIndices.begin(), trackIndices.end(), 0);
 }
 
 void AnimationController::pause()
@@ -448,13 +465,13 @@ void AnimationController::update()
             else
             {
                 currentFrameFP = 0;
-                fill(trackIndices.begin(), trackIndices.end(), 0);
+                std::fill(trackIndices.begin(), trackIndices.end(), 0);
             }
         }
         else
         {
             currentFrameFP = 0;
-            fill(trackIndices.begin(), trackIndices.end(), 0);
+            std::fill(trackIndices.begin(), trackIndices.end(), 0);
         }
     }
 }

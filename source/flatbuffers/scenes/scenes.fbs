@@ -116,6 +116,7 @@ table TimelineStep {
   duration_raw:int32 = 0;     // Q20.12 seconds (uses Timer when > 0)
   frame_interval:int32 = 0;   // step by 1 every N frames when duration_raw == 0
   bldcnt:Nds.BlendFlags = 0;
+  sub_bldcnt:Nds.BlendFlags = 0;
   also_fade_sub_brightness:bool = false;
   reveal_sprites:bool = false;
   clear_sprite_blend_on_end:bool = false;
@@ -190,12 +191,10 @@ table Entity {
   input:Components.Input;
   camera:Types.CameraConfig;
   movement:Types.MovementConfig;
-  model:Types.ModelConfig;
   animation:Types.AnimationConfig;
   sprite:Types.SpriteConfig;
   text:Types.TextConfig;
   music:Types.MusicConfig;
-  sfx:Types.SFXConfig;
 }
 
 table SceneDef {
@@ -207,7 +206,6 @@ table SceneDef {
   environment:Types.EnvironmentConfig;
   camera:Types.CameraConfig;
   music:Types.MusicConfig;
-  ui_screens:[Types.UIScreenDef];
   environment_path:string;
   video:VideoSceneDef;
   sfx_preload:[int32];

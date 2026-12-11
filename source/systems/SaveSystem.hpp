@@ -12,6 +12,7 @@
 #include "utils/IOUtils.hpp"
 
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 namespace aegis::save
@@ -48,9 +49,9 @@ bool migrateSaveVersion(SaveT* saveData, const GameVersion& currentVersion)
  */
 template <typename SaveT>
     requires std::is_trivially_copyable_v<SaveT>
-bool readSave(SaveT* saveData, const GameVersion& currentVersion, std::string savePath = "save/save.sav")
+bool readSave(SaveT* saveData, const GameVersion& currentVersion, std::string_view savePath = "save/save.sav")
 {
-    bool success = aegis::io::readFile<SaveT>(saveData, savePath);
+    bool success = aegis::io::readFile<SaveT>(saveData, std::string(savePath));
     if (!success)
     {
         logMessage(LogSeverity::FATAL, "Failed to read save data!");
@@ -85,9 +86,9 @@ bool readSave(SaveT* saveData, const GameVersion& currentVersion, std::string sa
  */
 template <typename SaveT>
     requires std::is_trivially_copyable_v<SaveT>
-bool writeSave(SaveT* saveData, std::string savePath = "save/save.sav")
+bool writeSave(const SaveT* saveData, std::string_view savePath = "save/save.sav")
 {
-    bool success = aegis::io::writeFile<SaveT>(saveData, savePath);
+    bool success = aegis::io::writeFile<const SaveT>(saveData, std::string(savePath));
     if (!success)
     {
         logMessage(LogSeverity::FATAL, "Failed to write save data!");

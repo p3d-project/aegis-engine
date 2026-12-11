@@ -1,70 +1,50 @@
 /**
  * @file UIAnimationHandle.hpp
- * @brief Weak handle used by callers to cancel/pause/query a running UI animation.
+ * @brief Lightweight generation-checked handle used by callers to cancel/pause/query a running UI animation.
  * @author Oles Gedz (olesgedz)
  */
 
 #pragma once
 
-#include "uiAnimation/UIAnimation.hpp"
+#include <cstdint>
 
-#include <memory>
+class UIAnimator;
 
 /**
  * @brief Non-owning control handle for a UIAnimation managed by UIAnimator.
+ *
+ * Uses a fixed-pool slot index and generation counter so handles require zero heap allocation
+ * and never alias reused slots.
  */
 class UIAnimationHandle
 {
   public:
     UIAnimationHandle() = default;
 
-    explicit UIAnimationHandle(std::shared_ptr<UIAnimation> ptr) : anim(ptr)
+    UIAnimationHandle(UIAnimator* owner, uint8_t slot, uint16_t gen) : owner_(owner), slot_(slot), gen_(gen)
     {
     }
 
-    void cancel()
+    void cancel();
+    void pause();
+    void resume();
+    void reverse();
+
+    bool isValid() const;
+    bool isPlaying() const;
+
+    bool isRunning() const
     {
-        if (auto a = anim.lock())
-        {
-            a->cancel();
-        }
+        return isPlaying();
     }
 
-    void pause()
+    bool isFinished() const
     {
-        if (auto a = anim.lock())
-        {
-            a->pause();
-        }
-    }
-
-    void resume()
-    {
-        if (auto a = anim.lock())
-        {
-            a->resume();
-        }
-    }
-
-    void reverse()
-    {
-        if (auto a = anim.lock())
-        {
-            a->reverse();
-        }
-    }
-
-    bool isValid() const
-    {
-        return !anim.expired();
-    }
-
-    bool isPlaying() const
-    {
-        auto a = anim.lock();
-        return a && !a->isCancelled() && !a->isPaused() && !a->isDone();
+        return !isValid();
     }
 
   private:
-    std::weak_ptr<UIAnimation> anim;
+    UIAnimator* owner_ = nullptr;
+    uint8_t slot_ = 0;
+    uint16_t gen_ = 0;
 };

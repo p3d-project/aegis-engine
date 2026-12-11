@@ -5,9 +5,3 @@ table MusicConfig {
   loop_start_time:int32 = 0;   // Q20.12 seconds
   loop_end_time:int32 = -4096; // Q20.12 seconds (-1.0 = end of track)
 }
-
-table SFXConfig {
-  sfx_id:int32 = 0;
-  volume:int32 = 127;
-  panning:int32 = 64;
-}

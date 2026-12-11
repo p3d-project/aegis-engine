@@ -6,12 +6,17 @@
 
 #include "MathUtils.hpp"
 #include <cstdint>
+#include <cstdlib>
 #ifdef __NDS__
 #include "core/Logger.hpp"
 #endif
 
 namespace aegis::math
 {
+namespace
+{
+constexpr int64_t CYCLIC_CIRCLE = 1 << 15;
+} // namespace
 
 #ifdef __NDS__
 ae::q20_12_t div(ae::q20_12_t num, ae::q20_12_t den)
@@ -43,22 +48,6 @@ ae::q20_12_t mod(ae::q20_12_t num, ae::q20_12_t den)
         return ae::q20_12_t{0};
     }
     return ae::q20_12_t::from_raw_value(mod32(num.raw_value(), den.raw_value()));
-}
-
-ae::angle16_t radiansToAngle(ae::q20_12_t radians)
-{
-    return static_cast<ae::angle16_t>((static_cast<int64_t>(radians.raw_value()) * 5215) / 4096);
-}
-
-ae::angle16_t degreesToCyclicAngle(ae::q20_12_t degrees)
-{
-    return static_cast<ae::angle16_t>((static_cast<int64_t>(degrees.raw_value()) * DEGREES_IN_CIRCLE / 360) >> 12);
-}
-
-ae::q20_12_t angleToRadians(ae::angle16_t angle)
-{
-    int32_t raw_rad = (static_cast<int32_t>(angle) * 51472) >> 16;
-    return ae::q20_12_t::from_raw_value(raw_rad);
 }
 
 ae::q4_12_t sin(ae::q20_12_t radians)
@@ -104,11 +93,6 @@ ae::q20_12_t dot(ae::q20_12_t x1, ae::q20_12_t y1, ae::q20_12_t z1, ae::q20_12_t
     return ae::q20_12_t::from_raw_value(dotf32(vec1, vec2));
 }
 
-ae::q20_12_t lengthSq(ae::q20_12_t x, ae::q20_12_t y, ae::q20_12_t z)
-{
-    return dot(x, y, z, x, y, z);
-}
-
 ae::q20_12_t length(ae::q20_12_t x, ae::q20_12_t y, ae::q20_12_t z)
 {
     return ae::q20_12_t::from_raw_value(sqrtf32(lengthSq(x, y, z).raw_value()));
@@ -125,12 +109,6 @@ void normalize(ae::q20_12_t& x, ae::q20_12_t& y, ae::q20_12_t& z)
     z = ae::q20_12_t::from_raw_value(vec[2]);
 }
 
-ae::q20_12_t randFrac()
-{
-    uint32_t r = static_cast<uint32_t>(rand()) % 4096;
-    return ae::q20_12_t::from_raw_value(static_cast<int32_t>(r));
-}
-
 ae::q20_12_t atan2(ae::q20_12_t y, ae::q20_12_t x)
 {
     if (y.raw_value() == 0 && x.raw_value() == 0)
@@ -139,10 +117,46 @@ ae::q20_12_t atan2(ae::q20_12_t y, ae::q20_12_t x)
     }
     return ae::q20_12_t::from_raw_value(atan2_f32(y.raw_value(), x.raw_value()));
 }
+#endif // __NDS__
+
+ae::angle16_t radiansToAngle(ae::q20_12_t radians)
+{
+    return static_cast<ae::angle16_t>((static_cast<int64_t>(radians.raw_value()) * 5215) / 4096);
+}
+
+ae::angle16_t degreesToCyclicAngle(ae::q20_12_t degrees)
+{
+    return static_cast<ae::angle16_t>((static_cast<int64_t>(degrees.raw_value()) * CYCLIC_CIRCLE / 360) >> 12);
+}
+
+ae::q20_12_t angleToRadians(ae::angle16_t angle)
+{
+    int32_t raw_rad = (static_cast<int32_t>(angle) * 51472) >> 16;
+    return ae::q20_12_t::from_raw_value(raw_rad);
+}
+
+ae::q20_12_t lengthSq(ae::q20_12_t x, ae::q20_12_t y, ae::q20_12_t z)
+{
+#ifdef __NDS__
+    return dot(x, y, z, x, y, z);
+#else
+    return x * x + y * y + z * z;
+#endif
+}
+
+ae::q20_12_t randFrac()
+{
+    uint32_t r = static_cast<uint32_t>(std::rand()) % 4096;
+    return ae::q20_12_t::from_raw_value(static_cast<int32_t>(r));
+}
 
 ae::q20_12_t atan(ae::q20_12_t y)
 {
+#ifdef __NDS__
     return atan2(y, ae::q20_12_t{1});
+#else
+    return fpm::atan(y);
+#endif
 }
 
 uint32_t secondsToSamples(ae::q20_12_t seconds, uint32_t sampleRate)
@@ -152,7 +166,6 @@ uint32_t secondsToSamples(ae::q20_12_t seconds, uint32_t sampleRate)
     uint32_t fractionalSamples = static_cast<uint32_t>(fractionalSeconds * sampleRate);
     return (wholeSeconds * sampleRate) + fractionalSamples;
 }
-#endif // __NDS__
 
 ae::q20_12_t clamp(ae::q20_12_t v, ae::q20_12_t lo, ae::q20_12_t hi)
 {

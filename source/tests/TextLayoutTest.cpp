@@ -7,7 +7,21 @@
 
 #include "systems/TextLayout.hpp"
 
+#include <cstdint>
 #include <gtest/gtest.h>
+#include <string>
+
+namespace
+{
+std::string makeTextInstruction(TextOpcode opcode, std::uint8_t arg)
+{
+    std::string out;
+    out.push_back(static_cast<char>(kTextInstructionMarker));
+    out.push_back(static_cast<char>(opcode));
+    out.push_back(static_cast<char>(arg));
+    return out;
+}
+} // namespace
 
 class TextLayoutTest : public testing::Test
 {
@@ -58,32 +72,59 @@ TEST_F(TextLayoutTest, WrapIncludesSpaceButNotTrailingLetterSpacing)
 
 TEST_F(TextLayoutTest, MeasurementTracksStylesAndIgnoresColourInstructions)
 {
-    text.content = "a\xFF\x02\x01"
-                   "b\xFF\x01\xF3"
-                   "c\xFF\x02\xFF"
-                   "d";
+    text.content = "a" + makeTextInstruction(TextOpcode::STYLE_CHANGE, static_cast<std::uint8_t>(TextStyleFlag::BOLD)) +
+                   "b" +
+                   makeTextInstruction(TextOpcode::COLOR_CHANGE, static_cast<std::uint8_t>(TextColor::RICH_BLUE)) +
+                   "c" + makeTextInstruction(TextOpcode::COLOR_CHANGE, kTextColorReset) +
+                   makeTextInstruction(TextOpcode::STYLE_CHANGE, static_cast<std::uint8_t>(TextStyleFlag::RESET)) + "d";
     EXPECT_EQ(TextLayout::wordWidth(text, 0), 23);
     EXPECT_FALSE(text.bold);
+}
+
+TEST_F(TextLayoutTest, ApplyStyleTracksBitmaskFlagsAndReset)
+{
+    bool bold = false;
+    bool italic = false;
+    bool underline = false;
+
+    const auto allStyles = static_cast<std::uint8_t>(static_cast<std::uint8_t>(TextStyleFlag::BOLD) |
+                                                     static_cast<std::uint8_t>(TextStyleFlag::ITALIC) |
+                                                     static_cast<std::uint8_t>(TextStyleFlag::UNDERLINE));
+    TextLayout::applyStyle(font, allStyles, bold, italic, underline);
+    EXPECT_TRUE(bold);
+    EXPECT_TRUE(italic);
+    EXPECT_TRUE(underline);
+
+    TextLayout::applyStyle(font, static_cast<std::uint8_t>(TextStyleFlag::RESET), bold, italic, underline);
+    EXPECT_FALSE(bold);
+    EXPECT_FALSE(italic);
+    EXPECT_FALSE(underline);
+
+    font.boldLoaded = false;
+    TextLayout::applyStyle(font, allStyles, bold, italic, underline);
+    EXPECT_FALSE(bold);
+    EXPECT_TRUE(italic);
+    EXPECT_TRUE(underline);
 }
 
 TEST_F(TextLayoutTest, MissingBoldFontUsesRegularWidths)
 {
     font.boldLoaded = false;
-    text.content = "\xFF\x02\x01"
-                   "ab";
+    text.content = makeTextInstruction(TextOpcode::STYLE_CHANGE, static_cast<std::uint8_t>(TextStyleFlag::BOLD)) + "ab";
     EXPECT_EQ(TextLayout::wordWidth(text, 0), 9);
 }
 
 TEST_F(TextLayoutTest, FormattingArgumentCanContainWhitespaceByte)
 {
-    text.content = "a\xFF\x01\x20"
-                   "b";
+    text.content = "a" + makeTextInstruction(TextOpcode::COLOR_CHANGE, static_cast<std::uint8_t>(' ')) + "b";
     EXPECT_EQ(TextLayout::wordWidth(text, 0), 9);
 }
 
 TEST_F(TextLayoutTest, IncompleteInstructionIsNotMeasuredAsGlyphs)
 {
-    text.content = "ab\xFF\x02";
+    text.content = "ab";
+    text.content.push_back(static_cast<char>(kTextInstructionMarker));
+    text.content.push_back(static_cast<char>(TextOpcode::STYLE_CHANGE));
     EXPECT_EQ(TextLayout::wordWidth(text, 0), 9);
 }
 

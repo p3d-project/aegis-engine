@@ -20,11 +20,6 @@ class UIDelayAnimation : public UIAnimation
         duration = ae::math::div(ae::q20_12_t{durationMs}, ae::q20_12_t{1000});
     }
 
-    void reset() override
-    {
-        UIAnimation::reset();
-    }
-
   protected:
     bool onUpdate(ae::q20_12_t dt) override
     {

@@ -50,14 +50,11 @@ table MovementConfig {
   character_translate:Point2D;
   character_facing_angle:int32 = 0;
   height:int32 = 0;
-  base_height:int32 = 0;
   world_offset_x:int32 = 0;
   world_offset_z:int32 = 0;
   tile_size:int32 = 4096;    // Q20.12 (1.0)
   map_width:int32 = 0;
   map_height:int32 = 0;
-  walk_anim_index:int32 = 0;
-  idle_anim_index:int32 = 0;
   stairs:[StairRegion];
   landings:[LandingRegion];
   collision_map_path:string;

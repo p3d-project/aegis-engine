@@ -1,15 +1,7 @@
 namespace Types;
 
-struct SpriteTransform {
-  angle:int32;
-  sx:int32;
-  sy:int32;
-}
-
 table SpriteConfig {
   asset_path:string;
-  sprite_type:int32 = 0;
-  sprite_variant:int32 = 0;
   x:int32 = 0;
   y:int32 = 0;
   priority:int32 = 1;
@@ -19,7 +11,6 @@ table SpriteConfig {
   hide:bool = false;
   size_double:bool = false;
   mosaic:bool = false;
-  transform:SpriteTransform;
   sprite_size:int32 = 49280; // SpriteSize_64x64
   color_format:int32 = 1;    // SpriteColorFormat_256Color
   palette_alpha:int32 = 15;

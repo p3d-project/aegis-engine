@@ -4,8 +4,8 @@ enum TextColor : uint8 {
   Transparent = 0,
   Black = 235,
   White = 236,
-  DualGreen = 237,
-  DualGreen2 = 238,
+  Accent1 = 237,
+  Accent2 = 238,
   DarkGreen = 239,
   DarkerGreen = 240,
   DarkestGreen = 241,
@@ -28,12 +28,8 @@ enum TextColor : uint8 {
 table TextConfig {
   font_name_path:string;
   font_size:int32 = 12;
-  font_palette_path:string;
   is_sub:bool = false;
   load_default_palette:bool = true;
-  letter_spacing:int32 = 1;
-  line_spacing:int32 = 2;
-  space_width:int32 = 2;
   bg_id:int32 = -1;   // 0..3 main BG handle, 4..7 sub BG handle
   ui_role:int32 = 0;  // 0 = None, 1 = Main, 2 = Sub, 3 = SubAlt
 }

@@ -85,7 +85,7 @@ void MovementComponent::update(ae::q20_12_t, uint32_t keysHeld, CameraSystem* ca
     if (deltaX != ae::q20_12_t{0} || deltaZ != ae::q20_12_t{0})
     {
         // set walking animation
-        if (enableCharacterAnim && (animationCtrl->getCurrentAnimIndex() != walkAnim))
+        if (enableCharacterAnim && walkAnim >= 0 && (animationCtrl->getCurrentAnimIndex() != walkAnim))
         {
             animationCtrl->set(walkAnim, true);
         }
@@ -101,7 +101,7 @@ void MovementComponent::update(ae::q20_12_t, uint32_t keysHeld, CameraSystem* ca
     else
     {
         // set idle animation
-        if (enableCharacterAnim && (animationCtrl->getCurrentAnimIndex() != idleAnim))
+        if (enableCharacterAnim && idleAnim >= 0 && (animationCtrl->getCurrentAnimIndex() != idleAnim))
         {
             animationCtrl->set(idleAnim, true);
         }
@@ -189,7 +189,7 @@ TileType MovementComponent::isTileAt(int tileX, int tileZ) const
     return (TileType)config.collisionMap[(tileZ * config.mapWidth) + tileX];
 }
 
-bool MovementComponent::isTileWalkable(ae::q20_12_t worldX, ae::q20_12_t worldZ)
+bool MovementComponent::isTileWalkable(ae::q20_12_t worldX, ae::q20_12_t worldZ) const
 {
     if (config.tileSize <= ae::q20_12_t{0})
     {

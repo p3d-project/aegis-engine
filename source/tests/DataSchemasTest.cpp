@@ -3,8 +3,66 @@
 #include "modelMeta_generated.h"
 #include "utils/FlatBufferLoader.hpp"
 
+#include <atomic>
+#include <chrono>
+#include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <gtest/gtest.h>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace
+{
+class ScopedTempFile
+{
+  public:
+    explicit ScopedTempFile(const std::string& prefix)
+    {
+        static std::atomic<std::uint64_t> counter{0};
+        const auto id = counter.fetch_add(1, std::memory_order_relaxed);
+        const auto stamp = static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+        const auto randVal = static_cast<std::uint64_t>(std::random_device{}());
+        const std::filesystem::path dir = std::filesystem::temp_directory_path();
+        path_ = (dir / (prefix + "_" + std::to_string(stamp) + "_" + std::to_string(randVal) + "_" +
+                        std::to_string(id) + ".bin"))
+                    .string();
+    }
+
+    ~ScopedTempFile()
+    {
+        if (!path_.empty())
+        {
+            std::error_code ec;
+            std::filesystem::remove(path_, ec);
+        }
+    }
+
+    ScopedTempFile(const ScopedTempFile&) = delete;
+    ScopedTempFile& operator=(const ScopedTempFile&) = delete;
+
+    bool writeBytes(const void* data, std::size_t size) const
+    {
+        std::FILE* f = std::fopen(path_.c_str(), "wb");
+        if (f == nullptr)
+        {
+            return false;
+        }
+        const bool ok = (size == 0) || (std::fwrite(data, 1u, size, f) == size);
+        std::fclose(f);
+        return ok;
+    }
+
+    const std::string& path() const
+    {
+        return path_;
+    }
+
+  private:
+    std::string path_;
+};
+} // namespace
 
 TEST(DataSchemasTest, ModelMetaKeyLookupRoundTrip)
 {
@@ -25,14 +83,11 @@ TEST(DataSchemasTest, ModelMetaKeyLookupRoundTrip)
                                        fbb.CreateVectorOfSortedTables(&clips));
     fbb.Finish(meta);
 
-    const char* tmpPath = "/tmp/aegis_test_model_meta.bin";
-    FILE* f = std::fopen(tmpPath, "wb");
-    ASSERT_NE(f, nullptr);
-    ASSERT_EQ(std::fwrite(fbb.GetBufferPointer(), 1, fbb.GetSize(), f), fbb.GetSize());
-    std::fclose(f);
+    ScopedTempFile tmpFile("aegis_test_model_meta");
+    ASSERT_TRUE(tmpFile.writeBytes(fbb.GetBufferPointer(), fbb.GetSize()));
 
     std::vector<std::uint8_t> buf;
-    const auto* loaded = aegis::io::loadFlatBuffer<Types::ModelMeta>(tmpPath, Types::VerifyModelMetaBuffer, buf);
+    const auto* loaded = aegis::io::loadFlatBuffer<Types::ModelMeta>(tmpFile.path(), Types::VerifyModelMetaBuffer, buf);
     ASSERT_NE(loaded, nullptr);
     EXPECT_STREQ(loaded->name()->c_str(), "makoto");
     ASSERT_EQ(loaded->textures()->size(), 2u);
@@ -46,8 +101,56 @@ TEST(DataSchemasTest, ModelMetaKeyLookupRoundTrip)
     ASSERT_NE(walkClip, nullptr);
     EXPECT_EQ(walkClip->index(), 2);
     EXPECT_EQ(loaded->clips()->LookupByKey("missing"), nullptr);
+}
 
-    std::remove(tmpPath);
+TEST(DataSchemasTest, LoadFlatBufferRejectsMissingEmptyTruncatedAndCorruptFiles)
+{
+    const std::vector<std::uint8_t> sentinel = {0xAA, 0xBB, 0xCC, 0xDD};
+
+    // Missing file
+    {
+        ScopedTempFile missingFile("aegis_test_missing_fb");
+        std::vector<std::uint8_t> buf = sentinel;
+        EXPECT_EQ(aegis::io::loadFlatBuffer<Types::ModelMeta>(missingFile.path(), Types::VerifyModelMetaBuffer, buf),
+                  nullptr);
+        EXPECT_EQ(buf, sentinel);
+    }
+
+    // 0-byte file
+    {
+        ScopedTempFile emptyFile("aegis_test_empty_fb");
+        ASSERT_TRUE(emptyFile.writeBytes(nullptr, 0));
+        std::vector<std::uint8_t> buf = sentinel;
+        EXPECT_EQ(aegis::io::loadFlatBuffer<Types::ModelMeta>(emptyFile.path(), Types::VerifyModelMetaBuffer, buf),
+                  nullptr);
+        EXPECT_EQ(buf, sentinel);
+    }
+
+    // Truncated valid FlatBuffer
+    {
+        flatbuffers::FlatBufferBuilder fbb;
+        auto meta = Types::CreateModelMeta(fbb, fbb.CreateString("makoto"), fbb.CreateString("makoto.bin"));
+        fbb.Finish(meta);
+        ASSERT_GT(fbb.GetSize(), 8u);
+
+        ScopedTempFile truncatedFile("aegis_test_truncated_fb");
+        ASSERT_TRUE(truncatedFile.writeBytes(fbb.GetBufferPointer(), fbb.GetSize() / 2));
+        std::vector<std::uint8_t> buf = sentinel;
+        EXPECT_EQ(aegis::io::loadFlatBuffer<Types::ModelMeta>(truncatedFile.path(), Types::VerifyModelMetaBuffer, buf),
+                  nullptr);
+        EXPECT_EQ(buf, sentinel);
+    }
+
+    // Corrupt bytes
+    {
+        ScopedTempFile corruptFile("aegis_test_corrupt_fb");
+        const std::uint8_t corruptBytes[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xDE, 0xAD, 0xBE, 0xEF, 0x12, 0x34};
+        ASSERT_TRUE(corruptFile.writeBytes(corruptBytes, sizeof(corruptBytes)));
+        std::vector<std::uint8_t> buf = sentinel;
+        EXPECT_EQ(aegis::io::loadFlatBuffer<Types::ModelMeta>(corruptFile.path(), Types::VerifyModelMetaBuffer, buf),
+                  nullptr);
+        EXPECT_EQ(buf, sentinel);
+    }
 }
 
 TEST(DataSchemasTest, DialogueGraphKeyLookupRoundTrip)

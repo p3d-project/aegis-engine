@@ -1,20 +1,10 @@
-include "types/geometryTypes.fbs";
-
 namespace Types;
-
-table ModelConfig {
-  mesh_file_path:string;
-  position:Vec3;
-  rotation:Vec3;
-  scale:int32 = 4096; // Q20.12 (1.0)
-}
 
 table AnimationConfig {
   model_file_path:string;
-  default_anim_index:int32 = 0;
-  loop:bool = true;
-  anim_speed_fp:int32 = 128; // 8.8 fixed point (128 = 0.5 frames/tick)
   meta_file_path:string;
   walk_clip_name:string;
   idle_clip_name:string;
+  walk_clip_index:int32 = -1;
+  idle_clip_index:int32 = -1;
 }

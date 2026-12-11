@@ -79,7 +79,7 @@ class TextSystem
      * @param appearingText The current apperance of the text
      * @return true if the current page is full and more text remains, false otherwise.
      */
-    bool appearTextPaused(Text* appearingText);
+    bool appearTextPaused(const Text* appearingText) const;
 
     /**
      * @brief Clear the text area and continue the paused text from the top of it.
@@ -92,7 +92,7 @@ class TextSystem
      * @param appearingText The current apperance of the text
      * @return true if the text has finished appearing, false otherwise.
      */
-    bool appearTextDone(Text* appearingText);
+    bool appearTextDone(const Text* appearingText) const;
 
     /**
      * @brief Draw a single glyph to the screen.
@@ -140,7 +140,7 @@ class TextSystem
     void drawNextFromText(Text* text);
 
     /**
-     * @brief Create a Text object and initialize its properties.
+     * @brief Initialize a stack-allocated Text state object.
      * @param text The text content for the Text object.
      * @param font Pointer to the font to use for rendering the text.
      * @param videoBuffer Pointer to the video buffer to draw to.
@@ -152,27 +152,27 @@ class TextSystem
      * @param spaceWidth Pixels of horizontal space a ' ' character takes up.
      * @param maxX Right edge (exclusive) used for word wrapping.
      * @param maxY Bottom edge used for pagination. 0 disables pagination.
-     * @return Owning pointer to the newly created Text object.
+     * @return Value-initialized Text object.
      */
-    std::unique_ptr<Text> createText(const std::string& text,
-                                     Font* font,
-                                     uint16_t* videoBuffer,
-                                     int startX,
-                                     int startY,
-                                     int color,
-                                     int letterSpacing,
-                                     int lineSpacing,
-                                     int spaceWidth,
-                                     int maxX = 256,
-                                     int maxY = 0);
+    static Text makeText(const std::string& text,
+                         Font* font,
+                         uint16_t* videoBuffer,
+                         int startX,
+                         int startY,
+                         int color,
+                         int letterSpacing,
+                         int lineSpacing,
+                         int spaceWidth,
+                         int maxX = 256,
+                         int maxY = 0);
 
     /**
-     * @brief Get the next character from a given Text object.
-     * @param text Pointer to the Text object to extract the next character from.
-     * @return The next character in the Text object's content, or a nullptr if there are no more characters.
+     * @brief Get the next byte from a given Text object.
+     * @param text Pointer to the Text object to extract the next byte from.
+     * @return The next byte in the Text object's content, or 0xFE if there are no more bytes.
      * @note This function automatically increments the cursor position in the Text object.
      */
-    char getNextChar(Text* text);
+    uint8_t getNextChar(Text* text);
 
     /**
      * @brief Draw a single pixel to the video buffer.
@@ -194,20 +194,4 @@ class TextSystem
      * It should be used to underline gaps in the text, that are not handled by the regular text rendering, i.e. the gaps between letters or spaces.
      */
     void underlineGap(int startX, int y, int width, uint16_t* videoBuffer, int color);
-
-    /**
-     * @brief Test function to draw the font bitmap to the screen.
-     * @param font Pointer to the font to test.
-     * @param videoBuffer Pointer to the video buffer to draw to.
-     * @note This function is intended for testing purposes.
-     */
-    void testBitmap(Font* font, uint16_t* videoBuffer);
-
-    /**
-     * @brief Test function to draw the currently loaded palette to the screen.
-     * @param videoBuffer Pointer to the video buffer to draw to.
-     * @note This function is intended for testing purposes.
-     */
-    void testPalette(uint16_t* videoBuffer);
-    // ---
 };

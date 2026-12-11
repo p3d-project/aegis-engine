@@ -130,7 +130,7 @@ if(AE_BUILD_NDS)
 
         nds_create_rom(aegis_engine
             NAME "Aegis Engine"
-            SUBTITLE1 "The P3D Project"
+            SUBTITLE1 "Aegis Engine"
             SUBTITLE2 "Nintendo DS"
             ARM7 "$ENV{BLOCKSDS}/sys/arm7/main_core/arm7_maxmod.elf"
             NITROFS "${FB_DATA_DIR}"

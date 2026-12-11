@@ -67,10 +67,6 @@ void populateScene(entt::registry& registry, Scenes::SceneDef* sceneDef)
     {
         registry.ctx().emplace<const Types::MusicConfig*>(music);
     }
-    if (const auto* uiScreens = sceneDef->ui_screens())
-    {
-        registry.ctx().emplace<const flatbuffers::Vector<flatbuffers::Offset<Types::UIScreenDef>>*>(uiScreens);
-    }
     if (const auto* video = sceneDef->video())
     {
         registry.ctx().emplace<const Scenes::VideoSceneDef*>(video);
@@ -115,10 +111,6 @@ void populateScene(entt::registry& registry, Scenes::SceneDef* sceneDef)
             {
                 registry.emplace<const Types::MovementConfig*>(entity, movement);
             }
-            if (const auto* model = sceneEntity->model())
-            {
-                registry.emplace<const Types::ModelConfig*>(entity, model);
-            }
             if (const auto* animation = sceneEntity->animation())
             {
                 registry.emplace<const Types::AnimationConfig*>(entity, animation);
@@ -134,10 +126,6 @@ void populateScene(entt::registry& registry, Scenes::SceneDef* sceneDef)
             if (const auto* music = sceneEntity->music())
             {
                 registry.emplace<const Types::MusicConfig*>(entity, music);
-            }
-            if (const auto* sfx = sceneEntity->sfx())
-            {
-                registry.emplace<const Types::SFXConfig*>(entity, sfx);
             }
         }
     }
@@ -192,7 +180,6 @@ void unloadScene(entt::registry& registry)
     registry.ctx().erase<const Types::EnvironmentConfig*>();
     registry.ctx().erase<const Types::CameraConfig*>();
     registry.ctx().erase<const Types::MusicConfig*>();
-    registry.ctx().erase<const flatbuffers::Vector<flatbuffers::Offset<Types::UIScreenDef>>*>();
     registry.ctx().erase<const Scenes::VideoSceneDef*>();
     registry.ctx().erase<SceneBuffer>();
     if (auto* flow = registry.ctx().find<SceneFlowState>())

@@ -37,4 +37,5 @@ table CameraConfig {
   angle_increment:int32 = 205;  // Q20.12 (~0.05)
   is_rotation_locked:bool = false;
   path:CameraPath;
+  target_y_offset:int32 = 0;    // Q20.12 vertical offset added to follow target Y
 }

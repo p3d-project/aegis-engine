@@ -18,17 +18,17 @@ namespace TextLayout
  * @brief Updates bold, italic, and underline flags from an embedded style instruction byte.
  *
  * @param font       Active font (checked for boldLoaded before enabling bold).
- * @param flags      Bitmask of TextInstruction style flags or TextInstruction::RESET.
+ * @param flags      Bitmask of TextStyleFlag values, TextStyleFlag::RESET, or kTextColorReset.
  * @param bold       Output bold state.
  * @param italic     Output italic state.
  * @param underline  Output underline state.
  */
-inline void applyStyle(Font& font, unsigned char flags, bool& bold, bool& italic, bool& underline)
+inline void applyStyle(Font& font, uint8_t flags, bool& bold, bool& italic, bool& underline)
 {
-    const bool isReset = (flags == static_cast<unsigned char>(TextInstruction::RESET));
-    bold = !isReset && ((flags & static_cast<unsigned char>(TextInstruction::STYLE_BOLD)) != 0) && font.boldLoaded;
-    italic = !isReset && ((flags & static_cast<unsigned char>(TextInstruction::STYLE_ITALIC)) != 0);
-    underline = !isReset && ((flags & static_cast<unsigned char>(TextInstruction::STYLE_UNDERLINE)) != 0);
+    const bool isReset = (flags == static_cast<uint8_t>(TextStyleFlag::RESET)) || (flags == kTextColorReset);
+    bold = !isReset && ((flags & static_cast<uint8_t>(TextStyleFlag::BOLD)) != 0) && font.boldLoaded;
+    italic = !isReset && ((flags & static_cast<uint8_t>(TextStyleFlag::ITALIC)) != 0);
+    underline = !isReset && ((flags & static_cast<uint8_t>(TextStyleFlag::UNDERLINE)) != 0);
 }
 
 /**
@@ -54,15 +54,15 @@ inline int wordWidth(const Text& text, std::size_t position)
         {
             break;
         }
-        if (c == TextInstructionMarker)
+        if (c == kTextInstructionMarker)
         {
             if (position + 1 >= text.content.size())
             {
                 break;
             }
-            const auto instruction = static_cast<unsigned char>(text.content[position++]);
-            const auto argument = static_cast<unsigned char>(text.content[position++]);
-            if (instruction == static_cast<unsigned char>(TextInstruction::STYLE_CHANGE))
+            const auto instruction = static_cast<uint8_t>(text.content[position++]);
+            const auto argument = static_cast<uint8_t>(text.content[position++]);
+            if (instruction == static_cast<uint8_t>(TextOpcode::STYLE_CHANGE))
             {
                 applyStyle(*text.font, argument, bold, italic, underline);
             }

@@ -106,8 +106,6 @@ UIWidget* buildWidgetRecursive(UIWidgetTree& tree, const Types::UIWidgetDef* def
         UIImage w{};
         w.assetPath = toView(img->asset_path());
         w.altAssetPath = toView(img->alt_asset_path());
-        w.width = img->width();
-        w.height = img->height();
         w.subScreen = img->sub_screen();
         w.bgLayer = img->bg_layer();
         w.copyToSpritePalette = img->copy_to_sprite_palette();
@@ -120,8 +118,6 @@ UIWidget* buildWidgetRecursive(UIWidgetTree& tree, const Types::UIWidgetDef* def
         UISprite w{};
         w.assetPath = toView(sp->asset_path());
         w.altPalettePath = toView(sp->alt_palette_path());
-        w.spriteType = sp->sprite_type();
-        w.spriteVariant = sp->sprite_variant();
         w.spriteSize = sp->sprite_size();
         w.spriteWidth = sp->sprite_width();
         w.spriteHeight = sp->sprite_height();
@@ -145,6 +141,8 @@ UIWidget* buildWidgetRecursive(UIWidgetTree& tree, const Types::UIWidgetDef* def
         w.paletteSlot = sg->palette_slot();
         w.subScreen = sg->sub_screen();
         w.maxSprites = sg->max_sprites();
+        w.focusShakePx = sg->focus_shake_px();
+        w.focusShakeMs = sg->focus_shake_ms();
         if (w.maxSprites > static_cast<int>(maxUISpriteGroupItems))
         {
             w.maxSprites = static_cast<int>(maxUISpriteGroupItems);
@@ -157,14 +155,9 @@ UIWidget* buildWidgetRecursive(UIWidgetTree& tree, const Types::UIWidgetDef* def
         const auto* tb = def->widget_as_UITextBoxDef();
         UITextBox w{};
         w.text = toView(tb->text());
-        w.fontName = toView(tb->font_name());
-        w.fontSize = tb->font_size();
         w.width = tb->width();
         w.height = tb->height();
         w.color = tb->color();
-        w.letterSpacing = tb->letter_spacing();
-        w.lineSpacing = tb->line_spacing();
-        w.spaceWidth = tb->space_width();
         w.typewriter = tb->typewriter();
         w.hyphenate = tb->hyphenate();
         w.subScreen = tb->sub_screen();
@@ -193,11 +186,18 @@ UIWidget* buildWidgetRecursive(UIWidgetTree& tree, const Types::UIWidgetDef* def
         w.slideDurationMs = lst->slide_duration_ms();
         w.headerText = toView(lst->header_text());
         w.blinkHeader = lst->blink_header();
+        w.headerX = lst->header_x();
+        w.headerY = lst->header_y();
+        w.headerColor = lst->header_color();
+        w.headerBlinkFrames = lst->header_blink_frames();
         w.moveSfxId = lst->move_sfx_id();
         w.selectSfxId = lst->select_sfx_id();
         w.cancelSfxId = lst->cancel_sfx_id();
         w.selectedPrefix = toView(lst->selected_prefix());
         w.unselectedPrefix = toView(lst->unselected_prefix());
+        w.alertX = lst->alert_x();
+        w.alertY = lst->alert_y();
+        w.alertColor = lst->alert_color();
         if (const auto* items = lst->items())
         {
             for (flatbuffers::uoffset_t i = 0; i < items->size() && !w.items.full(); ++i)
@@ -239,6 +239,41 @@ UIWidget* buildWidgetRecursive(UIWidgetTree& tree, const Types::UIWidgetDef* def
         w.touchSfxId = ne->touch_sfx_id();
         w.cursorColor = ne->cursor_color();
         w.textColor = ne->text_color();
+        w.promptColor = ne->prompt_color();
+        if (const auto* p1 = ne->prompt_line_1())
+        {
+            w.promptLine1.assign(p1->c_str(), std::min<std::size_t>(p1->size(), w.promptLine1.max_size()));
+        }
+        if (const auto* p2 = ne->prompt_line_2())
+        {
+            w.promptLine2.assign(p2->c_str(), std::min<std::size_t>(p2->size(), w.promptLine2.max_size()));
+        }
+        if (const auto* cl = ne->confirm_label())
+        {
+            w.confirmLabel.assign(cl->c_str(), std::min<std::size_t>(cl->size(), w.confirmLabel.max_size()));
+        }
+        w.promptX = ne->prompt_x();
+        w.promptY = ne->prompt_y();
+        w.promptClearW = ne->prompt_clear_w();
+        w.gridX = ne->grid_x();
+        w.gridCharStepX = ne->char_step_x();
+        w.gridRow1Y = ne->row1_y();
+        w.gridRow2Y = ne->row2_y();
+        w.gridClearW = ne->grid_clear_w();
+        w.gridClearH = ne->grid_clear_h();
+        w.cursorRow1Y = ne->cursor_row1_y();
+        w.cursorRow2Y = ne->cursor_row2_y();
+        w.cursorWidth = ne->cursor_width();
+        w.cursorClearW = ne->cursor_clear_w();
+        w.confirmX = ne->confirm_x();
+        w.confirmY = ne->confirm_y();
+        w.confirmClearW = ne->confirm_clear_w();
+        w.confirmClearH = ne->confirm_clear_h();
+        w.blinkPeriodFrames = ne->blink_period_frames();
+        w.boldChars = ne->bold_chars();
+#ifdef __NDS__
+        w.keyboard.configure(ne->keyboard_layout());
+#endif
         data = w;
         break;
     }
@@ -393,11 +428,11 @@ void releaseScreenHardware(UIContext& ctx, LoadedUIScreen& screen)
 {
     applyScreenHide(ctx, screen);
 
-#ifdef __NDS__
     for (auto& w : screen.tree.widgets_)
     {
         if (auto* sp = etl::get_if<UISprite>(&w.data()))
         {
+#ifdef __NDS__
             OamState* oam = sp->subScreen ? ctx.oamSubPtr : ctx.oamMainPtr;
             if (oam && sp->gfx != nullptr)
             {
@@ -417,6 +452,7 @@ void releaseScreenHardware(UIContext& ctx, LoadedUIScreen& screen)
                     sp->altPalAsset = {};
                 }
             }
+#endif
             if (sp->oamIndex >= 0)
             {
                 ctx.releaseOamSlots(sp->subScreen, sp->oamIndex, 1);
@@ -426,6 +462,7 @@ void releaseScreenHardware(UIContext& ctx, LoadedUIScreen& screen)
         }
         else if (auto* sg = etl::get_if<UISpriteGroup>(&w.data()))
         {
+#ifdef __NDS__
             OamState* oam = sg->subScreen ? ctx.oamSubPtr : ctx.oamMainPtr;
             if (oam)
             {
@@ -438,6 +475,7 @@ void releaseScreenHardware(UIContext& ctx, LoadedUIScreen& screen)
                     }
                 }
             }
+#endif
             if (sg->startOamIndex >= 0)
             {
                 ctx.releaseOamSlots(sg->subScreen, sg->startOamIndex, sg->maxSprites);
@@ -446,9 +484,6 @@ void releaseScreenHardware(UIContext& ctx, LoadedUIScreen& screen)
             sg->startOamIndex = -1;
         }
     }
-#else
-    (void)ctx;
-#endif
 }
 
 void populateScreenMeta(LoadedUIScreen& screen, const Types::UIScreenDef* def)
@@ -465,6 +500,37 @@ void populateScreenMeta(LoadedUIScreen& screen, const Types::UIScreenDef* def)
             }
         }
     }
+}
+
+LoadedUIScreen* prepareScreenSlot(UIContext& ctx, const std::string& screenName)
+{
+    const etl::string_view nameView(screenName.data(), screenName.size());
+    if (LoadedUIScreen* existing = findScreen(ctx, nameView))
+    {
+        releaseScreenHardware(ctx, *existing);
+    }
+    return acquireScreenSlot(ctx, nameView);
+}
+
+bool buildScreenFromDef(LoadedUIScreen& screen, const Types::UIScreenDef* def)
+{
+    screen.tree.widgets_.clear();
+    populateScreenMeta(screen, def);
+    screen.tree.root_ = buildWidgetRecursive(screen.tree, def->root());
+    screen.visible = false;
+    screen.active = false;
+    return screen.tree.root_ != nullptr;
+}
+
+void clearScreenSlot(UIContext& ctx, LoadedUIScreen& screen)
+{
+    releaseScreenHardware(ctx, screen);
+    screen.tree.widgets_.clear();
+    screen.tree.root_ = nullptr;
+    screen.buffer.clear();
+    screen.affineTransforms.clear();
+    screen.name.clear();
+    screen.inUse = false;
 }
 } // namespace
 
@@ -539,24 +605,14 @@ bool loadUIScreenFromDef(entt::registry& registry, const std::string& screenName
     }
 
     auto& ctx = getOrCreateUIContext(registry);
-    const etl::string_view nameView(screenName.data(), screenName.size());
-    if (LoadedUIScreen* existing = findScreen(ctx, nameView))
-    {
-        releaseScreenHardware(ctx, *existing);
-    }
-
-    LoadedUIScreen* screen = acquireScreenSlot(ctx, nameView);
+    LoadedUIScreen* screen = prepareScreenSlot(ctx, screenName);
     if (!screen)
     {
         return false;
     }
 
-    screen->tree.widgets_.clear();
-    populateScreenMeta(*screen, def);
-    screen->tree.root_ = buildWidgetRecursive(screen->tree, def->root());
-    screen->visible = false;
-    screen->active = false;
-    return screen->tree.root_ != nullptr;
+    screen->buffer.clear();
+    return buildScreenFromDef(*screen, def);
 }
 
 bool loadUIScreen(entt::registry& registry, const std::string& screenName, const std::string& binPath)
@@ -569,13 +625,7 @@ bool loadUIScreen(entt::registry& registry, const std::string& screenName, const
     }
 
     auto& ctx = getOrCreateUIContext(registry);
-    const etl::string_view nameView(screenName.data(), screenName.size());
-    if (LoadedUIScreen* existing = findScreen(ctx, nameView))
-    {
-        releaseScreenHardware(ctx, *existing);
-    }
-
-    LoadedUIScreen* screen = acquireScreenSlot(ctx, nameView);
+    LoadedUIScreen* screen = prepareScreenSlot(ctx, screenName);
     if (!screen)
     {
         return false;
@@ -583,12 +633,7 @@ bool loadUIScreen(entt::registry& registry, const std::string& screenName, const
 
     screen->buffer = std::move(buf);
     const auto* stableDef = Types::GetUIScreenDef(screen->buffer.data());
-    screen->tree.widgets_.clear();
-    populateScreenMeta(*screen, stableDef);
-    screen->tree.root_ = buildWidgetRecursive(screen->tree, stableDef->root());
-    screen->visible = false;
-    screen->active = false;
-    return screen->tree.root_ != nullptr;
+    return buildScreenFromDef(*screen, stableDef);
 }
 
 void unloadUIScreen(entt::registry& registry, const std::string& screenName)
@@ -597,13 +642,7 @@ void unloadUIScreen(entt::registry& registry, const std::string& screenName)
     {
         if (LoadedUIScreen* screen = findScreen(*ctx, etl::string_view(screenName.data(), screenName.size())))
         {
-            releaseScreenHardware(*ctx, *screen);
-            screen->tree.widgets_.clear();
-            screen->tree.root_ = nullptr;
-            screen->buffer.clear();
-            screen->affineTransforms.clear();
-            screen->name.clear();
-            screen->inUse = false;
+            clearScreenSlot(*ctx, *screen);
         }
     }
 }
@@ -616,13 +655,7 @@ void unloadAllUIScreens(entt::registry& registry)
         {
             if (screen.inUse)
             {
-                releaseScreenHardware(*ctx, screen);
-                screen.tree.widgets_.clear();
-                screen.tree.root_ = nullptr;
-                screen.buffer.clear();
-                screen.affineTransforms.clear();
-                screen.name.clear();
-                screen.inUse = false;
+                clearScreenSlot(*ctx, screen);
             }
         }
         ctx->pendingShow.clear();
@@ -775,13 +808,18 @@ void setUISpriteGroupItems(entt::registry& registry,
     sg->dirty = true;
     sg->clearRequested = false;
 
-    if (animateFocus)
+    if (animateFocus && sg->focusShakePx != 0 && sg->focusShakeMs > 0)
     {
+        const int px = sg->focusShakePx;
+        const int totalMs = sg->focusShakeMs;
+        const int d1 = (totalMs * 5) / 21;
+        const int d2 = (totalMs * 9) / 21;
+        const int d3 = totalMs - d1 - d2;
         sg->offsetX = 0;
         auto seq = tree->animator_.sequence();
-        seq.append(tree->animator_.animate(sg->offsetX).from(0).to(-3).duration(50).ease(UIEase::OUT_QUAD));
-        seq.append(tree->animator_.animate(sg->offsetX).from(-3).to(3).duration(90).ease(UIEase::IN_OUT_QUAD));
-        seq.append(tree->animator_.animate(sg->offsetX).from(3).to(0).duration(70).ease(UIEase::OUT_QUAD));
+        seq.append(tree->animator_.animate(sg->offsetX).from(0).to(-px).duration(d1).ease(UIEase::OUT_QUAD));
+        seq.append(tree->animator_.animate(sg->offsetX).from(-px).to(px).duration(d2).ease(UIEase::IN_OUT_QUAD));
+        seq.append(tree->animator_.animate(sg->offsetX).from(px).to(0).duration(d3).ease(UIEase::OUT_QUAD));
         seq.start();
     }
 }

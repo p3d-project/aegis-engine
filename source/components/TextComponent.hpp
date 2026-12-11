@@ -120,7 +120,7 @@ class TextComponent
     /**
      * @brief Returns the Glyph struct for a given character. Useful for when drawing single characters from outside the text component.
      */
-    Glyph* getGlyph(const char& c, bool bold = false);
+    const Glyph* getGlyph(char c, bool bold = false) const;
 
     /**
       * @brief A wrapper for clearArea in TextSystem. Clear a rectangular area of the text video buffer.
@@ -133,7 +133,7 @@ class TextComponent
     void clearArea(int x, int y, int width, int height);
 
     /**
-     * @brief A wrapper for clearScreen in TextManager. Clear the text layer by filling the video buffer with black.
+     * @brief A wrapper for aegis::text::clearScreen. Clear the text layer by filling the video buffer with black.
      * @see clearScreen
      */
     void clearScreen();
@@ -181,7 +181,7 @@ class TextComponent
     void setSpaceWidth(int value);
 
   private:
-    mutable TextSystem ts;
+    TextSystem ts;
 
     std::unique_ptr<Text> appearingText;
     std::unique_ptr<Font> font;

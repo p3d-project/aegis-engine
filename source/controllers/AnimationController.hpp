@@ -112,6 +112,7 @@ class AnimationController
     ~AnimationController();
     static AnimationController* instance;
 
+    void releaseModelDisplayLists();
     void renderNode(int nodeId);
     Keyframe getInterpolatedFrame(const AnimTrack& track, int timeFP, int nodeId);
     static int textureSizeToEnum(int px);

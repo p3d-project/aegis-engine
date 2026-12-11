@@ -107,5 +107,5 @@ class MovementComponent
      *
      * @return true if there is collision at the given position in 3D space, otherwise false
      */
-    bool isTileWalkable(ae::q20_12_t worldX, ae::q20_12_t worldZ);
+    bool isTileWalkable(ae::q20_12_t worldX, ae::q20_12_t worldZ) const;
 };

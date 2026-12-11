@@ -13,7 +13,6 @@ namespace aegis::render
 {
 namespace
 {
-constexpr int32_t ONE_Q12 = 1 << 12;
 constexpr ae::q20_12_t DEGREE_MODIFIER = ae::q20_12_t::from_raw_value(372827); // (1 << 15) / 360
 int activeTexture = -1;
 } // namespace
@@ -142,67 +141,6 @@ bool uploadTexture(
         return false;
     }
     return true;
-}
-
-void renderModelComponent(MDL3Model& model)
-{
-    for (const Node& node : model.nodes)
-    {
-        for (const SubList_N& sl : node.subLists)
-        {
-            // Guard against texture ID's that are out of bounds or corrupted. Use no texture in that case.
-            const int textureID = sl.texSlot >= 0 && static_cast<size_t>(sl.texSlot) < model.textures.size()
-                                      ? model.textures[sl.texSlot].textureID
-                                      : -1;
-            renderDisplayList(sl.displayList.get(), textureID);
-        }
-    }
-}
-
-void renderModelComponent(MDL3Model& model,
-                          ae::q20_12_t posX,
-                          ae::q20_12_t posY,
-                          ae::q20_12_t posZ,
-                          uint32_t rotX,
-                          uint32_t rotY,
-                          uint32_t rotZ,
-                          ae::q20_12_t scale)
-{
-    glPushMatrix();
-    if (posX.raw_value() || posY.raw_value() || posZ.raw_value())
-    {
-        glTranslatef32(posX.raw_value(), posY.raw_value(), posZ.raw_value());
-    }
-    if (rotX)
-    {
-        glRotatef32(rotX, 1, 0, 0);
-    }
-    if (rotY)
-    {
-        glRotatef32(rotY, 0, 1, 0);
-    }
-    if (rotZ)
-    {
-        glRotatef32(rotZ, 0, 0, 1);
-    }
-    if (scale.raw_value() != ONE_Q12)
-    {
-        glScalef32(scale.raw_value(), scale.raw_value(), scale.raw_value());
-    }
-
-    for (const Node& node : model.nodes)
-    {
-        for (const SubList_N& sl : node.subLists)
-        {
-            // Guard against texture ID's that are out of bounds or corrupted. Use no texture in that case.
-            const int textureID = sl.texSlot >= 0 && static_cast<size_t>(sl.texSlot) < model.textures.size()
-                                      ? model.textures[sl.texSlot].textureID
-                                      : -1;
-            renderDisplayList(sl.displayList.get(), textureID);
-        }
-    }
-
-    glPopMatrix(1);
 }
 
 void renderTexturedBillboard(

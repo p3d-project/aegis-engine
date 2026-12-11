@@ -18,8 +18,8 @@ enum class TextColor : uint8_t
     TRANSPARENT = 0, ///< 8bpp uses palette index 0 as transparent.
     BLACK = 235,
     WHITE = 236,
-    DUAL_GREEN = 237,
-    DUAL_GREEN_2 = 238,
+    ACCENT_1 = 237,
+    ACCENT_2 = 238,
     DARK_GREEN = 239,
     DARKER_GREEN = 240,
     DARKEST_GREEN = 241,
@@ -39,20 +39,31 @@ enum class TextColor : uint8_t
     GRAY = 255
 };
 
+/// Byte marker introducing an inline text formatting instruction.
+inline constexpr uint8_t kTextInstructionMarker = 0xFF;
+
 /**
- * @brief Human readable enum for text formatting instructions.
+ * @brief Opcodes for inline text formatting instructions following kTextInstructionMarker.
  */
-enum class TextInstruction : uint8_t
+enum class TextOpcode : uint8_t
 {
     COLOR_CHANGE = 0x01,
-    STYLE_CHANGE = 0x02,
-    STYLE_BOLD = 0x01,
-    STYLE_ITALIC = 0x02,
-    STYLE_UNDERLINE = 0x04,
-    RESET = 0xFF
+    STYLE_CHANGE = 0x02
 };
 
-inline constexpr unsigned char TextInstructionMarker = 0xFF;
+/**
+ * @brief Bitmask flags for inline text style changes (TextOpcode::STYLE_CHANGE).
+ */
+enum class TextStyleFlag : uint8_t
+{
+    RESET = 0x00,
+    BOLD = 0x01,
+    ITALIC = 0x02,
+    UNDERLINE = 0x04
+};
+
+/// Sentinel argument for TextOpcode::COLOR_CHANGE that resets active color to baseColor.
+inline constexpr uint8_t kTextColorReset = 0xFF;
 
 /**
  * @brief Stores data for a single glyph (character) in a font.
@@ -140,16 +151,9 @@ struct TextConfig
     std::string* fontNamePath = nullptr;
     int fontSize = 0;
 
-    /// for loadFontBitmap
-    std::string* fontBitmapPath = nullptr;
-
     /// for loadPalette
     std::string* fontPalettePath = nullptr;
     bool isSub = false;
-
-    /// for loadFontMetadata
-    std::string* fontMetadataPath = nullptr;
-    bool isBoldBitmap = false;
 
     TextConfig() = default;
 

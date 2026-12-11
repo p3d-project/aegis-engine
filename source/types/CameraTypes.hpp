@@ -81,5 +81,6 @@ struct CameraConfig
     ae::q20_12_t lookAhead =
         ae::q20_12_t::from_raw_value(2048); ///< Distance ahead of the character for the look-at point (0.5).
     ae::q20_12_t angleIncrement = ae::q20_12_t::from_raw_value(205); ///< Radians rotated per frame on L/R input (0.05).
+    ae::q20_12_t targetYOffset{0};                                   ///< Vertical offset added to follow target Y.
     bool isRotationLocked = false;                                   ///< Disable camera angle rotation on L/R input.
 };

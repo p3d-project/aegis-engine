@@ -1,4 +1,0 @@
-namespace Tags;
-
-table SceneEntityTag {
-}

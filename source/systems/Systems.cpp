@@ -122,7 +122,7 @@ struct SceneRuntimeContext
     std::string promptWidget;
     std::string activePromptText;
     std::string savedDefaultLabelText;
-    int savedDefaultLabelColor = 236;
+    int savedDefaultLabelColor = static_cast<int>(TextColor::WHITE);
     bool savedDefaultLabelBold = false;
 };
 
@@ -159,6 +159,45 @@ CameraSystem& getOrCreateCamera(entt::registry& registry)
 {
     return registry.ctx().contains<CameraSystem>() ? registry.ctx().get<CameraSystem>()
                                                    : registry.ctx().emplace<CameraSystem>();
+}
+
+uint16_t packBlendAlpha(int eva)
+{
+    return static_cast<uint16_t>((eva & 31) | (((16 - eva) & 31) << 8));
+}
+
+void writeBlendControl(bool subScreen, uint16_t bldcnt)
+{
+    if (bldcnt != 0)
+    {
+        if (subScreen)
+        {
+            REG_BLDCNT_SUB = bldcnt;
+        }
+        else
+        {
+            REG_BLDCNT = bldcnt;
+        }
+    }
+}
+
+void writeBlendAlpha(bool subScreen, int eva)
+{
+    const uint16_t alpha = packBlendAlpha(eva);
+    if (subScreen)
+    {
+        REG_BLDALPHA_SUB = alpha;
+    }
+    else
+    {
+        REG_BLDALPHA = alpha;
+    }
+}
+
+void applyBlendState(bool subScreen, uint16_t bldcnt, int eva)
+{
+    writeBlendControl(subScreen, bldcnt);
+    writeBlendAlpha(subScreen, eva);
 }
 
 void resetHardwareRegistersAndVram(SceneRuntimeContext& rt)
@@ -497,13 +536,12 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
         rt.effectStates.resize(count);
     }
 
-    rt.graphics.init();
     setBrightness(3, -16);
 
     // 1. Hardware display, VRAM, BGs, and OAM
     applySceneGraphicsData(sceneDef->graphics_data(), rt);
 
-    // 2. Bind UIContext handles (sub BGs ordered 0, 2, 1 matching EnvironmentView LRU slots)
+    // 2. Bind UIContext handles (sub BGs ordered 0, 2, 1 for UI sub-screen BG slots)
     auto& uiCtx = getOrCreateUIContext(registry);
     uiCtx.bgMain = {rt.bgHandles[0], rt.bgHandles[1]};
     uiCtx.bgSub = {rt.bgHandles[4], (rt.bgHandles[6] >= 0) ? rt.bgHandles[6] : rt.bgHandles[5], rt.bgHandles[5]};
@@ -596,6 +634,7 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
         camCfg.height = ae::q20_12_t::from_raw_value(cam->height());
         camCfg.lookAhead = ae::q20_12_t::from_raw_value(cam->look_ahead());
         camCfg.angleIncrement = ae::q20_12_t::from_raw_value(cam->angle_increment());
+        camCfg.targetYOffset = ae::q20_12_t::from_raw_value(cam->target_y_offset());
         camCfg.isRotationLocked = cam->is_rotation_locked();
         getOrCreateCamera(registry).configure(camCfg);
     }
@@ -606,6 +645,11 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
     {
         if (!textCfg || textCfg->bg_id() < 0 || textCfg->bg_id() >= 8)
         {
+            continue;
+        }
+        if (!textCfg->font_name_path() || textCfg->font_name_path()->size() == 0)
+        {
+            logMessage(LogSeverity::WARNING, "sceneSystem: TextConfig missing font_name_path; skipping entity");
             continue;
         }
         const int handle = rt.bgHandles[textCfg->bg_id()];
@@ -622,7 +666,7 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
 
         auto& tc = registry.emplace<TextComponent>(entity);
         tc.init();
-        std::string fontName = textCfg->font_name_path() ? textCfg->font_name_path()->str() : "cosmetica";
+        std::string fontName = textCfg->font_name_path()->str();
         tc.configureText(TextConfig(videoBuf, &fontName, static_cast<int>(textCfg->font_size())),
                          textCfg->load_default_palette());
 
@@ -799,10 +843,11 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
         const std::string modelDir =
             (slash != std::string::npos) ? (basePath + modelRel.substr(0, slash + 1)) : basePath;
 
+        std::vector<uint8_t> metaBuf;
+        const Types::ModelMeta* meta = nullptr;
         if (animCfg->meta_file_path() && animCfg->meta_file_path()->size() > 0)
         {
-            std::vector<uint8_t> metaBuf;
-            const auto* meta = aegis::io::loadFlatBuffer<Types::ModelMeta>(
+            meta = aegis::io::loadFlatBuffer<Types::ModelMeta>(
                 basePath + animCfg->meta_file_path()->str(), Types::VerifyModelMetaBuffer, metaBuf);
             if (meta && meta->textures())
             {
@@ -825,20 +870,30 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
                 {
                     rt.graphics.unloadGraphic(assets[i]);
                 }
+            }
+        }
 
-                if (auto* movement = registry.try_get<MovementComponent>(entity))
+        if (auto* movement = registry.try_get<MovementComponent>(entity))
+        {
+            int walkIdx = animCfg->walk_clip_index();
+            if (meta && animCfg->walk_clip_name() && animCfg->walk_clip_name()->size() > 0)
+            {
+                const int resolved = AnimationController::getClipIndex(meta, animCfg->walk_clip_name()->c_str());
+                if (resolved >= 0)
                 {
-                    const int walkIdx =
-                        animCfg->walk_clip_name()
-                            ? AnimationController::getClipIndex(meta, animCfg->walk_clip_name()->c_str())
-                            : 3;
-                    const int idleIdx =
-                        animCfg->idle_clip_name()
-                            ? AnimationController::getClipIndex(meta, animCfg->idle_clip_name()->c_str())
-                            : 0;
-                    movement->setAnimationIndices(walkIdx >= 0 ? walkIdx : 3, idleIdx >= 0 ? idleIdx : 0);
+                    walkIdx = resolved;
                 }
             }
+            int idleIdx = animCfg->idle_clip_index();
+            if (meta && animCfg->idle_clip_name() && animCfg->idle_clip_name()->size() > 0)
+            {
+                const int resolved = AnimationController::getClipIndex(meta, animCfg->idle_clip_name()->c_str());
+                if (resolved >= 0)
+                {
+                    idleIdx = resolved;
+                }
+            }
+            movement->setAnimationIndices(walkIdx, idleIdx);
         }
     }
 
@@ -1006,6 +1061,7 @@ void stepTimeline(entt::registry& registry,
 
     case Scenes::TimelineStepKind_BlendFade:
     {
+        const uint16_t subBldcnt = static_cast<uint16_t>(step->sub_bldcnt());
         if (!rt.stepStarted)
         {
             rt.stepStarted = true;
@@ -1016,33 +1072,15 @@ void stepTimeline(entt::registry& registry,
                 {
                     revealSpriteInOam(sp);
                 }
-                // Match IntroView: simultaneously fade in sub attribution layer
-                REG_BLDCNT_SUB = BLEND_ALPHA | BLEND_SRC_BG0 | BLEND_DST_BG1 | BLEND_DST_BACKDROP;
-                REG_BLDALPHA_SUB = 0 | (16 << 8);
             }
             if (step->show_bg() && step->bg_id() >= 0 && step->bg_id() < 8 && rt.bgHandles[step->bg_id()] >= 0)
             {
                 aegis::render::showBg(rt.bgHandles[step->bg_id()]);
             }
-            if (step->bldcnt() != 0)
+            applyBlendState(step->sub_screen(), static_cast<uint16_t>(step->bldcnt()), rt.stepValue);
+            if (subBldcnt != 0)
             {
-                if (step->sub_screen())
-                {
-                    REG_BLDCNT_SUB = static_cast<uint16_t>(step->bldcnt());
-                }
-                else
-                {
-                    REG_BLDCNT = static_cast<uint16_t>(step->bldcnt());
-                }
-            }
-            const uint16_t initAlpha = static_cast<uint16_t>((rt.stepValue & 31) | (((16 - rt.stepValue) & 31) << 8));
-            if (step->sub_screen())
-            {
-                REG_BLDALPHA_SUB = initAlpha;
-            }
-            else
-            {
-                REG_BLDALPHA = initAlpha;
+                applyBlendState(true, subBldcnt, rt.stepValue);
             }
 
             if (step->duration_raw() > 0)
@@ -1056,15 +1094,10 @@ void stepTimeline(entt::registry& registry,
             if (rt.stepTimer.isFinished())
             {
                 rt.stepValue = step->end_value();
-                const uint16_t endAlpha =
-                    static_cast<uint16_t>((rt.stepValue & 31) | (((16 - rt.stepValue) & 31) << 8));
-                if (step->sub_screen())
+                writeBlendAlpha(step->sub_screen(), rt.stepValue);
+                if (subBldcnt != 0)
                 {
-                    REG_BLDALPHA_SUB = endAlpha;
-                }
-                else
-                {
-                    REG_BLDALPHA = endAlpha;
+                    writeBlendAlpha(true, rt.stepValue);
                 }
                 if (step->also_fade_sub_brightness())
                 {
@@ -1085,14 +1118,10 @@ void stepTimeline(entt::registry& registry,
             {
                 const int span = step->end_value() - step->start_value();
                 const int val = step->start_value() + ((rt.stepTimer.getProgress().raw_value() * span) >> 12);
-                const uint16_t alpha = static_cast<uint16_t>((val & 31) | (((16 - val) & 31) << 8));
-                if (step->sub_screen())
+                writeBlendAlpha(step->sub_screen(), val);
+                if (subBldcnt != 0)
                 {
-                    REG_BLDALPHA_SUB = alpha;
-                }
-                else
-                {
-                    REG_BLDALPHA = alpha;
+                    writeBlendAlpha(true, val);
                 }
                 if (step->also_fade_sub_brightness())
                 {
@@ -1114,18 +1143,10 @@ void stepTimeline(entt::registry& registry,
                     --rt.stepValue;
                 }
 
-                const uint16_t alpha = static_cast<uint16_t>((rt.stepValue & 31) | (((16 - rt.stepValue) & 31) << 8));
-                if (step->sub_screen())
+                writeBlendAlpha(step->sub_screen(), rt.stepValue);
+                if (subBldcnt != 0)
                 {
-                    REG_BLDALPHA_SUB = alpha;
-                }
-                else
-                {
-                    REG_BLDALPHA = alpha;
-                    if (step->reveal_sprites())
-                    {
-                        REG_BLDALPHA_SUB = alpha;
-                    }
+                    writeBlendAlpha(true, rt.stepValue);
                 }
             }
             if (rt.stepValue == step->end_value())
@@ -1222,9 +1243,9 @@ void stepTimeline(entt::registry& registry,
                 std::string content;
                 if (step->text_bold())
                 {
-                    content.push_back(static_cast<char>(0xFF));
-                    content.push_back(static_cast<char>(0x02));
-                    content.push_back(static_cast<char>(0x01));
+                    content.push_back(static_cast<char>(kTextInstructionMarker));
+                    content.push_back(static_cast<char>(TextOpcode::STYLE_CHANGE));
+                    content.push_back(static_cast<char>(TextStyleFlag::BOLD));
                 }
                 content.append(step->text()->str());
                 tc->drawText(content, step->text_x(), step->text_y(), static_cast<TextColor>(step->text_color()));
@@ -1278,27 +1299,7 @@ void updateSceneEffects(SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDe
                 st.currentAlpha = fx->min_eva();
                 st.alphaDirection = 1;
                 st.tickCounter = 0;
-                if (fx->bldcnt() != 0)
-                {
-                    if (fx->sub_screen())
-                    {
-                        REG_BLDCNT_SUB = static_cast<uint16_t>(fx->bldcnt());
-                    }
-                    else
-                    {
-                        REG_BLDCNT = static_cast<uint16_t>(fx->bldcnt());
-                    }
-                }
-                const uint16_t alpha =
-                    static_cast<uint16_t>((st.currentAlpha & 31) | (((16 - st.currentAlpha) & 31) << 8));
-                if (fx->sub_screen())
-                {
-                    REG_BLDALPHA_SUB = alpha;
-                }
-                else
-                {
-                    REG_BLDALPHA = alpha;
-                }
+                applyBlendState(fx->sub_screen(), static_cast<uint16_t>(fx->bldcnt()), st.currentAlpha);
             }
 
             ++st.tickCounter;
@@ -1317,27 +1318,7 @@ void updateSceneEffects(SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDe
                     st.alphaDirection = 1;
                 }
 
-                if (fx->bldcnt() != 0)
-                {
-                    if (fx->sub_screen())
-                    {
-                        REG_BLDCNT_SUB = static_cast<uint16_t>(fx->bldcnt());
-                    }
-                    else
-                    {
-                        REG_BLDCNT = static_cast<uint16_t>(fx->bldcnt());
-                    }
-                }
-                const uint16_t alpha =
-                    static_cast<uint16_t>((st.currentAlpha & 31) | (((16 - st.currentAlpha) & 31) << 8));
-                if (fx->sub_screen())
-                {
-                    REG_BLDALPHA_SUB = alpha;
-                }
-                else
-                {
-                    REG_BLDALPHA = alpha;
-                }
+                applyBlendState(fx->sub_screen(), static_cast<uint16_t>(fx->bldcnt()), st.currentAlpha);
             }
             break;
         }
@@ -1350,24 +1331,7 @@ void updateSceneEffects(SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDe
                 st.currentAlpha = fx->min_eva();
                 if (fx->bldcnt() != 0)
                 {
-                    if (fx->sub_screen())
-                    {
-                        REG_BLDCNT_SUB = static_cast<uint16_t>(fx->bldcnt());
-                    }
-                    else
-                    {
-                        REG_BLDCNT = static_cast<uint16_t>(fx->bldcnt());
-                    }
-                    const uint16_t alpha =
-                        static_cast<uint16_t>((st.currentAlpha & 31) | (((16 - st.currentAlpha) & 31) << 8));
-                    if (fx->sub_screen())
-                    {
-                        REG_BLDALPHA_SUB = alpha;
-                    }
-                    else
-                    {
-                        REG_BLDALPHA = alpha;
-                    }
+                    applyBlendState(fx->sub_screen(), static_cast<uint16_t>(fx->bldcnt()), st.currentAlpha);
                 }
                 if (fx->show_bg() && fx->bg_id() >= 0 && fx->bg_id() < 8 && rt.bgHandles[fx->bg_id()] >= 0)
                 {
@@ -1381,16 +1345,7 @@ void updateSceneEffects(SceneRuntimeContext& rt, const Scenes::SceneDef* sceneDe
                 if (fx->bldcnt() != 0 && st.currentAlpha < fx->max_eva())
                 {
                     ++st.currentAlpha;
-                    const uint16_t alpha =
-                        static_cast<uint16_t>((st.currentAlpha & 31) | (((16 - st.currentAlpha) & 31) << 8));
-                    if (fx->sub_screen())
-                    {
-                        REG_BLDALPHA_SUB = alpha;
-                    }
-                    else
-                    {
-                        REG_BLDALPHA = alpha;
-                    }
+                    writeBlendAlpha(fx->sub_screen(), st.currentAlpha);
                 }
 
                 st.waveAngle += static_cast<uint16_t>(fx->wave_step());

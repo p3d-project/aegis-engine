@@ -26,10 +26,10 @@ class UIAnimation
   public:
     virtual ~UIAnimation() = default;
 
-    UIAnimation(const UIAnimation&) = delete;
-    UIAnimation& operator=(const UIAnimation&) = delete;
-    UIAnimation(UIAnimation&&) = delete;
-    UIAnimation& operator=(UIAnimation&&) = delete;
+    UIAnimation(const UIAnimation&) = default;
+    UIAnimation& operator=(const UIAnimation&) = default;
+    UIAnimation(UIAnimation&&) noexcept = default;
+    UIAnimation& operator=(UIAnimation&&) noexcept = default;
 
     /**
      * @brief Advances the animation by @p dt seconds (Q20.12).

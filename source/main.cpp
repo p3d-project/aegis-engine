@@ -26,7 +26,7 @@ int main()
 
     if (nitroReady)
     {
-        loadScene(registry, scenesPath);
+        requestSceneTransition(registry, scenesPath);
     }
 
     while (true)

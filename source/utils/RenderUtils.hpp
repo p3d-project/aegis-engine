@@ -6,9 +6,9 @@
 
 #pragma once
 #include "types/EnvironmentTypes.hpp"
-#include "types/ModelTypes.hpp"
 #include "types/RenderTypes.hpp"
 #include "utils/MathUtils.hpp"
+#include <nds.h>
 
 namespace aegis::render
 {
@@ -51,37 +51,6 @@ bool uploadTexture(int& textureID,
                    const int sizeY,
                    int param,
                    const void* bitmap);
-
-/**
-     * @brief Renders a MDL3 model.
-     *
-     * @param model The 3D model to render.
-     *
-     * @note This function will render the model at the origin (0, 0, 0) with no rotation or scaling applied.
-     * It is intended for environment models. There is a separate function for rendering with transformations.
-     */
-void renderModelComponent(MDL3Model& model);
-
-/**
-     * @brief Renders a MDL3 model.
-     *
-     * @param model The 3D model to render.
-     * @param posX The X position of the model.
-     * @param posY The Y position of the model.
-     * @param posZ The Z position of the model.
-     * @param rotX The X rotation of the model.
-     * @param rotY The Y rotation of the model.
-     * @param rotZ The Z rotation of the model.
-     * @param scale The scale of the model (default 1).
-     */
-void renderModelComponent(MDL3Model& model,
-                          ae::q20_12_t posX,
-                          ae::q20_12_t posY,
-                          ae::q20_12_t posZ,
-                          uint32_t rotX,
-                          uint32_t rotY,
-                          uint32_t rotZ,
-                          ae::q20_12_t scale = ae::q20_12_t{1});
 
 /**
      * @brief Renders a textured billboard.

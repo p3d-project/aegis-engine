@@ -8,22 +8,22 @@
 
 #include "uiAnimation/UIAnimation.hpp"
 
-#include <functional>
+#include <etl/delegate.h>
 
 /**
- * @brief Runs a void callback once, then completes.
+ * @brief Runs a void callback delegate once, then completes.
  */
 class UICallbackAnimation : public UIAnimation
 {
   public:
-    explicit UICallbackAnimation(std::function<void()> f) : fn(std::move(f))
+    explicit UICallbackAnimation(etl::delegate<void()> f) : fn(f)
     {
     }
 
   protected:
     bool onUpdate(ae::q20_12_t) override
     {
-        if (fn)
+        if (fn.is_valid())
         {
             fn();
         }
@@ -31,5 +31,5 @@ class UICallbackAnimation : public UIAnimation
     }
 
   private:
-    std::function<void()> fn;
+    etl::delegate<void()> fn;
 };
