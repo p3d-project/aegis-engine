@@ -1,34 +1,34 @@
 @font-face {
   font-family: "BM Space";
-  src: url("docs/fonts/BMSPA___.TTF") format("truetype");
+  src: url("BMSPA___.TTF") format("truetype");
   font-weight: normal;
   font-style: normal;
 }
 
 @font-face {
   font-family: "MgOpen Cosmetica";
-  src: url("docs/fonts/MgOpen_Cosmetica_Regular.ttf") format("truetype");
+  src: url("MgOpen_Cosmetica_Regular.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
 }
 
 @font-face {
   font-family: "Noto Sans Japanese";
-  src: url("docs/fonts/NotoSansJP-Regular.ttf") format("truetype");
+  src: url("NotoSansJP-Regular.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
 }
 
 /*
    The theme is kept intentionally plain: white page, near-black text, gray structure.
-   The only brand color present is Dual Green, used purely for links and interactive states
+   A single accent green is used purely for links and interactive states.
 */
 html {
   --font-family: "MgOpen Cosmetica", -apple-system, sans-serif;
   line-height: 1.5;
 
-  /* The one brand color in use */
-  --primary-color: #00ca69; /* Dual Green: links & interactive elements */
+  /* Primary accent color */
+  --primary-color: #00ca69; /* Accent green: links & interactive elements */
   --primary-dark-color: #1c7637; /* Dark Green: link hover/active state */
   --primary-light-color: #00ca69;
   --on-primary-color: #ffffff;
@@ -69,7 +69,7 @@ a:hover {
 }
 
 html.dark-mode {
-  --primary-color: #12a858; /* Dual Green 2 */
+  --primary-color: #12a858; /* Dark mode accent green */
   --primary-dark-color: #3ddb8f; /* lighter green for hover, stays visible on dark bg */
   --primary-light-color: #12a858;
   --on-primary-color: #ffffff;

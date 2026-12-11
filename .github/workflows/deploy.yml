@@ -15,7 +15,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           lfs: false
@@ -30,12 +30,11 @@ jobs:
         run: |
           mkdir -p docs/doxygen
           doxygen Doxyfile
-          mkdir -p docs/doxygen/html/docs
-          cp -r docs/fonts docs/doxygen/html/docs/fonts
 
       - name: Deploy
         id: deploy_docs
-        uses: cloudflare/wrangler-action@v3
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -43,14 +42,14 @@ jobs:
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Post PR Comment
-        if: github.event_name == 'pull_request' && github.event.action == 'opened'
+        if: github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository && steps.deploy_docs.outcome == 'success'
         uses: actions/github-script@v9
         env:
           PREVIEW_URL: ${{ steps.deploy_docs.outputs.pages-deployment-alias-url }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            github.rest.issues.createComment({
+            await github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
