@@ -91,7 +91,9 @@ Engine::Engine(int argc, char* argv[], const EngineConfig& config)
 
     if (config.initCamera)
     {
-        getCameraSystem(mRegistry).init();
+        auto& cam = mRegistry.ctx().contains<CameraSystem>() ? mRegistry.ctx().get<CameraSystem>()
+                                                             : mRegistry.ctx().emplace<CameraSystem>();
+        cam.init();
         mCameraInitialized = true;
     }
 #else
@@ -115,7 +117,10 @@ Engine::~Engine()
     shutdownSceneHardware(mRegistry);
     if (mCameraInitialized)
     {
-        getCameraSystem(mRegistry).shutdown();
+        if (auto* cam = mRegistry.ctx().find<CameraSystem>())
+        {
+            cam->shutdown();
+        }
     }
     if (mAudioInitialized)
     {
