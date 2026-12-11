@@ -3,10 +3,12 @@
  * @brief Host unit tests for extended Aegis Engine 2 Scenes::SceneDef schema, transitions, and event queue.
  */
 
+#include "Engine.hpp"
 #include "Scene.hpp"
 #include "components_generated.h"
 #include "scenes_generated.h"
 #include "types/Types.hpp"
+#include "ui/UI.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -439,4 +441,31 @@ TEST(SceneRuntimeTest, UnloadSceneClearsQueuedEventsAndPreservesPersistentEntiti
 
     ASSERT_TRUE(registry.valid(persistent));
     EXPECT_EQ(registry.get<PersistentTag>(persistent).id, 123);
+}
+
+TEST(SceneRuntimeTest, EngineRaiiLifecycleRunsHooksInOrderAndTearsDownCleanly)
+{
+    std::vector<int> callOrder;
+    const auto onUpdate = [&](entt::registry& reg, ae::q20_12_t dt)
+    {
+        EXPECT_GT(dt, ae::q20_12_t{0});
+        EXPECT_TRUE(reg.ctx().contains<UIContext>());
+        callOrder.push_back(1);
+    };
+    const auto onPostScene = [&](entt::registry&, ae::q20_12_t) { callOrder.push_back(2); };
+
+    {
+        aegis::Engine engine(0, nullptr, {.initAudio = false, .initCamera = false});
+        ASSERT_TRUE(engine.isReady());
+        EXPECT_FALSE(engine.dataBasePath().empty());
+        EXPECT_TRUE(loadScene(engine.registry(), AE_SCENES_BIN_PATH));
+        ASSERT_NE(getActiveSceneDef(engine.registry()), nullptr);
+
+        aegis::FrameHooks hooks{};
+        hooks.onUpdate = aegis::FrameHooks::Callback::create(onUpdate);
+        hooks.onPostScene = aegis::FrameHooks::Callback::create(onPostScene);
+        engine.stepFrame(hooks);
+
+        EXPECT_EQ(callOrder, (std::vector<int>{1, 2}));
+    } // ~Engine() automatically tears down UI screens and active scene without leaks or crashes
 }

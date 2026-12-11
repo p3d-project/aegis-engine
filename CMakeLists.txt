@@ -100,6 +100,7 @@ add_custom_target(aegis_flatbuffers_gen DEPENDS ${FB_OUTPUTS})
 
 # ---- Engine static library (portable across NDS, NULL, and SDL3) ----
 add_library(aegis_engine_lib STATIC
+    source/Engine.cpp
     source/Scene.cpp
     source/core/Keyboard.cpp
     source/core/Logger.cpp

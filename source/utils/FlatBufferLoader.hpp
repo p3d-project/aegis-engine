@@ -9,11 +9,14 @@
 #include <cstdint>
 #include <cstdio>
 #include <flatbuffers/flatbuffers.h>
+#include <memory>
 #include <string>
 #include <vector>
 
 namespace aegis::io
 {
+
+using ScopedFile = std::unique_ptr<std::FILE, decltype(&std::fclose)>;
 
 /**
  * @brief Reads a binary file completely into a byte vector.
@@ -26,28 +29,26 @@ inline bool readBinaryFile(const std::string& path, std::vector<std::uint8_t>& o
         return false;
     }
 
-    std::FILE* file = std::fopen(path.c_str(), "rb");
-    if (file == nullptr)
+    ScopedFile file(std::fopen(path.c_str(), "rb"), &std::fclose);
+    if (!file)
     {
         return false;
     }
 
-    if (std::fseek(file, 0, SEEK_END) != 0)
+    if (std::fseek(file.get(), 0, SEEK_END) != 0)
     {
-        std::fclose(file);
         return false;
     }
 
-    const long size = std::ftell(file);
-    std::rewind(file);
+    const long size = std::ftell(file.get());
+    std::rewind(file.get());
 
     bool ok = false;
     if (size > 0)
     {
         out.resize(static_cast<std::size_t>(size));
-        ok = std::fread(out.data(), 1u, out.size(), file) == out.size();
+        ok = std::fread(out.data(), 1u, out.size(), file.get()) == out.size();
     }
-    std::fclose(file);
 
     if (!ok)
     {
