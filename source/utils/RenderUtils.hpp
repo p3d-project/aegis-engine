@@ -33,26 +33,6 @@ void initialize3DView(View3DConfig config);
 void cleanup3DView();
 
 /**
-     * @brief Uploads a texture to the GPU.
-     *
-     * @param textureID The ID of the texture to upload.
-     * @param texType The type of the texture to upload (i.e. RGB16, RGBA, ...).
-     * @param sizeX The width of the texture in pixels.
-     * @param sizeY The height of the texture in pixels.
-     * @param param The parameters of the texture.
-     * @param bitmap Pointer to the texture data to load.
-     * @return True if the texture was successfully uploaded, false otherwise.
-     *
-     * @note Will delete old texture if textureID is not -1, and will set textureID to the new texture ID.
-     */
-bool uploadTexture(int& textureID,
-                   const GL_TEXTURE_TYPE_ENUM texType,
-                   const int sizeX,
-                   const int sizeY,
-                   int param,
-                   const void* bitmap);
-
-/**
      * @brief Renders a textured billboard.
      *
      * @param bb The billboard data to render.
@@ -64,14 +44,6 @@ bool uploadTexture(int& textureID,
      */
 void renderTexturedBillboard(
     BillboardData bb, const int texture, bool faceCamera, ae::q20_12_t camX, ae::q20_12_t camY, ae::q20_12_t camZ);
-
-/**
-     * @brief Renders a textured display list.
-     *
-     * @param displayList Pointer to the display list to render.
-     * @param texture The ID of the texture to use for rendering.
-     */
-void renderDisplayList(const void* displayList, const int texture);
 
 /**
      * @brief Deletes a texture from the GPU and resets its ID.

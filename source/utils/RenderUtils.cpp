@@ -111,38 +111,6 @@ void cleanup3DView()
     glFlush(0);
 }
 
-bool uploadTexture(
-    int& textureID, const GL_TEXTURE_TYPE_ENUM texType, const int sizeX, const int sizeY, int param, const void* bitmap)
-{
-    if (bitmap == nullptr)
-    {
-        logMessage(LogSeverity::WARNING, "Called with null texture data");
-        return false;
-    }
-
-    if (textureID != -1 && textureID != 0)
-    {
-        if (textureID == activeTexture)
-        {
-            activeTexture = -1;
-        }
-        glDeleteTextures(1, &textureID);
-        textureID = -1;
-    }
-
-    glGenTextures(1, &textureID);
-    glBindTexture(GL_TEXTURE_2D, textureID);
-
-    /// glTexImage2D can return 0 on failure, we can use this to catch out of VRAM errors, etc.
-    int res = glTexImage2D(GL_TEXTURE_2D, 0, texType, textureSizeEnum(sizeX), textureSizeEnum(sizeY), 0, param, bitmap);
-    if (!res)
-    {
-        logMessage(LogSeverity::ERROR, "glTexImage2D failed to upload texture");
-        return false;
-    }
-    return true;
-}
-
 void renderTexturedBillboard(
     BillboardData bb, const int texture, bool faceCamera, ae::q20_12_t camX, ae::q20_12_t camY, ae::q20_12_t camZ)
 {
@@ -200,22 +168,6 @@ void renderTexturedBillboard(
     glVertex3v16((bb.x - rx + ux).raw_value(), (bb.y - ry + uy).raw_value(), (bb.z - rz + uz).raw_value());
 
     glEnd();
-}
-
-void renderDisplayList(const void* displayList, const int texture)
-{
-    if (!displayList)
-    {
-        return;
-    }
-
-    if (texture != -1 && texture != activeTexture)
-    {
-        glBindTexture(GL_TEXTURE_2D, texture);
-        activeTexture = texture;
-    }
-
-    glCallList(displayList);
 }
 
 void deleteTexture(int& texture)
