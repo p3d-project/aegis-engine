@@ -4,39 +4,27 @@
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
+#include "Engine.hpp"
 #include "Scene.hpp"
-#include "systems/Systems.hpp"
-#include "ui/UI.hpp"
-#include <entt/entt.hpp>
 #include <etl/string_view.h>
-#include <filesystem.h>
-#include <nds.h>
 
-constexpr etl::string_view scenesPath = "nitro:/scenes.bin";
+constexpr etl::string_view scenesPath = "scenes.bin";
 
 /**
  * @brief Entry point for the standalone Aegis Engine demo ROM.
+ * @param argc Command-line argument count.
+ * @param argv Command-line argument vector.
  * @return Exit status code.
  */
-int main()
+int main(int argc, char* argv[])
 {
-    defaultExceptionHandler();
-    const bool nitroReady = nitroFSInit(nullptr);
-    entt::registry registry;
-
-    if (nitroReady)
+    aegis::Engine engine(argc, argv, {.initAudio = false, .initCamera = false, .useNitroFs = true});
+    if (!engine.isReady())
     {
-        requestSceneTransition(registry, scenesPath);
+        return 1;
     }
 
-    while (true)
-    {
-        swiWaitForVBlank();
-        uiSystem(registry);
-        sceneSystem(registry);
-    }
-
-    unloadAllUIScreens(registry);
-    unloadScene(registry);
+    requestSceneTransition(engine.registry(), scenesPath);
+    engine.run();
     return 0;
 }

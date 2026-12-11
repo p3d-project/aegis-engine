@@ -71,6 +71,7 @@ add_custom_target(aegis_flatbuffers_gen DEPENDS ${FB_OUTPUTS})
 
 # ---- Engine static library (shared by standalone ROM, host tests, and game subprojects) ----
 add_library(aegis_engine_lib STATIC
+    source/Engine.cpp
     source/Scene.cpp
     source/ui/UI.cpp
     source/ui/Widgets.cpp
