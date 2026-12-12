@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "memory/MemoryArena.hpp"
+#include "resources/ResourceManager.hpp"
 #include "types/Types.hpp"
 
 #include <cstdint>
@@ -35,7 +37,7 @@ struct FrameHooks
     using Callback = etl::delegate<void(entt::registry&, ae::q20_12_t)>;
 
     Callback onUpdate{};    ///< Runs after audio/camera & before uiSystem/sceneSystem (game logic, input, menus).
-    Callback onPostScene{}; ///< Runs after sceneSystem & before TextComponent updates (scene flow / transitions).
+    Callback onPostScene{}; ///< Runs after sceneSystem & before text updates (scene flow / transitions).
 };
 
 /**
@@ -89,6 +91,22 @@ class Engine
     }
 
     /**
+     * @brief Returns the engine-owned arena memory manager.
+     */
+    aegis::mem::MemoryManager& memory()
+    {
+        return mMemory;
+    }
+
+    /**
+     * @brief Returns the engine-owned resource cache.
+     */
+    aegis::resources::ResourceManager& resources()
+    {
+        return mResources;
+    }
+
+    /**
      * @brief Returns the resolved data directory base path (ending with '/').
      */
     const std::string& dataBasePath() const
@@ -115,6 +133,9 @@ class Engine
   private:
     static void frameTickTrampoline(void* userData);
 
+    // Declaration order is teardown order in reverse: registry dies first, then resources, then memory.
+    aegis::mem::MemoryManager mMemory;
+    aegis::resources::ResourceManager mResources{mMemory};
     entt::registry mRegistry;
     std::string mBasePath;
     FrameHooks mHooks;

@@ -1,15 +1,95 @@
+include "types/cameraTypes.fbs";
+include "types/geometryTypes.fbs";
+include "types/movementTypes.fbs";
+include "types/textTypes.fbs";
+
 namespace Components;
 
-struct Position {
-  x:int32;
-  y:int32;
+/// World-space 3D transform mutated in-place by MovementSystem and read by CameraSystem / AnimationSystem.
+struct Transform {
+  x:int32;            // Q20.12
+  y:int32;            // Q20.12
+  z:int32;            // Q20.12
+  facing_angle:int32; // Q20.12 degrees
 }
 
-struct Velocity {
-  dx:int32;
-  dy:int32;
+/// Overworld movement, collision map, stair/landing elevation, and camera vertical offset component.
+table Movement {
+  speed:int32 = 205;         // Q20.12 (~0.05)
+  character_size:Types.Point2D;
+  character_translate:Types.Point2D;
+  character_facing_angle:int32 = 0;
+  height:int32 = 0;
+  world_offset_x:int32 = 0;
+  world_offset_z:int32 = 0;
+  tile_size:int32 = 4096;    // Q20.12 (1.0)
+  map_width:int32 = 0;
+  map_height:int32 = 0;
+  stairs:[Types.StairRegion];
+  landings:[Types.LandingRegion];
+  collision_map_path:string;
+  camera_y_offset:int32 = 0; // Q20.12 offset added to player Y for camera target
 }
 
-struct Input {
-  key:int32;
+/// Skeletal 3D model animation component (replaces legacy AnimationController singleton).
+table Animation {
+  model_file_path:string;
+  meta_file_path:string;
+  walk_clip_name:string;
+  idle_clip_name:string;
+  walk_clip_index:int32 = -1;
+  idle_clip_index:int32 = -1;
+}
+
+/// Bitmap text layer component.
+table Text {
+  font_name_path:string;
+  font_size:int32 = 12;
+  is_sub:bool = false;
+  load_default_palette:bool = true;
+  bg_id:int32 = -1;  // 0..3 main BG handle, 4..7 sub BG handle
+  ui_role:int32 = 0; // 0 = None, 1 = Main, 2 = Sub, 3 = SubAlt
+}
+
+/// 2D OAM sprite component.
+table Sprite {
+  asset_path:string;
+  x:int32 = 0;
+  y:int32 = 0;
+  priority:int32 = 1;
+  affine_index:int32 = 0;
+  hflip:bool = false;
+  vflip:bool = false;
+  hide:bool = false;
+  size_double:bool = false;
+  mosaic:bool = false;
+  sprite_size:int32 = 49280; // SpriteSize_64x64
+  color_format:int32 = 1;    // SpriteColorFormat_256Color
+  palette_alpha:int32 = 15;
+  sub_screen:bool = false;
+  blended:bool = false;
+  copy_palette:bool = true;
+  initially_hidden:bool = false;
+}
+
+/// 3D camera configuration component.
+table Camera {
+  mode:Types.CameraMode = Follow;
+  eye:Types.Vec3;
+  target:Types.Vec3;
+  initial_angle:int32 = 0;     // Q20.12 radians
+  distance:int32 = 6144;       // Q20.12 (1.5)
+  height:int32 = 2458;         // Q20.12 (~0.6)
+  look_ahead:int32 = 2048;     // Q20.12 (0.5)
+  angle_increment:int32 = 205; // Q20.12 (~0.05)
+  is_rotation_locked:bool = false;
+  path:Types.CameraPath;
+  target_y_offset:int32 = 0;   // Q20.12 vertical offset added to follow target Y
+}
+
+/// Streaming QOA background music component.
+table Music {
+  filename:string;
+  loop_start_time:int32 = 0;   // Q20.12 seconds
+  loop_end_time:int32 = -4096; // Q20.12 seconds (-1.0 = end of track)
 }

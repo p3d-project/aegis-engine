@@ -25,17 +25,3 @@ struct CameraPosition {
   target:Vec3;
   up:Vec3;
 }
-
-table CameraConfig {
-  mode:CameraMode = Follow;
-  eye:Vec3;
-  target:Vec3;
-  initial_angle:int32 = 0;      // Q20.12 radians
-  distance:int32 = 6144;        // Q20.12 (1.5)
-  height:int32 = 2458;          // Q20.12 (~0.6)
-  look_ahead:int32 = 2048;      // Q20.12 (0.5)
-  angle_increment:int32 = 205;  // Q20.12 (~0.05)
-  is_rotation_locked:bool = false;
-  path:CameraPath;
-  target_y_offset:int32 = 0;    // Q20.12 vertical offset added to follow target Y
-}

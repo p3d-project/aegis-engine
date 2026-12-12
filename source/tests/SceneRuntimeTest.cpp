@@ -255,15 +255,14 @@ TEST(SceneRuntimeTest, FlatBuffersScenePopulatesTypedEntitiesAndContext)
     const auto sceneData = Scenes::CreateSceneDataDirect(fbb, "FlatBuffers Smoke Scene");
     const auto view3d = Types::CreateView3DConfig(fbb);
     const auto env = Types::CreateEnvironmentConfigDirect(fbb, "dorm", "dorm.bin");
-    const auto sceneCam = Types::CreateCameraConfig(fbb, Types::CameraMode_CCTV);
-    const auto sceneMusic = Types::CreateMusicConfigDirect(fbb, "bgm_test", 0, -4096);
+    const auto sceneCam = Components::CreateCamera(fbb, Types::CameraMode_CCTV);
+    const auto sceneMusic = Components::CreateMusicDirect(fbb, "bgm_test", 0, -4096);
 
-    const auto entityMove = Types::CreateMovementConfig(fbb);
-    const auto entityText = Types::CreateTextConfigDirect(fbb, "fonts/default", 12);
-    const auto entitySprite = Types::CreateSpriteConfigDirect(fbb, "graphics/portrait", 1, 2);
+    const auto entityMove = Components::CreateMovement(fbb);
+    const auto entityText = Components::CreateTextDirect(fbb, "fonts/default", 12);
+    const auto entitySprite = Components::CreateSpriteDirect(fbb, "graphics/portrait", 1, 2);
 
-    const auto entity = Scenes::CreateEntityDirect(
-        fbb, "Hero", nullptr, nullptr, nullptr, 0, entityMove, 0, entitySprite, entityText, 0);
+    const auto entity = Scenes::CreateEntityDirect(fbb, "Hero", nullptr, 0, entityMove, 0, entitySprite, entityText, 0);
 
     std::vector<flatbuffers::Offset<Scenes::Entity>> entities{entity};
     const auto sceneDefOffset =
@@ -275,13 +274,13 @@ TEST(SceneRuntimeTest, FlatBuffersScenePopulatesTypedEntitiesAndContext)
 
     ASSERT_TRUE(registry.ctx().contains<const Types::View3DConfig*>());
     ASSERT_TRUE(registry.ctx().contains<const Types::EnvironmentConfig*>());
-    ASSERT_TRUE(registry.ctx().contains<const Types::CameraConfig*>());
-    ASSERT_TRUE(registry.ctx().contains<const Types::MusicConfig*>());
-    EXPECT_EQ(registry.ctx().get<const Types::CameraConfig*>()->mode(), Types::CameraMode_CCTV);
+    ASSERT_TRUE(registry.ctx().contains<const Components::Camera*>());
+    ASSERT_TRUE(registry.ctx().contains<const Components::Music*>());
+    EXPECT_EQ(registry.ctx().get<const Components::Camera*>()->mode(), Types::CameraMode_CCTV);
     EXPECT_STREQ(registry.ctx().get<const Types::EnvironmentConfig*>()->name()->c_str(), "dorm");
-    EXPECT_STREQ(registry.ctx().get<const Types::MusicConfig*>()->filename()->c_str(), "bgm_test");
+    EXPECT_STREQ(registry.ctx().get<const Components::Music*>()->filename()->c_str(), "bgm_test");
 
-    auto view = registry.view<const Types::MovementConfig*, const Types::TextConfig*, const Types::SpriteConfig*>();
+    auto view = registry.view<Components::Movement*, Components::Text*, Components::Sprite*>();
     int count = 0;
     for (auto [e, move, text, sprite] : view.each())
     {
@@ -297,7 +296,7 @@ TEST(SceneRuntimeTest, FlatBuffersScenePopulatesTypedEntitiesAndContext)
 
     unloadScene(registry);
     EXPECT_FALSE(registry.ctx().contains<const Types::View3DConfig*>());
-    EXPECT_FALSE(registry.ctx().contains<const Types::CameraConfig*>());
+    EXPECT_FALSE(registry.ctx().contains<const Components::Camera*>());
 }
 
 TEST(SceneRuntimeTest, CompiledScenesJsonBinaryParsesBlocksDSEnums)
@@ -324,19 +323,17 @@ TEST(SceneRuntimeTest, CompiledScenesJsonBinaryParsesBlocksDSEnums)
     EXPECT_EQ(gfx->bg_init()->Get(0)->type(), Nds::BgType_Bmp8);
     EXPECT_EQ(gfx->bg_init()->Get(0)->size(), Nds::BgSize_B8_256x256);
 
-    ASSERT_TRUE(registry.ctx().contains<const Types::CameraConfig*>());
-    EXPECT_EQ(registry.ctx().get<const Types::CameraConfig*>()->mode(), Types::CameraMode_Follow);
+    ASSERT_TRUE(registry.ctx().contains<const Components::Camera*>());
+    EXPECT_EQ(registry.ctx().get<const Components::Camera*>()->mode(), Types::CameraMode_Follow);
 
     unloadScene(registry);
 }
 TEST(SceneRuntimeTest, EnTTMutatesFlatBufferComponentsInPlace)
 {
     flatbuffers::FlatBufferBuilder builder;
-    const Components::Position position{ae::q20_12_t(3).raw_value(), ae::q20_12_t(4).raw_value()};
-    const Components::Velocity velocity{ae::q20_12_t(1).raw_value(), ae::q20_12_t(2).raw_value()};
-    const Components::Input input{1};
+    const Components::Transform transform{ae::q20_12_t(3).raw_value(), ae::q20_12_t(4).raw_value(), 0, 0};
     const auto sceneData = Scenes::CreateSceneDataDirect(builder, "test");
-    const auto entity = Scenes::CreateEntity(builder, 0, &position, &velocity, &input);
+    const auto entity = Scenes::CreateEntity(builder, 0, &transform);
     const auto entities = builder.CreateVector(std::vector{entity});
     const auto sceneOffset = Scenes::CreateSceneDef(builder, 0, sceneData, 0, entities);
     Scenes::FinishSceneDefBuffer(builder, sceneOffset);
@@ -346,19 +343,15 @@ TEST(SceneRuntimeTest, EnTTMutatesFlatBufferComponentsInPlace)
     entt::registry registry;
     loadScene(registry, scene);
 
-    const auto positionView = registry.view<Components::Position*>();
+    const auto positionView = registry.view<Components::Transform*>();
     ASSERT_EQ(positionView.size(), 1U);
     const auto loadedEntity = *positionView.begin();
-    auto* loadedPosition = registry.get<Components::Position*>(loadedEntity);
-    auto* loadedVelocity = registry.get<Components::Velocity*>(loadedEntity);
-    auto* loadedInput = registry.get<Components::Input*>(loadedEntity);
-    EXPECT_EQ(loadedPosition, sceneEntity->position());
-    EXPECT_EQ(loadedVelocity, sceneEntity->velocity());
-    EXPECT_EQ(loadedInput, sceneEntity->input());
-    const std::int32_t updatedDx = ae::q20_12_t(7).raw_value();
-    loadedVelocity->mutate_dx(updatedDx);
-    EXPECT_EQ(loadedVelocity->dx(), updatedDx);
-    EXPECT_EQ(sceneEntity->velocity()->dx(), updatedDx);
+    auto* loadedTransform = registry.get<Components::Transform*>(loadedEntity);
+    EXPECT_EQ(loadedTransform, sceneEntity->transform());
+    const std::int32_t updatedX = ae::q20_12_t(7).raw_value();
+    loadedTransform->mutate_x(updatedX);
+    EXPECT_EQ(loadedTransform->x(), updatedX);
+    EXPECT_EQ(sceneEntity->transform()->x(), updatedX);
     EXPECT_EQ(registry.ctx().get<const Scenes::SceneData*>(), scene->scene_data());
 
     unloadScene(registry);
@@ -366,7 +359,7 @@ TEST(SceneRuntimeTest, EnTTMutatesFlatBufferComponentsInPlace)
 TEST(SceneRuntimeTest, LoadSceneFailurePreservesActiveScene)
 {
     flatbuffers::FlatBufferBuilder fbb;
-    const Components::Position position{ae::q20_12_t(5).raw_value(), ae::q20_12_t(6).raw_value()};
+    const Components::Transform position{ae::q20_12_t(5).raw_value(), ae::q20_12_t(6).raw_value(), 0, 0};
     const auto sceneData = Scenes::CreateSceneDataDirect(fbb, "ActiveScene");
     const auto entity = Scenes::CreateEntity(fbb, 0, &position);
     const auto entities = fbb.CreateVector(std::vector{entity});
@@ -379,14 +372,14 @@ TEST(SceneRuntimeTest, LoadSceneFailurePreservesActiveScene)
     const auto* activeBefore = getActiveSceneDef(registry);
     ASSERT_NE(activeBefore, nullptr);
     EXPECT_EQ(activeBefore->id(), 99);
-    ASSERT_EQ(registry.view<Components::Position*>().size(), 1U);
-    const entt::entity existingEntity = *registry.view<Components::Position*>().begin();
+    ASSERT_EQ(registry.view<Components::Transform*>().size(), 1U);
+    const entt::entity existingEntity = *registry.view<Components::Transform*>().begin();
 
     // Missing file
     ScopedTempFile missingFile("aegis_missing_scene");
     EXPECT_FALSE(loadScene(registry, etl::string_view(missingFile.path().data(), missingFile.path().size())));
     EXPECT_EQ(getActiveSceneDef(registry), activeBefore);
-    EXPECT_EQ(registry.view<Components::Position*>().size(), 1U);
+    EXPECT_EQ(registry.view<Components::Transform*>().size(), 1U);
     EXPECT_TRUE(registry.valid(existingEntity));
 
     // Corrupt bytes
@@ -396,7 +389,7 @@ TEST(SceneRuntimeTest, LoadSceneFailurePreservesActiveScene)
     EXPECT_FALSE(loadScene(registry, etl::string_view(corruptFile.path().data(), corruptFile.path().size())));
     EXPECT_EQ(getActiveSceneDef(registry), activeBefore);
     EXPECT_EQ(getActiveSceneDef(registry)->id(), 99);
-    EXPECT_EQ(registry.view<Components::Position*>().size(), 1U);
+    EXPECT_EQ(registry.view<Components::Transform*>().size(), 1U);
     EXPECT_TRUE(registry.valid(existingEntity));
 
     // Empty (0-byte) file
@@ -404,7 +397,7 @@ TEST(SceneRuntimeTest, LoadSceneFailurePreservesActiveScene)
     ASSERT_TRUE(emptyFile.writeBytes(nullptr, 0));
     EXPECT_FALSE(loadScene(registry, etl::string_view(emptyFile.path().data(), emptyFile.path().size())));
     EXPECT_EQ(getActiveSceneDef(registry), activeBefore);
-    EXPECT_EQ(registry.view<Components::Position*>().size(), 1U);
+    EXPECT_EQ(registry.view<Components::Transform*>().size(), 1U);
     EXPECT_TRUE(registry.valid(existingEntity));
 
     unloadScene(registry);
@@ -418,7 +411,7 @@ TEST(SceneRuntimeTest, UnloadSceneClearsQueuedEventsAndPreservesPersistentEntiti
     registry.emplace<PersistentTag>(persistent, 123);
 
     flatbuffers::FlatBufferBuilder fbb;
-    const Components::Position position{ae::q20_12_t(1).raw_value(), ae::q20_12_t(2).raw_value()};
+    const Components::Transform position{ae::q20_12_t(5).raw_value(), ae::q20_12_t(6).raw_value(), 0, 0};
     const auto sceneData = Scenes::CreateSceneDataDirect(fbb, "TransientScene");
     const auto entity = Scenes::CreateEntity(fbb, 0, &position);
     const auto entities = fbb.CreateVector(std::vector{entity});
@@ -426,8 +419,8 @@ TEST(SceneRuntimeTest, UnloadSceneClearsQueuedEventsAndPreservesPersistentEntiti
     Scenes::FinishSceneDefBuffer(fbb, sceneOffset);
 
     loadScene(registry, Scenes::GetMutableSceneDef(fbb.GetBufferPointer()));
-    ASSERT_EQ(registry.view<Components::Position*>().size(), 1U);
-    const entt::entity sceneEntity = *registry.view<Components::Position*>().begin();
+    ASSERT_EQ(registry.view<Components::Transform*>().size(), 1U);
+    const entt::entity sceneEntity = *registry.view<Components::Transform*>().begin();
 
     pushSceneEvent(registry, "dialogue", "dialogue/demo.bin");
     pushSceneEvent(registry, "open_pause");
@@ -436,7 +429,7 @@ TEST(SceneRuntimeTest, UnloadSceneClearsQueuedEventsAndPreservesPersistentEntiti
 
     EXPECT_EQ(getActiveSceneDef(registry), nullptr);
     EXPECT_FALSE(registry.valid(sceneEntity));
-    EXPECT_EQ(registry.view<Components::Position*>().size(), 0U);
+    EXPECT_EQ(registry.view<Components::Transform*>().size(), 0U);
     EXPECT_TRUE(pollSceneEvents(registry).empty());
 
     ASSERT_TRUE(registry.valid(persistent));

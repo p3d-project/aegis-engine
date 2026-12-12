@@ -5,9 +5,9 @@
  **/
 
 #include "UI.hpp"
-#include "components/GraphicsComponent.hpp"
-#include "components/TextComponent.hpp"
 #include "hal/Display2D.hpp"
+#include "resources/ResourceManager.hpp"
+#include "systems/TextSystem.hpp"
 #include "utils/FlatBufferLoader.hpp"
 #include "utils/RenderUtils.hpp"
 #include <cstdint>
@@ -400,7 +400,7 @@ void applyScreenHide(UIContext& ctx, LoadedUIScreen& screen)
 
     if (screen.clearTextOnHide && ctx.textSub)
     {
-        ctx.textSub->clearScreen();
+        aegis::text::clearScreen(*ctx.textSub);
     }
 }
 
@@ -418,19 +418,9 @@ void releaseScreenHardware(UIContext& ctx, LoadedUIScreen& screen)
                 aegis::hal::freeSpriteGfx(screenTarget, sp->gfx);
                 sp->gfx = nullptr;
             }
-            if (ctx.graphics)
-            {
-                if (sp->asset.id > -1)
-                {
-                    ctx.graphics->unloadGraphic(sp->asset);
-                    sp->asset = {};
-                }
-                if (sp->altPalAsset.id > -1)
-                {
-                    ctx.graphics->unloadGraphic(sp->altPalAsset);
-                    sp->altPalAsset = {};
-                }
-            }
+            // Arena-backed graphic buffers are reclaimed by ResourceManager scope release.
+            sp->asset = {};
+            sp->altPalAsset = {};
             if (sp->oamIndex >= 0)
             {
                 ctx.releaseOamSlots(sp->subScreen, sp->oamIndex, 1);
@@ -711,10 +701,10 @@ void clearUIText(entt::registry& registry, bool subScreen)
 {
     if (auto* ctx = registry.ctx().find<UIContext>())
     {
-        TextComponent* tc = subScreen ? ctx->textSub : ctx->textMain;
+        TextRuntimeState* tc = subScreen ? ctx->textSub : ctx->textMain;
         if (tc)
         {
-            tc->clearScreen();
+            aegis::text::clearScreen(*tc);
         }
     }
 }
