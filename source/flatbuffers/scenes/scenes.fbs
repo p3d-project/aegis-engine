@@ -1,10 +1,5 @@
 include "components/components.fbs";
-include "types/audioTypes.fbs";
-include "types/cameraTypes.fbs";
 include "types/environmentTypes.fbs";
-include "types/graphicsTypes.fbs";
-include "types/modelTypes.fbs";
-include "types/movementTypes.fbs";
 include "types/ndsTypes.fbs";
 include "types/renderTypes.fbs";
 include "types/textTypes.fbs";
@@ -183,18 +178,16 @@ table TileTriggerDef {
   prompt_color:int32 = -1;
 }
 
-// NOTE: add new components here. By default, all fields are optional
+// Real FlatBuffers ECS components attached per entity (all fields optional)
 table Entity {
   name:string;
-  position:Components.Position;
-  velocity:Components.Velocity;
-  input:Components.Input;
-  camera:Types.CameraConfig;
-  movement:Types.MovementConfig;
-  animation:Types.AnimationConfig;
-  sprite:Types.SpriteConfig;
-  text:Types.TextConfig;
-  music:Types.MusicConfig;
+  transform:Components.Transform;
+  camera:Components.Camera;
+  movement:Components.Movement;
+  animation:Components.Animation;
+  sprite:Components.Sprite;
+  text:Components.Text;
+  music:Components.Music;
 }
 
 table SceneDef {
@@ -204,8 +197,8 @@ table SceneDef {
   entities:[Entity];
   view_3d_config:Types.View3DConfig;
   environment:Types.EnvironmentConfig;
-  camera:Types.CameraConfig;
-  music:Types.MusicConfig;
+  camera:Components.Camera;
+  music:Components.Music;
   environment_path:string;
   video:VideoSceneDef;
   sfx_preload:[int32];

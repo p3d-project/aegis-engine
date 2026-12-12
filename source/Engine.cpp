@@ -7,7 +7,6 @@
 #include "Engine.hpp"
 
 #include "Scene.hpp"
-#include "components/TextComponent.hpp"
 #include "core/Logger.hpp"
 #include "core/Timer.hpp"
 #include "hal/Input.hpp"
@@ -15,6 +14,7 @@
 #include "systems/AudioSystem.hpp"
 #include "systems/CameraSystem.hpp"
 #include "systems/Systems.hpp"
+#include "systems/TextSystem.hpp"
 #include "ui/UI.hpp"
 #include "utils/IOUtils.hpp"
 #include "utils/MathUtils.hpp"
@@ -35,6 +35,8 @@ Engine::Engine(int argc, char* argv[], const EngineConfig& config)
     setTimerFrameSource(aegis::hal::frameCounter());
     aegis::io::setBasePath(mBasePath);
     clearLog();
+
+    mRegistry.ctx().emplace<aegis::resources::ResourceManager*>(&mResources);
 
     if (config.initAudio)
     {
@@ -125,14 +127,7 @@ void Engine::stepFrame(const FrameHooks& hooks)
         hooks.onPostScene(mRegistry, mDt);
     }
 
-    for (auto [entity, text] : mRegistry.view<TextComponent>().each())
-    {
-        (void)entity;
-        if (text.active)
-        {
-            text.update(mDt);
-        }
-    }
+    textSystem(mRegistry, mDt);
 }
 
 void Engine::run(const FrameHooks& hooks)

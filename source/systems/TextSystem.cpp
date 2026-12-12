@@ -410,3 +410,199 @@ void TextSystem::underlineGap(int startX, int y, int width, uint16_t* videoBuffe
         }
     }
 }
+
+void textSystemTickState(TextRuntimeState& state)
+{
+    if (state.appearingText == nullptr)
+    {
+        return;
+    }
+
+    if (state.appearingText->pageBreak)
+    {
+        return;
+    }
+
+    if (state.appearingText->cursorPos < static_cast<int>(state.appearingText->content.size()))
+    {
+        if (state.appearingText->counter <= 0)
+        {
+            state.ts.drawNextFromText(state.appearingText.get());
+            if (!state.appearingText->pageBreak)
+            {
+                state.appearingText->cursorPos++;
+            }
+            state.appearingText->counter = state.ts.APPEAR_DELAY;
+        }
+        else
+        {
+            state.appearingText->counter--;
+        }
+    }
+    else
+    {
+        state.appearingText.reset();
+    }
+}
+
+namespace aegis::text
+{
+
+void configure(TextRuntimeState& state, const TextConfig& config, bool loadDefaultPalette)
+{
+    state.active = true;
+    state.font.reset();
+
+    if (config.videoBuffer != nullptr)
+    {
+        state.videoBuffer = config.videoBuffer;
+    }
+
+    if (config.fontNamePath != nullptr)
+    {
+        state.font = aegis::text::loadFont(*config.fontNamePath, config.fontSize);
+        state.fontSize = config.fontSize;
+        state.letterSpacing = std::max(1, state.fontSize / 12);
+        state.lineSpacing = std::max(1, state.fontSize / 6);
+        state.spaceWidth = std::max(1, state.fontSize / 6);
+    }
+    else if (config.fontPalettePath != nullptr)
+    {
+        aegis::text::loadPalette(*config.fontPalettePath, config.isSub);
+    }
+
+    if (loadDefaultPalette)
+    {
+        if (state.font == nullptr)
+        {
+            logMessage(LogSeverity::WARNING, "Cannot load a font palette if a font has not been loaded first!");
+        }
+        else
+        {
+            aegis::text::loadDefaultPalette();
+        }
+    }
+}
+
+void reset(TextRuntimeState& state)
+{
+    state.active = false;
+    appearTextStop(state);
+    state.font.reset();
+}
+
+void update(TextRuntimeState& state, ae::q20_12_t /*dt*/)
+{
+    textSystemTickState(state);
+}
+
+void drawText(TextRuntimeState& state, const std::string& text, int x, int y, TextColor color, int xBoundary)
+{
+    if (!state.font || !state.videoBuffer)
+    {
+        logMessage(LogSeverity::WARNING, "Called without font or videoBuffer");
+        return;
+    }
+    state.ts.drawText(text,
+                      state.font.get(),
+                      state.videoBuffer,
+                      x,
+                      y,
+                      static_cast<int>(color),
+                      state.letterSpacing,
+                      state.lineSpacing,
+                      state.spaceWidth,
+                      xBoundary);
+}
+
+void appearText(
+    TextRuntimeState& state, const std::string& text, int x, int y, TextColor color, int maxX, int maxY, bool hyphenate)
+{
+    if (!state.font || !state.videoBuffer)
+    {
+        logMessage(LogSeverity::WARNING, "Called without font or videoBuffer");
+        return;
+    }
+    state.ts.appearText(state.appearingText,
+                        text,
+                        state.font.get(),
+                        state.videoBuffer,
+                        x,
+                        y,
+                        static_cast<int>(color),
+                        state.letterSpacing,
+                        state.lineSpacing,
+                        state.spaceWidth,
+                        maxX,
+                        maxY,
+                        hyphenate);
+}
+
+void appearTextSkip(TextRuntimeState& state)
+{
+    state.ts.appearTextSkip(state.appearingText.get());
+}
+
+bool appearTextPaused(const TextRuntimeState& state)
+{
+    return state.ts.appearTextPaused(state.appearingText.get());
+}
+
+void appearTextNextPage(TextRuntimeState& state)
+{
+    state.ts.appearTextNextPage(state.appearingText.get());
+}
+
+void appearTextStop(TextRuntimeState& state)
+{
+    state.appearingText.reset();
+}
+
+bool appearTextDone(const TextRuntimeState& state)
+{
+    return state.ts.appearTextDone(state.appearingText.get());
+}
+
+void drawGlyph(
+    TextRuntimeState& state, const Glyph& glyph, int x, int y, int color, bool bold, bool italic, bool underline)
+{
+    state.ts.drawGlyph(glyph, state.font.get(), state.videoBuffer, x, y, color, bold, italic, underline);
+}
+
+const Glyph* getGlyph(const TextRuntimeState& state, char c, bool bold)
+{
+    if (state.font == nullptr)
+    {
+        return nullptr;
+    }
+    if (bold)
+    {
+        return &state.font->boldGlyphs[static_cast<unsigned char>(c)];
+    }
+    return &state.font->glyphs[static_cast<unsigned char>(c)];
+}
+
+void clearArea(TextRuntimeState& state, int x, int y, int width, int height)
+{
+    state.ts.clearArea(state.videoBuffer, x, y, width, height);
+}
+
+void clearScreen(TextRuntimeState& state)
+{
+    aegis::text::clearScreen(state.videoBuffer);
+    appearTextStop(state);
+}
+
+} // namespace aegis::text
+
+void textSystem(entt::registry& registry, ae::q20_12_t dt)
+{
+    for (auto [entity, text] : registry.view<TextRuntimeState>().each())
+    {
+        (void)entity;
+        if (text.active)
+        {
+            aegis::text::update(text, dt);
+        }
+    }
+}

@@ -6,6 +6,7 @@
 
 #include "Scene.hpp"
 #include "components_generated.h"
+#include "resources/ResourceManager.hpp"
 #include "utils/FlatBufferLoader.hpp"
 #include <cstdint>
 #include <utility>
@@ -59,13 +60,15 @@ void populateScene(entt::registry& registry, Scenes::SceneDef* sceneDef)
     {
         registry.ctx().emplace<const Types::EnvironmentConfig*>(env);
     }
-    if (const auto* cam = sceneDef->camera())
+    if (auto* cam = sceneDef->mutable_camera())
     {
-        registry.ctx().emplace<const Types::CameraConfig*>(cam);
+        registry.ctx().emplace<const Components::Camera*>(cam);
+        registry.ctx().emplace<Components::Camera*>(cam);
     }
-    if (const auto* music = sceneDef->music())
+    if (auto* music = sceneDef->mutable_music())
     {
-        registry.ctx().emplace<const Types::MusicConfig*>(music);
+        registry.ctx().emplace<const Components::Music*>(music);
+        registry.ctx().emplace<Components::Music*>(music);
     }
     if (const auto* video = sceneDef->video())
     {
@@ -90,42 +93,34 @@ void populateScene(entt::registry& registry, Scenes::SceneDef* sceneDef)
             const entt::entity entity = registry.create();
             registry.emplace<SceneEntityTag>(entity);
 
-            // add components
-            if (auto* position = sceneEntity->mutable_position())
+            // Attach mutable FlatBuffers ECS components directly (zero-copy)
+            if (auto* transform = sceneEntity->mutable_transform())
             {
-                registry.emplace<Components::Position*>(entity, position);
+                registry.emplace<Components::Transform*>(entity, transform);
             }
-            if (auto* velocity = sceneEntity->mutable_velocity())
+            if (auto* camera = sceneEntity->mutable_camera())
             {
-                registry.emplace<Components::Velocity*>(entity, velocity);
+                registry.emplace<Components::Camera*>(entity, camera);
             }
-            if (auto* input = sceneEntity->mutable_input())
+            if (auto* movement = sceneEntity->mutable_movement())
             {
-                registry.emplace<Components::Input*>(entity, input);
+                registry.emplace<Components::Movement*>(entity, movement);
             }
-            if (const auto* camera = sceneEntity->camera())
+            if (auto* animation = sceneEntity->mutable_animation())
             {
-                registry.emplace<const Types::CameraConfig*>(entity, camera);
+                registry.emplace<Components::Animation*>(entity, animation);
             }
-            if (const auto* movement = sceneEntity->movement())
+            if (auto* sprite = sceneEntity->mutable_sprite())
             {
-                registry.emplace<const Types::MovementConfig*>(entity, movement);
+                registry.emplace<Components::Sprite*>(entity, sprite);
             }
-            if (const auto* animation = sceneEntity->animation())
+            if (auto* text = sceneEntity->mutable_text())
             {
-                registry.emplace<const Types::AnimationConfig*>(entity, animation);
+                registry.emplace<Components::Text*>(entity, text);
             }
-            if (const auto* sprite = sceneEntity->sprite())
+            if (auto* music = sceneEntity->mutable_music())
             {
-                registry.emplace<const Types::SpriteConfig*>(entity, sprite);
-            }
-            if (const auto* text = sceneEntity->text())
-            {
-                registry.emplace<const Types::TextConfig*>(entity, text);
-            }
-            if (const auto* music = sceneEntity->music())
-            {
-                registry.emplace<const Types::MusicConfig*>(entity, music);
+                registry.emplace<Components::Music*>(entity, music);
             }
         }
     }
@@ -178,10 +173,19 @@ void unloadScene(entt::registry& registry)
     registry.ctx().erase<const Scenes::GraphicsData*>();
     registry.ctx().erase<const Types::View3DConfig*>();
     registry.ctx().erase<const Types::EnvironmentConfig*>();
-    registry.ctx().erase<const Types::CameraConfig*>();
-    registry.ctx().erase<const Types::MusicConfig*>();
+    registry.ctx().erase<const Components::Camera*>();
+    registry.ctx().erase<Components::Camera*>();
+    registry.ctx().erase<const Components::Music*>();
+    registry.ctx().erase<Components::Music*>();
     registry.ctx().erase<const Scenes::VideoSceneDef*>();
     registry.ctx().erase<SceneBuffer>();
+    if (auto** res = registry.ctx().find<aegis::resources::ResourceManager*>())
+    {
+        if (*res != nullptr)
+        {
+            (*res)->releaseScope(aegis::mem::ResourceScope::Scene);
+        }
+    }
     if (auto* flow = registry.ctx().find<SceneFlowState>())
     {
         flow->events.clear();
