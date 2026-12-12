@@ -7,10 +7,12 @@
 #include "memory/MemoryArena.hpp"
 #include "memory/ScopedHandles.hpp"
 #include "resources/ResourceManager.hpp"
+#include "utils/IOUtils.hpp"
 
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
 #include <string>
@@ -146,4 +148,28 @@ TEST(ResourceManagerTest, LoadGraphicAssetReturnsEmptyAssetForMissingFiles)
     const GraphicAsset asset = resources.loadGraphicAsset("/nonexistent/aegis_missing_graphic");
     EXPECT_EQ(asset.id, -1);
     EXPECT_EQ(asset.tiles, nullptr);
+}
+
+TEST(ResourceManagerTest, LoadGraphicResolvesDirectoryStyleReferences)
+{
+    namespace fs = std::filesystem;
+    const fs::path root = fs::path(::testing::TempDir()) / "aegis_gfx_dir";
+    fs::create_directories(root / "bg" / "sky");
+    for (const char* suffix : {".img.bin", ".pal.bin"})
+    {
+        std::ofstream out(root / "bg" / "sky" / (std::string("sky") + suffix), std::ios::binary);
+        const char bytes[] = {1, 2, 3, 4, 5, 6, 7, 8};
+        out.write(bytes, sizeof(bytes));
+    }
+
+    aegis::io::setBasePath(root.string() + "/");
+    MemoryManager memory(4096u, 4096u);
+    ResourceManager resources(memory);
+    const GraphicAsset asset = resources.loadGraphicAsset("bg/sky");
+    EXPECT_GT(asset.id, -1);
+    ASSERT_NE(asset.tiles, nullptr);
+    EXPECT_EQ(asset.tilesLen, 8u);
+    EXPECT_NE(asset.pal, nullptr);
+    aegis::io::setBasePath("");
+    fs::remove_all(root);
 }

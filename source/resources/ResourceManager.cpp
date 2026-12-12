@@ -6,6 +6,7 @@
 
 #include "resources/ResourceManager.hpp"
 
+#include "core/Logger.hpp"
 #include "utils/FlatBufferLoader.hpp"
 #include "utils/IOUtils.hpp"
 
@@ -283,13 +284,19 @@ GraphicHandle ResourceManager::loadGraphic(std::string_view relativeBasePath,
                                            aegis::mem::ResourceScope scope,
                                            StorageMount mount)
 {
-    const std::string base = resolveStoragePath(relativeBasePath, mount);
-    if (base.empty())
+    (void)mount;
+    if (relativeBasePath.empty())
     {
         return {};
     }
 
-    const std::uint32_t hash = fnv1a32(base);
+    // getAssetFilePath also resolves directory-style references (dir -> dir/dir.<suffix>) used by asset data.
+    const std::string baseStr(relativeBasePath);
+    const std::string imgPath = aegis::io::getAssetFilePath(baseStr, ".img.bin");
+    const std::string mapPath = aegis::io::getAssetFilePath(baseStr, ".map.bin");
+    const std::string palPath = aegis::io::getAssetFilePath(baseStr, ".pal.bin");
+
+    const std::uint32_t hash = fnv1a32(imgPath);
     for (std::size_t i = 0u; i < mGraphics.size(); ++i)
     {
         if (mGraphics[i].active && mGraphics[i].pathHash == hash)
@@ -302,19 +309,20 @@ GraphicHandle ResourceManager::loadGraphic(std::string_view relativeBasePath,
     auto& arena = mMemory.arenaFor(scope);
     std::uint8_t* tilesPtr = nullptr;
     std::size_t tilesSize = 0u;
-    if (!readFileIntoArena(base + ".img.bin", arena, tilesPtr, tilesSize))
+    if (!readFileIntoArena(imgPath, arena, tilesPtr, tilesSize))
     {
+        logMessage(LogSeverity::WARNING, "Failed to load tiles for graphic: " + baseStr);
         return {};
     }
 
     std::uint8_t* mapPtr = nullptr;
     std::size_t mapSize = 0u;
-    readFileIntoArena(base + ".map.bin", arena, mapPtr, mapSize);
+    readFileIntoArena(mapPath, arena, mapPtr, mapSize);
 
     std::vector<std::uint8_t> palTmp;
     std::uint8_t* palPtr = nullptr;
     std::size_t palSize = 0u;
-    if (aegis::io::readBinaryFile(base + ".pal.bin", palTmp) && !palTmp.empty())
+    if (aegis::io::readBinaryFile(palPath, palTmp) && !palTmp.empty())
     {
         palPtr = internPalette(palTmp.data(), palTmp.size(), scope);
         if (palPtr != nullptr)
