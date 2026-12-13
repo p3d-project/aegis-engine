@@ -407,6 +407,27 @@ void setUISpriteGroupItems(entt::registry& registry,
 void clearUISpriteGroup(entt::registry& registry, const std::string& screenName, const std::string& widgetId);
 
 /**
+ * @brief Asynchronously preloads a list of UISpriteGroup graphic base paths into main RAM on a background task.
+ *
+ * Only paths not already present in the UISpriteGroup RAM cache are queued. Safe to call while
+ * animations (such as a dialogue box slide-in) are playing; VRAM/OAM is never touched by the worker.
+ *
+ * @param paths Span of base graphic paths (without .img.bin / .pal.bin suffix) to preload.
+ */
+void preloadUISpriteGroupAssets(etl::span<const etl::string_view> paths);
+
+/**
+ * @brief Returns true if no UISpriteGroup preload task is running, or the active task has finished.
+ * @return True when ready to commit via finishUISpriteGroupPreload().
+ */
+bool isUISpriteGroupPreloadDone();
+
+/**
+ * @brief Joins any active UISpriteGroup preload task and commits its loaded buffers into the RAM cache.
+ */
+void finishUISpriteGroupPreload();
+
+/**
  * @brief ECS UI system: applies deferred VBlank screen switches, ticks UIAnimators, and draws visible screens.
  * @param registry Active EnTT registry.
  */

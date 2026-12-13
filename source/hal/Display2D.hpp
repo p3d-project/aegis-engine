@@ -228,6 +228,12 @@ void setBlendAlpha(Screen screen, uint8_t eva, uint8_t evb);
 void commitDisplay2D();
 
 /**
+ * @brief Waits for any in-flight asynchronous VRAM DMA transfer to finish (no-op on PC/Web/Null).
+ * @note Must be called before freeing temporary RAM buffers that were recently uploaded via upload*().
+ */
+void waitForDma();
+
+/**
  * @brief Sets the screen backdrop color (palette index 0).
  * @param screen Target screen (MAIN or SUB).
  * @param rgb555 15-bit RGB555 color value.

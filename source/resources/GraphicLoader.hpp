@@ -16,6 +16,30 @@ namespace aegis::resources
 {
 
 /**
+ * @brief Bitmask selecting which graphic companion files (.img.bin, .pal.bin, .map.bin) to open.
+ * @details Skipping unused suffixes (e.g. .map.bin for sprites, .pal/.map for 3D textures) avoids
+ *          wasted SD/FAT fopen lookups on Nintendo DS.
+ */
+enum class GraphicLoadFlags : uint8_t
+{
+    TILES = 1u << 0,
+    PALETTE = 1u << 1,
+    MAP = 1u << 2,
+    TILES_AND_PALETTE = TILES | PALETTE,
+    ALL = TILES | PALETTE | MAP,
+};
+
+constexpr GraphicLoadFlags operator|(GraphicLoadFlags a, GraphicLoadFlags b) noexcept
+{
+    return static_cast<GraphicLoadFlags>(static_cast<uint8_t>(a) | static_cast<uint8_t>(b));
+}
+
+constexpr bool hasGraphicFlag(GraphicLoadFlags mask, GraphicLoadFlags flag) noexcept
+{
+    return (static_cast<uint8_t>(mask) & static_cast<uint8_t>(flag)) != 0u;
+}
+
+/**
  * @brief Loads, tracks, and deterministically frees 2D graphic assets (tiles, palettes, maps) using RAII FileBuffer.
  */
 class GraphicLoader
@@ -42,10 +66,11 @@ class GraphicLoader
     };
 
     /**
-     * @brief Loads tiles, optional palette, and optional map into main RAM without touching loader state or VRAM.
+     * @brief Loads requested graphic files into main RAM without touching loader state or VRAM.
      * @note Thread-safe: may be called from a background cothread/std::thread worker.
      */
-    static RawGraphicBuffers loadGraphicBuffers(const std::string& path);
+    static RawGraphicBuffers loadGraphicBuffers(const std::string& path,
+                                                GraphicLoadFlags flags = GraphicLoadFlags::ALL);
 
     /**
      * @brief Commits preloaded RAM buffers into this loader on the main thread and returns a GraphicAsset handle.
@@ -53,11 +78,12 @@ class GraphicLoader
     GraphicAsset commitGraphicBuffers(RawGraphicBuffers&& buffers);
 
     /**
-     * @brief Loads tiles (.img.bin), optional palette (.pal.bin), and optional map (.map.bin) into RAM.
+     * @brief Loads requested graphic files into RAM.
      * @param path Relative or full base asset path (supports both flat and directory-style paths).
+     * @param flags Bitmask selecting which companion files (.img/.pal/.map) to load.
      * @return GraphicAsset handle (id == -1 and null buffers on failure).
      */
-    GraphicAsset loadGraphic(const std::string& path);
+    GraphicAsset loadGraphic(const std::string& path, GraphicLoadFlags flags = GraphicLoadFlags::ALL);
 
     /**
      * @brief Releases a previously loaded graphic asset's RAM buffers immediately and invalidates @p asset.

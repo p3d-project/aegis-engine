@@ -107,4 +107,25 @@ void flushDataCache(const void* addr, uint32_t size)
     }
 }
 
+bool decompressLzss(const void* src, uint32_t srcSize, void* dst, uint32_t dstSize)
+{
+    if (src == nullptr || dst == nullptr || srcSize < 4u || dstSize == 0u)
+    {
+        return false;
+    }
+    const auto* bytes = static_cast<const uint8_t*>(src);
+    if (bytes[0] != 0x10u)
+    {
+        return false;
+    }
+    const uint32_t expectedSize = static_cast<uint32_t>(bytes[1]) | (static_cast<uint32_t>(bytes[2]) << 8) |
+                                  (static_cast<uint32_t>(bytes[3]) << 16);
+    if (expectedSize == 0u || expectedSize > dstSize)
+    {
+        return false;
+    }
+    swiDecompressLZSSWram(src, dst);
+    return true;
+}
+
 } // namespace aegis::hal

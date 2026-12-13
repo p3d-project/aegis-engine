@@ -7,6 +7,7 @@
 #include "resources/GraphicLoader.hpp"
 
 #include "core/Logger.hpp"
+#include "hal/Display2D.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -14,18 +15,27 @@
 namespace aegis::resources
 {
 
-GraphicLoader::RawGraphicBuffers GraphicLoader::loadGraphicBuffers(const std::string& path)
+GraphicLoader::RawGraphicBuffers GraphicLoader::loadGraphicBuffers(const std::string& path, GraphicLoadFlags flags)
 {
     RawGraphicBuffers out{};
-    out.tiles = aegis::io::openAssetFileBuffer(path, ".img.bin");
-    if (out.tiles.get() == nullptr)
+    if (hasGraphicFlag(flags, GraphicLoadFlags::TILES))
     {
-        logMessage(LogSeverity::WARNING, "Failed to load tiles for graphic: " + path);
-        return out;
+        out.tiles = aegis::io::openAssetFileBuffer(path, ".img.bin");
+        if (out.tiles.get() == nullptr)
+        {
+            logMessage(LogSeverity::WARNING, "Failed to load tiles for graphic: " + path);
+            return out;
+        }
     }
 
-    out.pal = aegis::io::openAssetFileBuffer(path, ".pal.bin");
-    out.map = aegis::io::openAssetFileBuffer(path, ".map.bin");
+    if (hasGraphicFlag(flags, GraphicLoadFlags::PALETTE))
+    {
+        out.pal = aegis::io::openAssetFileBuffer(path, ".pal.bin");
+    }
+    if (hasGraphicFlag(flags, GraphicLoadFlags::MAP))
+    {
+        out.map = aegis::io::openAssetFileBuffer(path, ".map.bin");
+    }
     return out;
 }
 
@@ -55,7 +65,7 @@ GraphicAsset GraphicLoader::commitGraphicBuffers(RawGraphicBuffers&& buffers)
     return asset;
 }
 
-GraphicAsset GraphicLoader::loadGraphic(const std::string& path)
+GraphicAsset GraphicLoader::loadGraphic(const std::string& path, GraphicLoadFlags flags)
 {
     if (mLoaded.full())
     {
@@ -63,7 +73,7 @@ GraphicAsset GraphicLoader::loadGraphic(const std::string& path)
         return GraphicAsset{};
     }
 
-    return commitGraphicBuffers(loadGraphicBuffers(path));
+    return commitGraphicBuffers(loadGraphicBuffers(path, flags));
 }
 
 void GraphicLoader::unloadGraphic(GraphicAsset& asset)
@@ -72,6 +82,9 @@ void GraphicLoader::unloadGraphic(GraphicAsset& asset)
     {
         return;
     }
+
+    // Ensure any in-flight async DMA reading from this buffer has finished before freeing RAM.
+    aegis::hal::waitForDma();
 
     auto it = std::find_if(
         mLoaded.begin(), mLoaded.end(), [id = asset.id](const StoredGraphic& entry) { return entry.id == id; });
@@ -86,6 +99,7 @@ void GraphicLoader::unloadGraphic(GraphicAsset& asset)
 
 void GraphicLoader::unloadAll()
 {
+    aegis::hal::waitForDma();
     mLoaded.clear();
 }
 

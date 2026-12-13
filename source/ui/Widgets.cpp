@@ -130,7 +130,15 @@ struct CachedSpriteGroupAsset
     aegis::resources::GraphicLoader::RawGraphicBuffers buffers;
 };
 
+struct SpriteGroupPreloadJob
+{
+    etl::vector<etl::string<128>, kMaxCachedGroupSprites> paths;
+    aegis::resources::GraphicLoader::RawGraphicBuffers results[kMaxCachedGroupSprites] = {};
+};
+
 etl::vector<CachedSpriteGroupAsset, kMaxCachedGroupSprites> gSpriteGroupCache;
+std::unique_ptr<SpriteGroupPreloadJob> gSpriteGroupPreloadJob;
+aegis::hal::TaskHandle gSpriteGroupPreloadTask = 0;
 
 const CachedSpriteGroupAsset* findCachedGroupSprite(etl::string_view path)
 {
@@ -144,8 +152,28 @@ const CachedSpriteGroupAsset* findCachedGroupSprite(etl::string_view path)
     return nullptr;
 }
 
+void storeCachedGroupSprite(const etl::string<128>& path, aegis::resources::GraphicLoader::RawGraphicBuffers&& buffers)
+{
+    if (buffers.tiles.get() == nullptr)
+    {
+        return;
+    }
+    if (findCachedGroupSprite(etl::string_view(path.data(), path.size())) != nullptr)
+    {
+        return;
+    }
+    if (gSpriteGroupCache.full())
+    {
+        aegis::hal::waitForDma();
+        gSpriteGroupCache.erase(gSpriteGroupCache.begin());
+    }
+    gSpriteGroupCache.emplace_back(CachedSpriteGroupAsset{path, std::move(buffers)});
+}
+
 void clearSpriteGroupCache()
 {
+    finishUISpriteGroupPreload();
+    aegis::hal::waitForDma();
     gSpriteGroupCache.clear();
 }
 
@@ -387,12 +415,14 @@ void UIWidget::onDraw(entt::registry& registry, UISprite& widget)
         }
         if (widget.asset.id <= -1)
         {
-            widget.asset = ctx->graphics->loadGraphic(std::string(widget.assetPath.data(), widget.assetPath.size()));
+            widget.asset = ctx->graphics->loadGraphic(std::string(widget.assetPath.data(), widget.assetPath.size()),
+                                                      aegis::resources::GraphicLoadFlags::TILES_AND_PALETTE);
         }
         if (!widget.altPalettePath.empty() && widget.altPalAsset.id <= -1)
         {
             widget.altPalAsset =
-                ctx->graphics->loadGraphic(std::string(widget.altPalettePath.data(), widget.altPalettePath.size()));
+                ctx->graphics->loadGraphic(std::string(widget.altPalettePath.data(), widget.altPalettePath.size()),
+                                           aegis::resources::GraphicLoadFlags::TILES_AND_PALETTE);
         }
         if (widget.asset.tiles != nullptr && widget.gfx != nullptr)
         {
@@ -473,6 +503,18 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
 
     if (widget.dirty && ctx->graphics)
     {
+        // If an asynchronous dialogue/group preload is already running (e.g., started during slide-in),
+        // finish and commit it while keeping audio pumping before checking for any remaining cache misses.
+        if (gSpriteGroupPreloadTask != 0 || gSpriteGroupPreloadJob != nullptr)
+        {
+            while (!isUISpriteGroupPreloadDone())
+            {
+                audioSystem(registry);
+                aegis::hal::yieldThread();
+            }
+            finishUISpriteGroupPreload();
+        }
+
         // 1. Stream any uncached sprite pieces from SD/NitroFS into main RAM on a background cothread
         //    while keeping the current bust intact (zero flash) and pumping audio (zero audio stutter).
         struct SpriteLoadJob
@@ -519,7 +561,8 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
                 for (std::size_t i = 0; i < j->paths.size(); ++i)
                 {
                     j->results[i] = aegis::resources::GraphicLoader::loadGraphicBuffers(
-                        std::string(j->paths[i].data(), j->paths[i].size()));
+                        std::string(j->paths[i].data(), j->paths[i].size()),
+                        aegis::resources::GraphicLoadFlags::TILES_AND_PALETTE);
                     aegis::hal::yieldThread();
                 }
                 return 0;
@@ -543,15 +586,7 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
             // Store loaded sprites in the bounded RAM cache for instant repeat character switches.
             for (std::size_t i = 0; i < job->paths.size(); ++i)
             {
-                if (job->results[i].tiles.get() == nullptr)
-                {
-                    continue;
-                }
-                if (gSpriteGroupCache.full())
-                {
-                    gSpriteGroupCache.erase(gSpriteGroupCache.begin());
-                }
-                gSpriteGroupCache.emplace_back(CachedSpriteGroupAsset{job->paths[i], std::move(job->results[i])});
+                storeCachedGroupSprite(job->paths[i], std::move(job->results[i]));
             }
         }
 
@@ -1086,5 +1121,86 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
             }
         }
         widget.cursorRendered = showCursor;
+    }
+}
+
+void preloadUISpriteGroupAssets(etl::span<const etl::string_view> paths)
+{
+    finishUISpriteGroupPreload();
+    if (paths.empty())
+    {
+        return;
+    }
+
+    auto job = std::make_unique<SpriteGroupPreloadJob>();
+    for (const etl::string_view pathView : paths)
+    {
+        if (pathView.empty() || findCachedGroupSprite(pathView) != nullptr)
+        {
+            continue;
+        }
+        bool alreadyQueued = false;
+        for (const auto& queued : job->paths)
+        {
+            if (etl::string_view(queued.data(), queued.size()) == pathView)
+            {
+                alreadyQueued = true;
+                break;
+            }
+        }
+        if (!alreadyQueued && !job->paths.full())
+        {
+            etl::string<128> p;
+            p.assign(pathView.data(), std::min(pathView.size(), p.max_size()));
+            job->paths.push_back(p);
+        }
+    }
+
+    if (job->paths.empty())
+    {
+        return;
+    }
+
+    auto worker = [](void* arg) -> int
+    {
+        auto* j = static_cast<SpriteGroupPreloadJob*>(arg);
+        for (std::size_t i = 0; i < j->paths.size(); ++i)
+        {
+            j->results[i] = aegis::resources::GraphicLoader::loadGraphicBuffers(
+                std::string(j->paths[i].data(), j->paths[i].size()),
+                aegis::resources::GraphicLoadFlags::TILES_AND_PALETTE);
+            aegis::hal::yieldThread();
+        }
+        return 0;
+    };
+
+    gSpriteGroupPreloadJob = std::move(job);
+    gSpriteGroupPreloadTask = aegis::hal::spawnTask(worker, gSpriteGroupPreloadJob.get(), 8192);
+    if (gSpriteGroupPreloadTask == 0)
+    {
+        worker(gSpriteGroupPreloadJob.get());
+        finishUISpriteGroupPreload();
+    }
+}
+
+bool isUISpriteGroupPreloadDone()
+{
+    return gSpriteGroupPreloadTask == 0 || aegis::hal::isTaskDone(gSpriteGroupPreloadTask);
+}
+
+void finishUISpriteGroupPreload()
+{
+    if (gSpriteGroupPreloadTask != 0)
+    {
+        aegis::hal::joinTask(gSpriteGroupPreloadTask);
+        gSpriteGroupPreloadTask = 0;
+    }
+    if (gSpriteGroupPreloadJob != nullptr)
+    {
+        for (std::size_t i = 0; i < gSpriteGroupPreloadJob->paths.size(); ++i)
+        {
+            storeCachedGroupSprite(gSpriteGroupPreloadJob->paths[i], std::move(gSpriteGroupPreloadJob->results[i]));
+        }
+        gSpriteGroupPreloadJob.reset();
     }
 }

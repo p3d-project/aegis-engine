@@ -53,4 +53,15 @@ void runMainLoop(void (*frameCallback)(void*), void* userData);
  */
 void flushDataCache(const void* addr, uint32_t size);
 
+/**
+ * @brief Decompresses a Nintendo LZ77 (0x10 header) payload into a pre-allocated destination buffer.
+ * @note Uses hardware BIOS swiDecompressLZSSWram on NDS and a portable decoder on PC/Web/Null.
+ * @param src Pointer to compressed data starting with the 4-byte 0x10 header.
+ * @param srcSize Size of compressed buffer in bytes.
+ * @param dst Destination buffer of at least @p dstSize bytes.
+ * @param dstSize Expected uncompressed byte length (matching the 24-bit length in the 0x10 header).
+ * @return True if decompression succeeded; false if the header or stream is malformed.
+ */
+bool decompressLzss(const void* src, uint32_t srcSize, void* dst, uint32_t dstSize);
+
 } // namespace aegis::hal

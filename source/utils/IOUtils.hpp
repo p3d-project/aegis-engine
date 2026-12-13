@@ -281,6 +281,14 @@ FileBuffer openFileBuffer(const std::string& path);
 FileBuffer openAssetFileBuffer(const std::string& path, const char* suffix);
 
 /**
+ * @brief Decompresses a Nintendo LZ77 (0x10 header) buffer into a newly allocated RAII FileBuffer.
+ * @param src Pointer to compressed payload starting with 0x10 header.
+ * @param srcSize Size of compressed payload in bytes.
+ * @return Owning FileBuffer with decompressed bytes, or an empty FileBuffer on failure.
+ */
+FileBuffer decompressLzssBuffer(const void* src, uint32_t srcSize);
+
+/**
      * @brief Resolves the on-disk path for an asset, allowing it to be stored either
      * as a flat file or grouped in its own subdirectory.
      *

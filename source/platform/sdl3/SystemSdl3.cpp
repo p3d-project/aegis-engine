@@ -4,6 +4,7 @@
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
+#include "hal/LzssDecode.hpp"
 #include "hal/System.hpp"
 #include "platform/sdl3/Sdl3Internal.hpp"
 
@@ -529,6 +530,11 @@ void runMainLoop(void (*frameCallback)(void*), void* userData)
 
 void flushDataCache(const void*, uint32_t)
 {
+}
+
+bool decompressLzss(const void* src, uint32_t srcSize, void* dst, uint32_t dstSize)
+{
+    return detail::decodeLzss10(src, srcSize, dst, dstSize);
 }
 
 } // namespace aegis::hal

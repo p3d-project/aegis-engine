@@ -82,12 +82,15 @@ void copyHalfWords(void* dst, const void* src, uint32_t bytes)
 
 void dmaCopyFast(const void* src, void* dst, uint32_t len)
 {
+    while (dmaBusy(3))
+    {
+    }
     DC_FlushRange(src, len);
     const uintptr_t srcAddr = reinterpret_cast<uintptr_t>(src);
     const uintptr_t dstAddr = reinterpret_cast<uintptr_t>(dst);
     if (((srcAddr | dstAddr | len) & 3u) == 0u)
     {
-        dmaCopyWords(3, src, dst, len);
+        dmaCopyWordsAsynch(3, src, dst, len);
     }
     else
     {
@@ -424,7 +427,15 @@ void setBlendAlpha(Screen screen, uint8_t eva, uint8_t evb)
 
 void commitDisplay2D()
 {
+    waitForDma();
     bgUpdate();
+}
+
+void waitForDma()
+{
+    while (dmaBusy(3))
+    {
+    }
 }
 
 void setBackdropColor(Screen screen, uint16_t rgb555)
@@ -450,6 +461,7 @@ int initVideoDisplay(uint8_t bpp)
 
 void resetDisplay2D()
 {
+    waitForDma();
     ::setBrightness(3, -16);
     REG_BLDCNT = 0;
     REG_BLDALPHA = 0;

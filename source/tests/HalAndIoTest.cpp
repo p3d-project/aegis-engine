@@ -1,9 +1,13 @@
+#include "Scene.hpp"
 #include "hal/Display2D.hpp"
 #include "hal/Input.hpp"
 #include "hal/Renderer3D.hpp"
+#include "hal/System.hpp"
 #include "hal/Thread.hpp"
 #include "platform/sdl3/GxDecoderSdl3.hpp"
+#include "resources/GraphicLoader.hpp"
 #include "systems/AudioSystem.hpp"
+#include "ui/UI.hpp"
 #include "utils/IOUtils.hpp"
 #include "utils/MathUtils.hpp"
 
@@ -113,6 +117,7 @@ TEST(HalAndIoTest, ResolveSpriteDimsCoversStandardAndFallbackSizes)
 
 TEST(HalAndIoTest, SyntheticInputUpdatesKeysAndTouchOnNullHal)
 {
+    using aegis::hal::Key;
     using namespace aegis::hal;
     const uint32_t down = keyBit(Key::A) | keyBit(Key::START);
     const uint32_t held = keyBit(Key::RIGHT);
@@ -625,4 +630,109 @@ TEST(HalAndIoTest, OpenAssetFileBufferSupportsFlatAndDirectoryGroupedPaths)
 
     aegis::io::setBasePath(prevBase);
     std::filesystem::remove_all(tempRoot);
+}
+
+TEST(HalAndIoTest, GraphicLoadFlagsSkipsUnusedCompanionFiles)
+{
+    ScopedTempDir tmpDir("graphic_flags_test");
+    const std::string tileBytes = "TILE_DATA_1234";
+    const std::string palBytes = "PAL_DATA";
+    const std::string mapBytes = "MAP_DATA";
+    {
+        std::ofstream f(tmpDir.path / "sprite.img.bin", std::ios::binary);
+        f.write(tileBytes.data(), static_cast<std::streamsize>(tileBytes.size()));
+    }
+    {
+        std::ofstream f(tmpDir.path / "sprite.pal.bin", std::ios::binary);
+        f.write(palBytes.data(), static_cast<std::streamsize>(palBytes.size()));
+    }
+    {
+        std::ofstream f(tmpDir.path / "sprite.map.bin", std::ios::binary);
+        f.write(mapBytes.data(), static_cast<std::streamsize>(mapBytes.size()));
+    }
+
+    ScopedBasePathGuard baseGuard(tmpDir.path.generic_string() + "/");
+
+    using aegis::resources::GraphicLoader;
+    using aegis::resources::GraphicLoadFlags;
+
+    const auto tilesOnly = GraphicLoader::loadGraphicBuffers("sprite", GraphicLoadFlags::TILES);
+    EXPECT_NE(tilesOnly.tiles.get(), nullptr);
+    EXPECT_EQ(tilesOnly.tiles.length(), tileBytes.size());
+    EXPECT_EQ(tilesOnly.pal.get(), nullptr);
+    EXPECT_EQ(tilesOnly.map.get(), nullptr);
+
+    const auto tilesAndPal = GraphicLoader::loadGraphicBuffers("sprite", GraphicLoadFlags::TILES_AND_PALETTE);
+    EXPECT_NE(tilesAndPal.tiles.get(), nullptr);
+    EXPECT_NE(tilesAndPal.pal.get(), nullptr);
+    EXPECT_EQ(tilesAndPal.pal.length(), palBytes.size());
+    EXPECT_EQ(tilesAndPal.map.get(), nullptr);
+
+    const auto allBufs = GraphicLoader::loadGraphicBuffers("sprite", GraphicLoadFlags::ALL);
+    EXPECT_NE(allBufs.tiles.get(), nullptr);
+    EXPECT_NE(allBufs.pal.get(), nullptr);
+    EXPECT_NE(allBufs.map.get(), nullptr);
+    EXPECT_EQ(allBufs.map.length(), mapBytes.size());
+}
+
+TEST(HalAndIoTest, DecompressLzssRoundTripAndInvalidHeaderRejection)
+{
+    // Encode "ABCDABCDAB" (10 bytes) in Nintendo Type 0x10 LZ77:
+    // Header: 0x10, size = 10 (0x0A, 0x00, 0x00)
+    // Flags byte: 0b00001000 = 0x08 (4 literals 'A','B','C','D', then 1 back-ref len=6 disp=4 -> b1=0x30, b2=0x03)
+    const uint8_t compressed[] = {0x10u, 0x0Au, 0x00u, 0x00u, 0x08u, 'A', 'B', 'C', 'D', 0x30u, 0x03u};
+
+    const FileBuffer decoded = aegis::io::decompressLzssBuffer(compressed, sizeof(compressed));
+    ASSERT_NE(decoded.get(), nullptr);
+    ASSERT_EQ(decoded.length(), 10u);
+    EXPECT_EQ(std::memcmp(decoded.get(), "ABCDABCDAB", 10u), 0);
+
+    // Invalid magic byte (0x11 instead of 0x10) must be rejected
+    const uint8_t badMagic[] = {0x11u, 0x04u, 0x00u, 0x00u, 0x00u, 'A', 'B', 'C', 'D'};
+    const FileBuffer badDecoded = aegis::io::decompressLzssBuffer(badMagic, sizeof(badMagic));
+    EXPECT_EQ(badDecoded.get(), nullptr);
+    EXPECT_EQ(badDecoded.length(), 0u);
+
+    // Truncated stream must be rejected
+    const uint8_t truncated[] = {0x10u, 0x10u, 0x00u, 0x00u, 0x00u, 'A'};
+    const FileBuffer truncDecoded = aegis::io::decompressLzssBuffer(truncated, sizeof(truncated));
+    EXPECT_EQ(truncDecoded.get(), nullptr);
+}
+
+TEST(HalAndIoTest, PreloadUISpriteGroupAssetsAndLoadSceneFromBuffer)
+{
+    ScopedTempDir tmpDir("preload_and_scene_buf_test");
+    const std::string tileBytes = "BUST_TILES";
+    const std::string palBytes = "BUST_PAL";
+    {
+        std::ofstream f(tmpDir.path / "bust_a.img.bin", std::ios::binary);
+        f.write(tileBytes.data(), static_cast<std::streamsize>(tileBytes.size()));
+    }
+    {
+        std::ofstream f(tmpDir.path / "bust_a.pal.bin", std::ios::binary);
+        f.write(palBytes.data(), static_cast<std::streamsize>(palBytes.size()));
+    }
+
+    ScopedBasePathGuard baseGuard(tmpDir.path.generic_string() + "/");
+
+    const etl::string_view paths[] = {"bust_a", "bust_a"};
+    preloadUISpriteGroupAssets(etl::span<const etl::string_view>(paths, 2));
+    EXPECT_TRUE(isUISpriteGroupPreloadDone());
+    finishUISpriteGroupPreload();
+    aegis::hal::waitForDma();
+
+    // Build a minimal valid FlatBuffers SceneDef in memory and load via loadSceneFromBuffer
+    flatbuffers::FlatBufferBuilder fbb(128);
+    const auto sceneOff = Scenes::CreateSceneDef(fbb);
+    fbb.Finish(sceneOff);
+
+    std::vector<std::uint8_t> bytes(fbb.GetBufferPointer(), fbb.GetBufferPointer() + fbb.GetSize());
+    entt::registry registry;
+    EXPECT_TRUE(loadSceneFromBuffer(registry, std::move(bytes)));
+    EXPECT_NE(getActiveSceneDef(registry), nullptr);
+
+    // Empty / corrupted buffers must fail without crashing
+    std::vector<std::uint8_t> emptyBytes;
+    EXPECT_FALSE(loadSceneFromBuffer(registry, std::move(emptyBytes)));
+    unloadScene(registry);
 }

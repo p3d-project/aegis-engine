@@ -87,10 +87,14 @@ struct SceneRuntimeContext
     int scrollX = 0;
     int scrollY = 0;
 
-    // Fade-out transition state
+    // Fade-out transition state & background next-scene preloading
     bool fadingOut = false;
     Timer fadeOutTimer;
     std::string fadeOutTargetScene;
+    aegis::hal::TaskHandle preloadedSceneTask = 0;
+    std::string preloadedScenePath;
+    std::string preloadedSceneFullPath;
+    std::vector<uint8_t> preloadedSceneBuffer;
 
     // Continuous effects state
     etl::vector<EffectRuntimeState, 8> effectStates;
@@ -284,11 +288,66 @@ void revealSpriteInOam(AllocatedSprite& sp)
     sp.revealed = true;
 }
 
-bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, const std::string& relPath)
+void cancelScenePreload(SceneRuntimeContext& rt)
+{
+    if (rt.preloadedSceneTask != 0)
+    {
+        aegis::hal::joinTask(rt.preloadedSceneTask);
+        rt.preloadedSceneTask = 0;
+    }
+    rt.preloadedScenePath.clear();
+    rt.preloadedSceneFullPath.clear();
+    rt.preloadedSceneBuffer.clear();
+}
+
+void startScenePreload(SceneRuntimeContext& rt, const std::string& relPath)
+{
+    cancelScenePreload(rt);
+    if (relPath.empty())
+    {
+        return;
+    }
+
+    rt.preloadedScenePath = relPath;
+    rt.preloadedSceneFullPath = aegis::io::getBasePath() + relPath;
+    rt.preloadedSceneBuffer.clear();
+
+    auto worker = [](void* arg) -> int
+    {
+        auto* ctx = static_cast<SceneRuntimeContext*>(arg);
+        if (!aegis::io::readBinaryFile(ctx->preloadedSceneFullPath, ctx->preloadedSceneBuffer))
+        {
+            ctx->preloadedSceneBuffer.clear();
+        }
+        return 0;
+    };
+
+    rt.preloadedSceneTask = aegis::hal::spawnTask(worker, &rt, 8192);
+    if (rt.preloadedSceneTask == 0)
+    {
+        worker(&rt);
+    }
+}
+
+void beginSceneFadeOut(SceneRuntimeContext& rt, std::string targetScene, std::int32_t fadeRaw)
+{
+    rt.fadingOut = true;
+    rt.fadeOutTargetScene = std::move(targetScene);
+    rt.fadeOutTimer.start(ae::q20_12_t::from_raw_value(fadeRaw));
+    startScenePreload(rt, rt.fadeOutTargetScene);
+}
+
+bool initializeLoadedScene(entt::registry& registry,
+                           SceneRuntimeContext& rt,
+                           const std::string& relPath,
+                           std::vector<uint8_t>* preloadedBytes = nullptr)
 {
     const std::string basePath = aegis::io::getBasePath();
     const std::string fullPath = basePath + relPath;
-    if (!loadScene(registry, etl::string_view(fullPath.data(), fullPath.size())))
+    const bool loaded = (preloadedBytes != nullptr && !preloadedBytes->empty())
+                            ? loadSceneFromBuffer(registry, std::move(*preloadedBytes))
+                            : loadScene(registry, etl::string_view(fullPath.data(), fullPath.size()));
+    if (!loaded)
     {
         logMessage(LogSeverity::ERROR, "sceneSystem: failed to load scene " + fullPath);
         return false;
@@ -396,7 +455,7 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
                 if (tex && tex->name())
                 {
                     j->rawBuffers[i] = aegis::resources::GraphicLoader::loadGraphicBuffers(
-                        j->envDir + gritBaseName(tex->name()->c_str()));
+                        j->envDir + gritBaseName(tex->name()->c_str()), aegis::resources::GraphicLoadFlags::TILES);
                 }
                 aegis::hal::yieldThread();
             }
@@ -530,7 +589,8 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
                                                        ? aegis::hal::SpriteColorDepth::COLOR_256
                                                        : aegis::hal::SpriteColorDepth::COLOR_16;
         aegis::hal::SpriteGfxHandle gfxMem = aegis::hal::allocSpriteGfx(screenTarget, dims, depth);
-        GraphicAsset asset = rt.graphics.loadGraphic(spCfg->asset_path()->str());
+        GraphicAsset asset =
+            rt.graphics.loadGraphic(spCfg->asset_path()->str(), aegis::resources::GraphicLoadFlags::TILES_AND_PALETTE);
         if (asset.tiles && gfxMem)
         {
             aegis::hal::uploadSpriteTiles(gfxMem, asset.tiles, asset.tilesLen);
@@ -1229,6 +1289,7 @@ void shutdownSceneHardware(entt::registry& registry)
 
     if (rt != nullptr)
     {
+        cancelScenePreload(*rt);
         rt->env.cleanup();
         if (rt->is3DActive)
         {
@@ -1266,13 +1327,30 @@ void sceneSystem(entt::registry& registry)
     {
         if (pendingFadeRaw > 0 && rt.initialized)
         {
-            rt.fadingOut = true;
-            rt.fadeOutTargetScene = std::move(pendingRelPath);
-            rt.fadeOutTimer.start(ae::q20_12_t::from_raw_value(pendingFadeRaw));
+            beginSceneFadeOut(rt, std::move(pendingRelPath), pendingFadeRaw);
             return;
         }
+
+        std::vector<uint8_t> preloadedBytes;
+        if (rt.preloadedScenePath == pendingRelPath)
+        {
+            if (rt.preloadedSceneTask != 0)
+            {
+                while (!aegis::hal::isTaskDone(rt.preloadedSceneTask))
+                {
+                    audioSystem(registry);
+                    aegis::hal::yieldThread();
+                }
+                aegis::hal::joinTask(rt.preloadedSceneTask);
+                rt.preloadedSceneTask = 0;
+            }
+            preloadedBytes = std::move(rt.preloadedSceneBuffer);
+            rt.preloadedScenePath.clear();
+            rt.preloadedSceneFullPath.clear();
+        }
+
         shutdownSceneHardware(registry);
-        initializeLoadedScene(registry, rt, pendingRelPath);
+        initializeLoadedScene(registry, rt, pendingRelPath, preloadedBytes.empty() ? nullptr : &preloadedBytes);
         return;
     }
 
@@ -1316,9 +1394,7 @@ void sceneSystem(entt::registry& registry)
             ctrl->stopInternalAudio();
             if (vid->skip_fade_out_raw() > 0 && vid->next_scene())
             {
-                rt.fadingOut = true;
-                rt.fadeOutTargetScene = vid->next_scene()->str();
-                rt.fadeOutTimer.start(ae::q20_12_t::from_raw_value(vid->skip_fade_out_raw()));
+                beginSceneFadeOut(rt, vid->next_scene()->str(), vid->skip_fade_out_raw());
             }
             else if (vid->next_scene())
             {
@@ -1378,9 +1454,7 @@ void sceneSystem(entt::registry& registry)
                 {
                     if (tr->fade_out_raw() > 0)
                     {
-                        rt.fadingOut = true;
-                        rt.fadeOutTargetScene = tr->next_scene()->str();
-                        rt.fadeOutTimer.start(ae::q20_12_t::from_raw_value(tr->fade_out_raw()));
+                        beginSceneFadeOut(rt, tr->next_scene()->str(), tr->fade_out_raw());
                     }
                     else
                     {

@@ -958,6 +958,10 @@ void commitDisplay2D()
 {
 }
 
+void waitForDma()
+{
+}
+
 void setBackdropColor(Screen screen, uint16_t rgb555)
 {
     setBgPaletteColor(screen, 0, rgb555);

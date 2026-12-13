@@ -136,6 +136,10 @@ void commitDisplay2D()
 {
 }
 
+void waitForDma()
+{
+}
+
 void setBackdropColor(Screen, uint16_t)
 {
 }

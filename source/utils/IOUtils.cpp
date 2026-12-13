@@ -7,6 +7,7 @@
 
 #include "IOUtils.hpp"
 #include "core/Logger.hpp"
+#include "hal/System.hpp"
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -169,5 +170,35 @@ FileBuffer openAssetFileBuffer(const std::string& path, const char* suffix)
         path.substr(slash == std::string::npos ? 0 : slash + 1, end - (slash == std::string::npos ? 0 : slash + 1) + 1);
     void* ptr = readFileToBuffer(prefix + path.substr(0, end + 1) + "/" + leaf + suffix, &size);
     return FileBuffer(ptr, size);
+}
+
+FileBuffer decompressLzssBuffer(const void* src, uint32_t srcSize)
+{
+    if (src == nullptr || srcSize < 4u)
+    {
+        return FileBuffer{};
+    }
+    const auto* header = static_cast<const uint8_t*>(src);
+    if (header[0] != 0x10u)
+    {
+        return FileBuffer{};
+    }
+    const uint32_t uncompressedSize = static_cast<uint32_t>(header[1]) | (static_cast<uint32_t>(header[2]) << 8) |
+                                      (static_cast<uint32_t>(header[3]) << 16);
+    if (uncompressedSize == 0u)
+    {
+        return FileBuffer{};
+    }
+    void* dst = std::malloc(uncompressedSize);
+    if (dst == nullptr)
+    {
+        return FileBuffer{};
+    }
+    if (!aegis::hal::decompressLzss(src, srcSize, dst, uncompressedSize))
+    {
+        std::free(dst);
+        return FileBuffer{};
+    }
+    return FileBuffer(dst, uncompressedSize);
 }
 } // namespace aegis::io

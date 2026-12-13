@@ -11,6 +11,7 @@
 #include <etl/string_view.h>
 #include <etl/vector.h>
 #include <string>
+#include <vector>
 
 /**
  * @brief Domain event emitted by data-driven scene triggers or input bindings.
@@ -47,6 +48,18 @@ void loadScene(entt::registry& registry, Scenes::SceneDef* sceneDef);
  * @return true if the scene loaded and verified successfully.
  */
 bool loadScene(entt::registry& registry, etl::string_view binaryPath);
+
+/**
+ * @brief Load a scene from an already-read FlatBuffers byte buffer and transfer ownership to the registry.
+ *
+ * Used by background fade-out preloading so the scene .bin is read once on a worker thread
+ * and committed on the main thread without re-reading from storage.
+ *
+ * @param registry  Registry to populate.
+ * @param bytes     Raw FlatBuffers scene binary bytes (moved into the registry on success).
+ * @return true if the buffer verified and loaded successfully.
+ */
+bool loadSceneFromBuffer(entt::registry& registry, std::vector<std::uint8_t>&& bytes);
 
 /**
  * @brief Unload the current scene from ECS.
