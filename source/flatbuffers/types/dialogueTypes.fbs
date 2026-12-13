@@ -1,0 +1,43 @@
+namespace Types;
+
+table DialogueSpriteDef {
+  sprite_size:int32;
+  color_format:int32;
+  x:int16 = 0;
+  y:int16 = 0;
+  priority:int8 = 2;
+  asset_path:string;
+  sprite_type:int16 = 0;
+  sprite_variant:int16 = 0;
+}
+
+table DialogueBustDef {
+  id:uint16 (key);
+  name:string;
+  sprites:[DialogueSpriteDef];
+}
+
+table DialogueChoiceDef {
+  label:string;
+  selected:bool = false;
+  next_node:int32 = -1;
+}
+
+table DialogueNodeDef {
+  id:int32 (key);
+  speaker:string;
+  text:string;
+  bust_id:int16 = -1;
+  prev_node:int32 = -1;
+  next_node:int32 = -1;
+  choices:[DialogueChoiceDef];
+}
+
+table DialogueGraph {
+  name:string;
+  start_node:int32 = 0;
+  busts:[DialogueBustDef];
+  nodes:[DialogueNodeDef];
+}
+
+root_type DialogueGraph;

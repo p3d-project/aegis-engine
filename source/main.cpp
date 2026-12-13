@@ -1,44 +1,30 @@
 /**
  * @file    main.cpp
- * @brief   Aegis Engine Nintendo DS entry point
+ * @brief   Aegis Engine Nintendo DS standalone entry point.
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
-#include "scene.hpp"
-#include "systems/systems.hpp"
-#include "ui/ui.hpp"
-#include <entt/entt.hpp>
+#include "Engine.hpp"
+#include "Scene.hpp"
 #include <etl/string_view.h>
-#include <filesystem.h>
-#include <nds.h>
 
-constexpr etl::string_view scenesPath = "nitro:/scenes.bin";
+constexpr etl::string_view scenesPath = "scenes.bin";
 
-int main()
+/**
+ * @brief Entry point for the standalone Aegis Engine demo ROM.
+ * @param argc Command-line argument count.
+ * @param argv Command-line argument vector.
+ * @return Exit status code.
+ */
+int main(int argc, char* argv[])
 {
-    defaultExceptionHandler();
-    const bool nitroReady = nitroFSInit(nullptr);
-    entt::registry registry;
-    UIScreenId uiScreen = UIScreenId::MainMenu;
-
-    // load initial scene
-    if (nitroReady)
+    aegis::Engine engine(argc, argv, {.initAudio = false, .initCamera = false, .useNitroFs = true});
+    if (!engine.isReady())
     {
-        loadScene(registry, scenesPath.data());
+        return 1;
     }
 
-    // load initial UI
-    loadUI(uiScreen);
-
-    // Run ECS
-    while (true)
-    {
-        inputSystem(registry);
-        renderSystem(registry);
-        exampleSystem(registry);
-        renderUI(registry, UIScreenId::MainMenu);
-    }
-
-    unloadUI(uiScreen);
-    unloadScene(registry);
+    requestSceneTransition(engine.registry(), scenesPath);
+    engine.run();
+    return 0;
 }

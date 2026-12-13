@@ -1,20 +1,42 @@
-include "components/components.fbs";
-
-// TODO: figure out a way to import enums from the BlocksDS SDK
+include "types/audioTypes.fbs";
+include "types/cameraTypes.fbs";
+include "types/environmentTypes.fbs";
+include "types/graphicsTypes.fbs";
+include "types/modelTypes.fbs";
+include "types/movementTypes.fbs";
+include "types/ndsTypes.fbs";
+include "types/renderTypes.fbs";
+include "types/textTypes.fbs";
+include "types/uiTypes.fbs";
 
 namespace Scenes;
 
-struct IntPair {
-  first:int;
-  second:int;
+struct BrightnessConfig {
+  screen:Nds.ScreenTarget;
+  level:int32; // -16..16
 }
 
-struct IntFive {
-  first:int;
-  second:int;
-  third:int;
-  fourth:int;
-  fifth:int;
+table BgInitConfig {
+  layer:int32 = -1;
+  type:Nds.BgType = None;
+  size:Nds.BgSize = None;
+  map_base:int32 = 0;
+  tile_base:int32 = 0;
+  asset_path:string;
+  ext_palette_slot:int32 = -1; // -1 = standard BG_PALETTE(_SUB), 0..3 = VRAM_E/VRAM_H extended palette slot
+  clear_map_bytes:int32 = 0;
+  initially_hidden:bool = false;
+  has_center:bool = false;
+  center_x:int32 = 0;
+  center_y:int32 = 0;
+  has_scroll:bool = false;
+  scroll_x:int32 = 0;
+  scroll_y:int32 = 0;
+}
+
+struct BgPriorityConfig {
+  bg_id:int32;
+  priority:int32;
 }
 
 table SceneData {
@@ -22,31 +44,153 @@ table SceneData {
 }
 
 table GraphicsData {
-  video_set_mode:int = -1;
-  video_set_mode_sub:int = -1;
-  vram_set_bank_a:int = -1;
-  vram_set_bank_b:int = -1;
-  vram_set_bank_c:int = -1;
-  vram_set_bank_d:int = -1;
-  vram_set_bank_e:int = -1;
-  vram_set_bank_f:int = -1;
-  vram_set_bank_g:int = -1;
-  vram_set_bank_h:int = -1;
-  vram_set_bank_i:int = -1;
+  video_set_mode:Nds.VideoMode = None;
+  video_display_flags:Nds.DisplayFlags = 0;
+  video_set_mode_sub:Nds.VideoMode = None;
+  video_display_flags_sub:Nds.DisplayFlags = 0;
+  vram_set_bank_a:Nds.VramBankA = None;
+  vram_set_bank_b:Nds.VramBankB = None;
+  vram_set_bank_c:Nds.VramBankC = None;
+  vram_set_bank_d:Nds.VramBankD = None;
+  vram_set_bank_e:Nds.VramBankE = None;
+  vram_set_bank_f:Nds.VramBankF = None;
+  vram_set_bank_g:Nds.VramBankG = None;
+  vram_set_bank_h:Nds.VramBankH = None;
+  vram_set_bank_i:Nds.VramBankI = None;
   bg_ext_palette_enable:bool = false;
   bg_ext_palette_enable_sub:bool = false;
-  set_brightness:IntPair;
-  bg_init:[IntFive];
-  bg_init_sub:[IntFive];
-  bg_set_priority:[IntPair];
+  set_brightness:BrightnessConfig;
+  bg_init:[BgInitConfig];
+  bg_init_sub:[BgInitConfig];
+  bg_set_priority:[BgPriorityConfig];
+  oam_main_mapping:Nds.OamMapping = None;
+  oam_main_ext_palette:bool = false;
+  oam_sub_mapping:Nds.OamMapping = None;
+  oam_sub_ext_palette:bool = false;
+  initial_bldcnt:Nds.BlendFlags = 0;
+  initial_bldalpha_eva:int32 = 0;
+  initial_bldalpha_evb:int32 = 0;
+  initial_bldcnt_sub:Nds.BlendFlags = 0;
+  initial_bldalpha_sub_eva:int32 = 0;
+  initial_bldalpha_sub_evb:int32 = 0;
+  backdrop_color:uint16 = 0;
+  backdrop_color_sub:uint16 = 0;
 }
 
-// NOTE: add new components here. By default, all fields are optional
+table VideoSceneDef {
+  filename:string;
+  fps_raw:int32 = 61440;          // Q20.12 fallback FPS (15.0)
+  skip_keys:Nds.KeyFlags = 0;
+  skip_fade_out_raw:int32 = 1229; // Q20.12 seconds (0.3s)
+  next_scene:string;
+}
+
+table UIScreenBinding {
+  name:string;
+  path:string;
+  initially_visible:bool = false;
+}
+
+table UILabelOverride {
+  screen_name:string;
+  widget_id:string;
+  text:string;
+}
+
+enum TimelineStepKind : ubyte {
+  BrightnessFade = 0,
+  Hold = 1,
+  BlendFade = 2,
+  BgScrollSlide = 3,
+  DrawText = 4,
+  Transition = 5
+}
+
+table TimelineStep {
+  kind:TimelineStepKind = BrightnessFade;
+  screen:Nds.ScreenTarget = Both;
+  sub_screen:bool = false;
+  start_value:int32 = 0;
+  end_value:int32 = 0;
+  duration_raw:int32 = 0;     // Q20.12 seconds (uses Timer when > 0)
+  frame_interval:int32 = 0;   // step by 1 every N frames when duration_raw == 0
+  bldcnt:Nds.BlendFlags = 0;
+  sub_bldcnt:Nds.BlendFlags = 0;
+  also_fade_sub_brightness:bool = false;
+  reveal_sprites:bool = false;
+  clear_sprite_blend_on_end:bool = false;
+  bg_id:int32 = -1;
+  show_bg:bool = false;
+  start_x:int32 = 0;
+  start_y:int32 = 0;
+  target_x:int32 = 0;
+  target_y:int32 = 0;
+  ease_divisor:int32 = 6;
+  skippable:bool = false;
+  skip_keys:Nds.KeyFlags = 0; // 0 + skippable = any key
+  text_x:int32 = 0;
+  text_y:int32 = 0;
+  text_color:Types.TextColor = White;
+  text_bold:bool = false;
+  text:string;
+  next_scene:string;
+}
+
+enum SceneEffectKind : ubyte {
+  AlphaPulse = 0,
+  BgSineRotation = 1
+}
+
+table SceneEffect {
+  kind:SceneEffectKind = AlphaPulse;
+  sub_screen:bool = false;
+  bldcnt:Nds.BlendFlags = 0;
+  min_eva:int32 = 0;
+  max_eva:int32 = 16;
+  frame_interval:int32 = 4;
+  bg_id:int32 = -1;
+  show_bg:bool = false;
+  base_speed:int32 = 20;
+  fluctuation:int32 = 50;
+  wave_step:int32 = 50;
+  scale_x:int32 = 256;
+  scale_y:int32 = 256;
+}
+
+table InputTransitionDef {
+  keys:Nds.KeyFlags = 0;
+  sfx_id:int32 = -1;
+  pause_music:bool = true;
+  fade_out_raw:int32 = 0; // Q20.12 seconds
+  next_scene:string;
+  event_id:string;
+  only_when_idle:bool = true;
+  active_from_step:int32 = -1; // >= 0 enables input once timeline reaches this step index
+}
+
+table TileTriggerDef {
+  tile_id:uint16;
+  require_confirm:bool = false;
+  confirm_keys:Nds.KeyFlags = 1; // KEY_A
+  prompt_screen:string;
+  prompt_widget:string;
+  prompt_text:string;
+  next_scene:string;
+  event_id:string;
+  event_target:string;
+  prompt_bold:bool = false;
+  prompt_color:int32 = -1;
+}
+
+// Read-only scene entity blueprint (populated into C++ POD ECS components at scene load)
 table Entity {
   name:string;
-  position:Components.Position;
-  velocity:Components.Velocity;
-  input:Components.Input;
+  camera:Types.CameraConfig;
+  movement:Types.MovementConfig;
+  animation:Types.AnimationConfig;
+  sprite:Types.SpriteConfig;
+  text:Types.TextConfig;
+  music:Types.MusicConfig;
 }
 
 table SceneDef {
@@ -54,6 +198,19 @@ table SceneDef {
   scene_data:SceneData;
   graphics_data:GraphicsData;
   entities:[Entity];
+  view_3d_config:Types.View3DConfig;
+  environment:Types.EnvironmentConfig;
+  camera:Types.CameraConfig;
+  music:Types.MusicConfig;
+  environment_path:string;
+  video:VideoSceneDef;
+  sfx_preload:[int32];
+  ui_bindings:[UIScreenBinding];
+  ui_label_overrides:[UILabelOverride];
+  timeline:[TimelineStep];
+  effects:[SceneEffect];
+  input_transitions:[InputTransitionDef];
+  tile_triggers:[TileTriggerDef];
 }
 
 root_type SceneDef;
