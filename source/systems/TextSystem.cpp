@@ -224,8 +224,14 @@ void TextSystem::clearArea(uint16_t* videoBuffer, int x, int y, int width, int h
 
             if (rowStart < rowEnd)
             {
-                std::memset(
-                    videoBuffer + (pixelY * 256 + rowStart) / 2, 0, static_cast<std::size_t>(rowEnd - rowStart));
+                // Use volatile 16-bit halfword writes so GCC -O2 does not turn this into memset()
+                // (NDS VRAM does not support 8-bit STRB writes on 2-byte-aligned addresses).
+                volatile uint16_t* dst = videoBuffer + (pixelY * 256 + rowStart) / 2;
+                const int halfWords = (rowEnd - rowStart) / 2;
+                for (int i = 0; i < halfWords; ++i)
+                {
+                    dst[i] = 0;
+                }
             }
         }
     }
