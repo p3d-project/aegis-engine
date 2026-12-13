@@ -133,6 +133,12 @@ void rotateY3D(int16_t angle15);
 void rotateZ3D(int16_t angle15);
 
 /**
+ * @brief Multiplies the current modelview matrix by a column-major 3x3 Q20.12 rotation matrix.
+ * @param m Nine Q20.12 elements in column-major order (matching libnds m3x3).
+ */
+void multMatrix3x3_3D(const int32_t m[9]);
+
+/**
  * @brief Uniformly scales the current modelview matrix by fixed-point Q20.12 factor.
  * @param factor Uniform scale factor.
  */

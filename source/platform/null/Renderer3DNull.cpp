@@ -80,6 +80,10 @@ void rotateZ3D(int16_t)
 {
 }
 
+void multMatrix3x3_3D(const int32_t[9])
+{
+}
+
 void scale3D(ae::q20_12_t)
 {
 }

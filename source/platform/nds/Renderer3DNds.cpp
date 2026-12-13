@@ -196,6 +196,16 @@ void rotateZ3D(int16_t angle15)
     glRotateZi(angle15);
 }
 
+void multMatrix3x3_3D(const int32_t m[9])
+{
+    m3x3 rotMatrix;
+    for (int i = 0; i < 9; ++i)
+    {
+        rotMatrix.m[i] = m[i];
+    }
+    glMultMatrix3x3(&rotMatrix);
+}
+
 void scale3D(ae::q20_12_t factor)
 {
     glScalef32(factor.raw_value(), factor.raw_value(), factor.raw_value());

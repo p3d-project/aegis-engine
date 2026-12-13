@@ -6,10 +6,11 @@
 
 #include "Systems.hpp"
 #include "Scene.hpp"
+#include "components/Model.hpp"
+#include "components/ModelAnimator.hpp"
 #include "components/Movement.hpp"
 #include "components/TextLayer.hpp"
 #include "components/Transform.hpp"
-#include "controllers/AnimationController.hpp"
 #include "controllers/VideoController.hpp"
 #include "core/Logger.hpp"
 #include "core/Timer.hpp"
@@ -18,11 +19,12 @@
 #include "hal/Input.hpp"
 #include "hal/Renderer3D.hpp"
 #include "mapTypes_generated.h"
-#include "modelMeta_generated.h"
 #include "resources/GraphicLoader.hpp"
 #include "scenes_generated.h"
 #include "systems/AudioSystem.hpp"
 #include "systems/CameraSystem.hpp"
+#include "systems/ModelAnimatorSystem.hpp"
+#include "systems/ModelSystem.hpp"
 #include "systems/MovementSystem.hpp"
 #include "systems/TextSystem.hpp"
 #include "ui/UI.hpp"
@@ -622,59 +624,38 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
         {
             continue;
         }
-        auto* animCtrl = AnimationController::getInstance();
-        const std::string modelRel = animCfg->model_file_path()->str();
-        animCtrl->loadModel((basePath + modelRel).c_str());
 
-        const std::size_t slash = modelRel.find_last_of('/');
-        const std::string modelDir =
-            (slash != std::string::npos) ? (basePath + modelRel.substr(0, slash + 1)) : basePath;
-
-        std::vector<uint8_t> metaBuf;
-        const Types::ModelMeta* meta = nullptr;
-        if (animCfg->meta_file_path() && animCfg->meta_file_path()->size() > 0)
+        const bool isAnimated = animCfg->animated();
+        auto& modelComp = registry.emplace_or_replace<aegis::components::Model>(entity);
+        aegis::components::ModelAnimator* animatorPtr = nullptr;
+        if (isAnimated)
         {
-            meta = aegis::io::loadFlatBuffer<Types::ModelMeta>(
-                basePath + animCfg->meta_file_path()->str(), Types::VerifyModelMetaBuffer, metaBuf);
-            if (meta && meta->textures())
-            {
-                const std::size_t count = std::min<std::size_t>(meta->textures()->size(), 16);
-                etl::vector<GraphicAsset, 16> assets;
-                etl::vector<const unsigned int*, 16> bitmaps;
-                assets.resize(count);
-                bitmaps.resize(count, nullptr);
-                for (std::size_t i = 0; i < count; ++i)
-                {
-                    const auto* slot = meta->textures()->Get(static_cast<flatbuffers::uoffset_t>(i));
-                    if (slot && slot->name())
-                    {
-                        assets[i] = rt.graphics.loadGraphic(modelDir + slot->name()->str());
-                        bitmaps[i] = reinterpret_cast<const unsigned int*>(assets[i].tiles);
-                    }
-                }
-                animCtrl->loadTexturesFromMeta(meta, bitmaps.data());
-                for (std::size_t i = 0; i < count; ++i)
-                {
-                    rt.graphics.unloadGraphic(assets[i]);
-                }
-            }
+            animatorPtr = &registry.emplace_or_replace<aegis::components::ModelAnimator>(entity);
+        }
+
+        const std::string fullModelPath = basePath + animCfg->model_file_path()->str();
+        if (!aegis::model::loadMesh(modelComp, fullModelPath, isAnimated, animatorPtr))
+        {
+            continue;
         }
 
         if (auto* movement = registry.try_get<aegis::components::Movement>(entity))
         {
             int walkIdx = animCfg->walk_clip_index();
-            if (meta && animCfg->walk_clip_name() && animCfg->walk_clip_name()->size() > 0)
+            if (animatorPtr && animCfg->walk_clip_name() && animCfg->walk_clip_name()->size() > 0)
             {
-                const int resolved = AnimationController::getClipIndex(meta, animCfg->walk_clip_name()->c_str());
+                const int resolved =
+                    aegis::modelAnimator::findAnimationIndex(*animatorPtr, animCfg->walk_clip_name()->c_str());
                 if (resolved >= 0)
                 {
                     walkIdx = resolved;
                 }
             }
             int idleIdx = animCfg->idle_clip_index();
-            if (meta && animCfg->idle_clip_name() && animCfg->idle_clip_name()->size() > 0)
+            if (animatorPtr && animCfg->idle_clip_name() && animCfg->idle_clip_name()->size() > 0)
             {
-                const int resolved = AnimationController::getClipIndex(meta, animCfg->idle_clip_name()->c_str());
+                const int resolved =
+                    aegis::modelAnimator::findAnimationIndex(*animatorPtr, animCfg->idle_clip_name()->c_str());
                 if (resolved >= 0)
                 {
                     idleIdx = resolved;
@@ -1186,15 +1167,25 @@ void shutdownSceneHardware(entt::registry& registry)
     }
     registry.clear<aegis::components::TextLayer>();
     registry.clear<aegis::components::Movement>();
+    for (auto [entity, modelComp] : registry.view<aegis::components::Model>().each())
+    {
+        (void)entity;
+        aegis::model::reset(modelComp);
+    }
+    for (auto [entity, animator] : registry.view<aegis::components::ModelAnimator>().each())
+    {
+        (void)entity;
+        aegis::modelAnimator::reset(animator);
+    }
+    registry.clear<aegis::components::Model>();
+    registry.clear<aegis::components::ModelAnimator>();
     registry.clear<aegis::components::Transform>();
 
     if (rt != nullptr)
     {
-        AnimationController::getInstance()->unloadTextures();
         rt->env.cleanup();
         if (rt->is3DActive)
         {
-            AnimationController::getInstance()->stop();
             aegis::render::cleanup3DView();
             rt->is3DActive = false;
         }
@@ -1375,12 +1366,14 @@ void sceneSystem(entt::registry& registry)
         {
             constexpr ae::q20_12_t dt = ae::q20_12_t::from_raw_value(68);
             auto* transform = registry.try_get<aegis::components::Transform>(rt.playerEntity);
+            auto* animator = registry.try_get<aegis::components::ModelAnimator>(rt.playerEntity);
             aegis::movement::update(*movement,
                                     transform,
                                     dt,
                                     keysHeldNow,
                                     &getOrCreateCamera(registry),
-                                    renderSettings.enableCharacterAnim);
+                                    renderSettings.enableCharacterAnim,
+                                    animator);
 
             const TileType tile = aegis::movement::getCurrentTile(*movement);
             bool matchedPrompt = false;
@@ -1476,13 +1469,12 @@ void sceneSystem(entt::registry& registry)
                 rt.env.drawBillboards(true, camPos.eye.x, camPos.eye.y, camPos.eye.z);
             }
 
-            aegis::hal::pushMatrix3D();
-            aegis::hal::translate3D(pos.x, pos.y, pos.z);
-            aegis::hal::rotateY3D(aegis::hal::degreesToAngle15(static_cast<int>(pos.facingAngle)));
-            auto* animCtrl = AnimationController::getInstance();
-            animCtrl->update();
-            animCtrl->render();
-            aegis::hal::popMatrix3D();
+            if (renderSettings.enableCharacterAnim)
+            {
+                constexpr ae::q20_12_t dt = ae::q20_12_t::from_raw_value(68);
+                modelAnimatorSystem(registry, dt);
+            }
+            modelSystem(registry);
 
             aegis::hal::flush3D();
         }
