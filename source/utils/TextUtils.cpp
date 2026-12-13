@@ -271,6 +271,12 @@ void clearScreen(uint16_t* videoBuffer)
         logMessage(LogSeverity::WARNING, "Called with null videoBuffer");
         return;
     }
-    std::memset(videoBuffer, 0, 256u * 192u);
+    // Use volatile 16-bit halfword writes so GCC -O2 does not turn this into memset() on NDS VRAM.
+    volatile uint16_t* dst = videoBuffer;
+    constexpr std::size_t halfWords = (256u * 192u) / sizeof(uint16_t);
+    for (std::size_t i = 0; i < halfWords; ++i)
+    {
+        dst[i] = 0;
+    }
 }
 } // namespace aegis::text
