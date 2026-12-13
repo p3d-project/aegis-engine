@@ -112,11 +112,11 @@ add_library(aegis_engine_lib STATIC
     source/controllers/AnimationController.cpp
     source/controllers/VideoController.cpp
     source/environment/Environment.cpp
-    source/components/GraphicsComponent.cpp
-    source/components/MovementComponent.cpp
-    source/components/TextComponent.cpp
+    source/resources/GraphicLoader.cpp
     source/systems/AudioSystem.cpp
     source/systems/CameraSystem.cpp
+    source/systems/MovementSystem.cpp
+    source/systems/MovementSystem.cpp
     source/systems/TextSystem.cpp
     source/systems/Systems.cpp
     source/ui/UI.cpp

@@ -7,7 +7,16 @@
 #pragma once
 
 #include "types/TextTypes.hpp"
+#include "types/Types.hpp"
+#include "utils/TextUtils.hpp"
+#include <entt/entt.hpp>
 #include <memory>
+#include <string>
+
+namespace aegis::components
+{
+struct TextLayer;
+}
 
 class TextSystem
 {
@@ -127,7 +136,7 @@ class TextSystem
     void clearArea(uint16_t* videoBuffer, int x, int y, int width, int height);
 
   private:
-    friend class TextComponent;
+    friend void textSystemTickLayer(aegis::components::TextLayer& layer);
 
     int APPEAR_DELAY = 2;
     /// 128 = 1 pixel shift every 2 rows, 64 = 1 pixel shift every 4 rows
@@ -195,3 +204,102 @@ class TextSystem
      */
     void underlineGap(int startX, int y, int width, uint16_t* videoBuffer, int color);
 };
+
+namespace aegis::text
+{
+
+/**
+ * @brief Configures font, video buffer, and palette on a TextLayer component.
+ */
+void configure(aegis::components::TextLayer& layer, const TextConfig& config, bool loadDefaultPalette = true);
+
+/**
+ * @brief Deactivates a TextLayer component and releases its appearing text and font.
+ */
+void reset(aegis::components::TextLayer& layer);
+
+/**
+ * @brief Advances typewriter text appearance by one frame.
+ */
+void update(aegis::components::TextLayer& layer, ae::q20_12_t dt);
+
+/**
+ * @brief Draws static wrapped text immediately to the configured video buffer.
+ */
+void drawText(aegis::components::TextLayer& layer,
+              const std::string& text,
+              int x,
+              int y,
+              TextColor color = TextColor::WHITE,
+              int xBoundary = 256);
+
+/**
+ * @brief Starts typewriter text rendering with optional pagination and hyphenation.
+ */
+void appearText(aegis::components::TextLayer& layer,
+                const std::string& text,
+                int x,
+                int y,
+                TextColor color = TextColor::WHITE,
+                int maxX = 256,
+                int maxY = 0,
+                bool hyphenate = false);
+
+/**
+ * @brief Immediately draws the rest of the current page of appearing text.
+ */
+void appearTextSkip(aegis::components::TextLayer& layer);
+
+/**
+ * @brief Returns true if paginated appearing text is paused awaiting next page.
+ */
+bool appearTextPaused(const aegis::components::TextLayer& layer);
+
+/**
+ * @brief Clears the text area and resumes paused paginated text from the top.
+ */
+void appearTextNextPage(aegis::components::TextLayer& layer);
+
+/**
+ * @brief Stops active typewriter text and clears its state.
+ */
+void appearTextStop(aegis::components::TextLayer& layer);
+
+/**
+ * @brief Returns true if appearing text has finished or none is active.
+ */
+bool appearTextDone(const aegis::components::TextLayer& layer);
+
+/**
+ * @brief Draws a single glyph directly into the configured video buffer.
+ */
+void drawGlyph(aegis::components::TextLayer& layer,
+               const Glyph& glyph,
+               int x,
+               int y,
+               int color,
+               bool bold = false,
+               bool italic = false,
+               bool underline = false);
+
+/**
+ * @brief Returns the glyph entry for a character in the loaded font, or nullptr if no font is loaded.
+ */
+const Glyph* getGlyph(const aegis::components::TextLayer& layer, char c, bool bold = false);
+
+/**
+ * @brief Clears a rectangular region of the text video buffer.
+ */
+void clearArea(aegis::components::TextLayer& layer, int x, int y, int width, int height);
+
+/**
+ * @brief Clears the entire text video buffer and stops any active typewriter text.
+ */
+void clearScreen(aegis::components::TextLayer& layer);
+
+} // namespace aegis::text
+
+/**
+ * @brief ECS system that advances all active TextLayer typewriter animations.
+ */
+void textSystem(entt::registry& registry, ae::q20_12_t dt);

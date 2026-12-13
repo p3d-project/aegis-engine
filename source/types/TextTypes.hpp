@@ -141,7 +141,7 @@ struct Text
 };
 
 /**
- * @brief A struct that holds initial config values for the TextComponent
+ * @brief A struct that holds initial config values for aegis::components::TextLayer
  */
 struct TextConfig
 {
