@@ -111,6 +111,15 @@ void clearBitmapSurface(int bgHandle, uint32_t bytes)
     }
 }
 
+void copyToBitmapSurface(int bgHandle, const void* src, uint32_t bytes)
+{
+    if (bgHandle >= 0 && bgHandle < 8 && src != nullptr && bytes > 0)
+    {
+        const uint32_t maxBytes = sizeof(gBitmapSurfaces[bgHandle]);
+        std::memcpy(gBitmapSurfaces[bgHandle], src, bytes < maxBytes ? bytes : maxBytes);
+    }
+}
+
 void setBrightness(Screen, int8_t)
 {
 }
