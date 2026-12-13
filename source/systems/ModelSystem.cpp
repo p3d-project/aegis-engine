@@ -7,6 +7,7 @@
 #include "systems/ModelSystem.hpp"
 
 #include "core/Logger.hpp"
+#include "hal/Renderer3D.hpp"
 #include "systems/ModelAnimatorSystem.hpp"
 #include "utils/MathUtils.hpp"
 #include "utils/RenderUtils.hpp"
@@ -81,15 +82,10 @@ bool loadTexture(FILE* f, MDL3Texture& tex)
         aegis::render::deleteTexture(tex.textureID);
     }
 
-    const GL_TEXTURE_TYPE_ENUM texType = tex.isRGBA ? GL_RGBA : GL_RGB16;
-    if (!aegis::render::uploadTexture(tex.textureID,
-                                      texType,
-                                      tex.width,
-                                      tex.height,
-                                      TEXGEN_TEXCOORD | GL_TEXTURE_WRAP_S | GL_TEXTURE_WRAP_T,
-                                      alignedBuffer))
+    tex.textureID = aegis::hal::createTexture3D(tex.width, tex.height, alignedBuffer, tex.isRGBA, true);
+    if (tex.textureID < 0)
     {
-        logMessage(LogSeverity::ERROR, "Failed to upload texture: " + std::to_string(tex.textureID));
+        logMessage(LogSeverity::ERROR, "Failed to upload texture: " + std::string(tex.name));
         std::free(alignedBuffer);
         return false;
     }
@@ -147,6 +143,17 @@ void reset(aegis::components::Model& modelComp)
 
     if (modelComp.model)
     {
+        for (Node& node : modelComp.model->nodes)
+        {
+            for (SubListN& sl : node.subLists)
+            {
+                if (sl.dlHandle != 0)
+                {
+                    aegis::hal::releaseDisplayList(sl.dlHandle);
+                    sl.dlHandle = 0;
+                }
+            }
+        }
         for (MDL3Texture& tex : modelComp.model->textures)
         {
             if (tex.textureID != -1)
@@ -293,12 +300,13 @@ bool loadMesh(aegis::components::Model& modelComp,
                     static_cast<size_t>(sl.dlSize))
                 {
                     std::fclose(f);
-                    modelComp.model.reset();
+                    reset(modelComp);
                     logMessage(LogSeverity::ERROR,
                                "Failed to read node " + std::to_string(i) + "'s sublist " + std::to_string(j) +
                                    " from: " + meshFilePath);
                     return false;
                 }
+                sl.dlHandle = aegis::hal::registerDisplayList(sl.displayList.get());
             }
             node.subLists.push_back(std::move(sl));
         }

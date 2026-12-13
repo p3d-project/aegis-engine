@@ -52,7 +52,7 @@ void OnScreenKeyboard::configure(const Types::KeyboardLayoutDef* layout)
     }
 }
 
-int OnScreenKeyboard::evaluateInput(touchPosition* touch)
+int OnScreenKeyboard::evaluateInput(const aegis::hal::TouchPoint* touch)
 {
     if (touch == nullptr || rows.empty())
     {

@@ -5,6 +5,7 @@
  */
 
 #include "Logger.hpp"
+#include "hal/System.hpp"
 
 #include <cstdint>
 #include <string>
@@ -199,26 +200,23 @@ void logMessage(LogSeverity severity, std::string_view message, std::source_loca
 
     if (severity == LogSeverity::FATAL)
     {
-        /// print additional info to stderr & freeze program
-        consoleDemoInit();
-        std::fprintf(stderr,
-                     "frame=%ld stats(total=%lu debug=%lu warning=%lu error=%lu fatal=%lu)\n"
-                     "[%s] file: %s(%d) `%s`: %.*s\n",
-                     static_cast<long>(currentLogFrame()),
-                     static_cast<unsigned long>(stats.total),
-                     static_cast<unsigned long>(stats.debug),
-                     static_cast<unsigned long>(stats.warning),
-                     static_cast<unsigned long>(stats.error),
-                     static_cast<unsigned long>(stats.fatal),
-                     name,
-                     file,
-                     line,
-                     func,
-                     static_cast<int>(message.size()),
-                     message.data());
-        while (1)
-        {
-            swiWaitForVBlank();
-        }
+        char fatalBuf[512];
+        std::snprintf(fatalBuf,
+                      sizeof(fatalBuf),
+                      "frame=%ld stats(total=%lu debug=%lu warning=%lu error=%lu fatal=%lu)\n"
+                      "[%s] file: %s(%d) `%s`: %.*s",
+                      static_cast<long>(currentLogFrame()),
+                      static_cast<unsigned long>(stats.total),
+                      static_cast<unsigned long>(stats.debug),
+                      static_cast<unsigned long>(stats.warning),
+                      static_cast<unsigned long>(stats.error),
+                      static_cast<unsigned long>(stats.fatal),
+                      name,
+                      file,
+                      line,
+                      func,
+                      static_cast<int>(message.size()),
+                      message.data());
+        aegis::hal::fatalError(fatalBuf);
     }
 }

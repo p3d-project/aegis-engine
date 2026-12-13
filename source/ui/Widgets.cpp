@@ -6,23 +6,21 @@
  **/
 
 #include "UI.hpp"
+#include "components/TextLayer.hpp"
+#include "core/Keyboard.hpp"
+#include "hal/Display2D.hpp"
+#include "hal/Input.hpp"
+#include "resources/GraphicLoader.hpp"
+#include "systems/AudioSystem.hpp"
+#include "systems/TextSystem.hpp"
 #include "types/TextTypes.hpp"
 #include "types/UITypes.hpp"
+#include "utils/RenderUtils.hpp"
+#include "utils/TextUtils.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <string>
-
-#ifdef __NDS__
-#include "components/TextLayer.hpp"
-#include "core/Keyboard.hpp"
-#include "resources/GraphicLoader.hpp"
-#include "systems/AudioSystem.hpp"
-#include "systems/TextSystem.hpp"
-#include "utils/RenderUtils.hpp"
-#include "utils/TextUtils.hpp"
-#include <nds.h>
-#endif
 
 namespace
 {
@@ -40,14 +38,13 @@ std::uint32_t readInputKeys(entt::registry& registry)
     return 0;
 }
 
-#ifdef __NDS__
-constexpr std::uint32_t kKeyA = KEY_A;
-constexpr std::uint32_t kKeyB = KEY_B;
-constexpr std::uint32_t kKeyUp = KEY_UP;
-constexpr std::uint32_t kKeyDown = KEY_DOWN;
-constexpr std::uint32_t kKeyL = KEY_L;
-constexpr std::uint32_t kKeyR = KEY_R;
-constexpr std::uint32_t kKeyTouch = KEY_TOUCH;
+constexpr std::uint32_t kKeyA = aegis::hal::keyBit(aegis::hal::Key::A);
+constexpr std::uint32_t kKeyB = aegis::hal::keyBit(aegis::hal::Key::B);
+constexpr std::uint32_t kKeyUp = aegis::hal::keyBit(aegis::hal::Key::UP);
+constexpr std::uint32_t kKeyDown = aegis::hal::keyBit(aegis::hal::Key::DOWN);
+constexpr std::uint32_t kKeyL = aegis::hal::keyBit(aegis::hal::Key::L);
+constexpr std::uint32_t kKeyR = aegis::hal::keyBit(aegis::hal::Key::R);
+constexpr std::uint32_t kKeyTouch = aegis::hal::keyBit(aegis::hal::Key::TOUCH);
 
 aegis::components::TextLayer* resolveTextLayer(UIContext& ctx, bool subScreen, int fontRole, bool useAltFont = false)
 {
@@ -66,59 +63,9 @@ aegis::components::TextLayer* resolveTextLayer(UIContext& ctx, bool subScreen, i
     return ctx.textSub;
 }
 
-SpriteSize resolveSpriteSize(int w, int h, int fallbackSquare)
+aegis::hal::SpriteColorDepth resolveColorDepth(int colorFormat)
 {
-    if (w <= 0 || h <= 0)
-    {
-        w = fallbackSquare;
-        h = fallbackSquare;
-    }
-    if (w == 16 && h == 16)
-    {
-        return SpriteSize_16x16;
-    }
-    if (w == 32 && h == 16)
-    {
-        return SpriteSize_32x16;
-    }
-    if (w == 16 && h == 32)
-    {
-        return SpriteSize_16x32;
-    }
-    if (w == 32 && h == 32)
-    {
-        return SpriteSize_32x32;
-    }
-    if (w == 64 && h == 32)
-    {
-        return SpriteSize_64x32;
-    }
-    if (w == 32 && h == 64)
-    {
-        return SpriteSize_32x64;
-    }
-    if (w == 64 && h == 64)
-    {
-        return SpriteSize_64x64;
-    }
-    if (w == 8 && h == 8)
-    {
-        return SpriteSize_8x8;
-    }
-    if (w == 16 && h == 8)
-    {
-        return SpriteSize_16x8;
-    }
-    if (w == 8 && h == 16)
-    {
-        return SpriteSize_8x16;
-    }
-    return SpriteSize_32x32;
-}
-
-SpriteColorFormat resolveColorFormat(int colorFormat)
-{
-    return (colorFormat == 256) ? SpriteColorFormat_256Color : SpriteColorFormat_16Color;
+    return (colorFormat == 256) ? aegis::hal::SpriteColorDepth::COLOR_256 : aegis::hal::SpriteColorDepth::COLOR_16;
 }
 
 void playWidgetSfx(int sfxId)
@@ -146,7 +93,6 @@ void drawPixel8bpp(uint16_t* videoBuffer, int x, int y, int paletteValue)
         videoBuffer[wordIndex] = static_cast<uint16_t>((currentWord & 0x00FF) | ((paletteValue & 0xFF) << 8));
     }
 }
-
 void appendBoldPrefix(std::string& out)
 {
     out.push_back(static_cast<char>(kTextInstructionMarker));
@@ -154,42 +100,29 @@ void appendBoldPrefix(std::string& out)
     out.push_back(static_cast<char>(TextStyleFlag::BOLD));
 }
 
-void clearSpriteGroupHardware(OamState* oam, UISpriteGroup& widget)
+void clearSpriteGroupHardware(aegis::hal::Screen screenTarget, UISpriteGroup& widget)
 {
     if (widget.activeCount > 0)
     {
-        oamClear(oam, widget.startOamIndex, widget.activeCount);
+        aegis::hal::clearSprites(screenTarget, widget.startOamIndex, widget.activeCount);
     }
     for (int i = 0; i < widget.maxSprites && i < static_cast<int>(maxUISpriteGroupItems); ++i)
     {
         if (widget.gfxSlots[i] != nullptr)
         {
-            oamFreeGfx(oam, widget.gfxSlots[i]);
+            aegis::hal::freeSpriteGfx(screenTarget, widget.gfxSlots[i]);
             widget.gfxSlots[i] = nullptr;
         }
     }
     if (widget.subScreen && widget.paletteSlot >= 0 && widget.paletteSlot < 16)
     {
-        dmaFillHalfWords(0, SPRITE_PALETTE_SUB + (widget.paletteSlot * 16), 16 * sizeof(uint16_t));
+        aegis::hal::clearSpritePaletteSlot(aegis::hal::Screen::SUB, static_cast<uint8_t>(widget.paletteSlot));
     }
     widget.activeCount = 0;
 }
-#else
-constexpr std::uint32_t kKeyA = (1u << 0);
-constexpr std::uint32_t kKeyB = (1u << 1);
-constexpr std::uint32_t kKeyUp = (1u << 6);
-constexpr std::uint32_t kKeyDown = (1u << 7);
-constexpr std::uint32_t kKeyR = (1u << 8);
-constexpr std::uint32_t kKeyL = (1u << 9);
-
-void playWidgetSfx(int)
-{
-}
-#endif
 
 void clearListAlertScreen(UIContext* ctx, const UIList& widget)
 {
-#ifdef __NDS__
     if (ctx)
     {
         if (aegis::components::TextLayer* alertTc = widget.subScreen ? ctx->textSub : ctx->textMain)
@@ -197,15 +130,10 @@ void clearListAlertScreen(UIContext* ctx, const UIList& widget)
             aegis::text::clearScreen(*alertTc);
         }
     }
-#else
-    (void)ctx;
-    (void)widget;
-#endif
 }
 
 void drawListAlert(UIContext* ctx, const UIList& widget)
 {
-#ifdef __NDS__
     if (ctx)
     {
         if (aegis::components::TextLayer* alertTc = widget.subScreen ? ctx->textSub : ctx->textMain)
@@ -218,10 +146,6 @@ void drawListAlert(UIContext* ctx, const UIList& widget)
                                   static_cast<TextColor>(widget.alertColor));
         }
     }
-#else
-    (void)ctx;
-    (void)widget;
-#endif
 }
 
 void dismissListAlert(UIContext* ctx, UIList& widget)
@@ -277,13 +201,11 @@ void UIWidget::onDraw(entt::registry& registry, UIEmpty& widget)
 void UIWidget::onDraw(entt::registry& registry, UIButton& widget)
 {
     const std::uint32_t keys = readInputKeys(registry);
-#ifdef __NDS__
     if (auto* ctx = registry.ctx().find<UIContext>(); ctx && ctx->textSub && !widget.label.empty())
     {
         aegis::text::drawText(
             *ctx->textSub, std::string(widget.label.data(), widget.label.size()), x_, y_, TextColor::WHITE);
     }
-#endif
     if ((keys & kKeyA) != 0 && widget.onClick.is_valid())
     {
         widget.onClick();
@@ -292,7 +214,6 @@ void UIWidget::onDraw(entt::registry& registry, UIButton& widget)
 
 void UIWidget::onDraw(entt::registry& registry, UILabel& widget)
 {
-#ifdef __NDS__
     if (!widget.dirty)
     {
         return;
@@ -318,11 +239,15 @@ void UIWidget::onDraw(entt::registry& registry, UILabel& widget)
             }
             widget.dirty = false;
         }
+        else
+        {
+            widget.dirty = false;
+        }
     }
-#else
-    (void)registry;
-    widget.dirty = false;
-#endif
+    else
+    {
+        widget.dirty = false;
+    }
 }
 
 void UIWidget::onDraw(entt::registry& registry, UIPanel& widget)
@@ -333,7 +258,6 @@ void UIWidget::onDraw(entt::registry& registry, UIPanel& widget)
 
 void UIWidget::onDraw(entt::registry& registry, UIImage& widget)
 {
-#ifdef __NDS__
     if (widget.loaded)
     {
         return;
@@ -378,21 +302,22 @@ void UIWidget::onDraw(entt::registry& registry, UIImage& widget)
         return;
     }
 
+    const aegis::hal::Screen screenTarget = widget.subScreen ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN;
     GraphicAsset asset = ctx->graphics->loadGraphic(std::string(chosenPath.data(), chosenPath.size()));
     if (asset.tiles != nullptr)
     {
-        dmaCopy(asset.tiles, bgGetGfxPtr(bgId), asset.tilesLen);
+        aegis::hal::uploadBgTiles(bgId, asset.tiles, asset.tilesLen);
         if (asset.map != nullptr && asset.mapLen > 0)
         {
-            dmaFillHalfWords(0, bgGetMapPtr(bgId), 2048);
-            dmaCopy(asset.map, bgGetMapPtr(bgId), asset.mapLen);
+            aegis::hal::clearBgMap(bgId, 2048);
+            aegis::hal::uploadBgMap(bgId, asset.map, asset.mapLen);
         }
         if (asset.pal != nullptr && asset.palLen > 0)
         {
-            dmaCopy(asset.pal, widget.subScreen ? BG_PALETTE_SUB : BG_PALETTE, asset.palLen);
+            aegis::hal::uploadBgPalette(screenTarget, asset.pal, asset.palLen);
             if (widget.copyToSpritePalette)
             {
-                dmaCopy(asset.pal, widget.subScreen ? SPRITE_PALETTE_SUB : SPRITE_PALETTE, asset.palLen);
+                aegis::hal::uploadSpritePalette(screenTarget, asset.pal, asset.palLen, 0, true);
             }
             // Preserve the default text palette (slots 235..255) so sub/main text stays visible
             aegis::text::loadDefaultPalette();
@@ -402,28 +327,20 @@ void UIWidget::onDraw(entt::registry& registry, UIImage& widget)
         widget.resolvedBgId = bgId;
         widget.loaded = true;
     }
-#else
-    (void)registry;
-    widget.loaded = true;
-#endif
 }
 
 void UIWidget::onDraw(entt::registry& registry, UISprite& widget)
 {
-#ifdef __NDS__
     auto* ctx = registry.ctx().find<UIContext>();
     if (!ctx)
     {
         return;
     }
-    OamState* oam = widget.subScreen ? ctx->oamSubPtr : ctx->oamMainPtr;
-    if (!oam)
-    {
-        return;
-    }
 
-    const SpriteSize sz = resolveSpriteSize(widget.spriteWidth, widget.spriteHeight, widget.spriteSize);
-    const SpriteColorFormat fmt = resolveColorFormat(widget.colorFormat);
+    const aegis::hal::Screen screenTarget = widget.subScreen ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN;
+    const aegis::hal::SpriteDims dims =
+        aegis::hal::resolveSpriteDims(widget.spriteWidth, widget.spriteHeight, widget.spriteSize);
+    const aegis::hal::SpriteColorDepth depth = resolveColorDepth(widget.colorFormat);
 
     // Lazy-load tiles/palettes & allocate OAM VRAM once per screen lifetime
     if (!widget.loaded && !widget.assetPath.empty() && ctx->graphics)
@@ -438,7 +355,7 @@ void UIWidget::onDraw(entt::registry& registry, UISprite& widget)
         }
         if (widget.gfx == nullptr)
         {
-            widget.gfx = oamAllocateGfx(oam, sz, fmt);
+            widget.gfx = aegis::hal::allocSpriteGfx(screenTarget, dims, depth);
         }
         if (widget.asset.id <= -1)
         {
@@ -451,7 +368,7 @@ void UIWidget::onDraw(entt::registry& registry, UISprite& widget)
         }
         if (widget.asset.tiles != nullptr && widget.gfx != nullptr)
         {
-            dmaCopy(widget.asset.tiles, widget.gfx, widget.asset.tilesLen);
+            aegis::hal::uploadSpriteTiles(widget.gfx, widget.asset.tiles, widget.asset.tilesLen);
         }
         // Only retain RAM GraphicAsset when palette reloading is needed; otherwise free immediately.
         if (!widget.copyPalette && widget.asset.id > -1)
@@ -474,53 +391,40 @@ void UIWidget::onDraw(entt::registry& registry, UISprite& widget)
             (widget.activePalette == 1 && widget.altPalAsset.pal != nullptr) ? widget.altPalAsset : widget.asset;
         if (palSrc.pal != nullptr)
         {
-            uint16_t* dstPal = widget.subScreen ? SPRITE_PALETTE_SUB : SPRITE_PALETTE;
-            if (fmt == SpriteColorFormat_16Color)
-            {
-                dmaCopy(palSrc.pal, dstPal + (widget.paletteSlot * 16), 16 * sizeof(uint16_t));
-            }
-            else
-            {
-                dmaCopy(palSrc.pal, dstPal, palSrc.palLen);
-            }
+            aegis::hal::uploadSpritePalette(screenTarget,
+                                            palSrc.pal,
+                                            palSrc.palLen,
+                                            static_cast<uint8_t>(widget.paletteSlot),
+                                            depth == aegis::hal::SpriteColorDepth::COLOR_256);
         }
         widget.paletteDirty = false;
     }
 
-    oamSet(oam,
-           widget.oamIndex,
-           x_ + widget.offsetX,
-           y_ + widget.offsetY,
-           widget.priority,
-           widget.paletteSlot,
-           sz,
-           fmt,
-           widget.gfx,
-           widget.affineIndex,
-           widget.sizeDouble,
-           !visible_,
-           widget.hflip,
-           widget.vflip,
-           widget.mosaic);
-#else
-    (void)registry;
-    (void)widget;
-#endif
+    aegis::hal::SpriteDrawDesc desc{};
+    desc.x = static_cast<int16_t>(x_ + widget.offsetX);
+    desc.y = static_cast<int16_t>(y_ + widget.offsetY);
+    desc.priority = static_cast<uint8_t>(widget.priority);
+    desc.paletteSlot = static_cast<uint8_t>(widget.paletteSlot);
+    desc.dims = dims;
+    desc.depth = depth;
+    desc.gfx = widget.gfx;
+    desc.affineIndex = static_cast<int8_t>(widget.affineIndex);
+    desc.sizeDouble = widget.sizeDouble;
+    desc.hidden = !visible_;
+    desc.hflip = widget.hflip;
+    desc.vflip = widget.vflip;
+    desc.mosaic = widget.mosaic;
+    aegis::hal::setSprite(screenTarget, widget.oamIndex, desc);
 }
 
 void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
 {
-#ifdef __NDS__
     auto* ctx = registry.ctx().find<UIContext>();
     if (!ctx)
     {
         return;
     }
-    OamState* oam = widget.subScreen ? ctx->oamSubPtr : ctx->oamMainPtr;
-    if (!oam)
-    {
-        return;
-    }
+    const aegis::hal::Screen screenTarget = widget.subScreen ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN;
 
     if (widget.startOamIndex < 0)
     {
@@ -533,7 +437,7 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
 
     if (widget.clearRequested)
     {
-        clearSpriteGroupHardware(oam, widget);
+        clearSpriteGroupHardware(screenTarget, widget);
         widget.clearRequested = false;
         return;
     }
@@ -541,7 +445,7 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
     if (widget.dirty && ctx->graphics)
     {
         // Clear previous group sprites & free their VRAM before allocating new ones
-        clearSpriteGroupHardware(oam, widget);
+        clearSpriteGroupHardware(screenTarget, widget);
 
         int placed = 0;
         bool paletteCopied = false;
@@ -552,9 +456,9 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
             {
                 continue;
             }
-            const SpriteSize sz = resolveSpriteSize(item.width, item.height, 64);
-            const SpriteColorFormat fmt = resolveColorFormat(item.colorFormat);
-            uint16_t* gfx = oamAllocateGfx(oam, sz, fmt);
+            const aegis::hal::SpriteDims dims = aegis::hal::resolveSpriteDims(item.width, item.height, 64);
+            const aegis::hal::SpriteColorDepth depth = resolveColorDepth(item.colorFormat);
+            aegis::hal::SpriteGfxHandle gfx = aegis::hal::allocSpriteGfx(screenTarget, dims, depth);
             if (!gfx)
             {
                 continue;
@@ -563,41 +467,35 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
             if (asset.tiles == nullptr)
             {
                 ctx->graphics->unloadGraphic(asset);
-                oamFreeGfx(oam, gfx);
+                aegis::hal::freeSpriteGfx(screenTarget, gfx);
                 continue;
             }
-            dmaCopy(asset.tiles, gfx, asset.tilesLen);
+            aegis::hal::uploadSpriteTiles(gfx, asset.tiles, asset.tilesLen);
             if (!paletteCopied && asset.pal != nullptr)
             {
-                uint16_t* dstPal = widget.subScreen ? SPRITE_PALETTE_SUB : SPRITE_PALETTE;
-                if (fmt == SpriteColorFormat_16Color)
-                {
-                    dmaCopy(asset.pal, dstPal + (widget.paletteSlot * 16), 16 * sizeof(uint16_t));
-                }
-                else
-                {
-                    dmaCopy(asset.pal, dstPal, asset.palLen);
-                }
+                aegis::hal::uploadSpritePalette(screenTarget,
+                                                asset.pal,
+                                                asset.palLen,
+                                                static_cast<uint8_t>(widget.paletteSlot),
+                                                depth == aegis::hal::SpriteColorDepth::COLOR_256);
                 paletteCopied = true;
             }
             ctx->graphics->unloadGraphic(asset);
 
             widget.gfxSlots[placed] = gfx;
-            oamSet(oam,
-                   widget.startOamIndex + placed,
-                   item.x + widget.offsetX,
-                   item.y + widget.offsetY,
-                   item.priority,
-                   widget.paletteSlot,
-                   sz,
-                   fmt,
-                   gfx,
-                   -1,
-                   false,
-                   !visible_,
-                   item.hflip,
-                   item.vflip,
-                   false);
+            aegis::hal::SpriteDrawDesc desc{};
+            desc.x = static_cast<int16_t>(item.x + widget.offsetX);
+            desc.y = static_cast<int16_t>(item.y + widget.offsetY);
+            desc.priority = static_cast<uint8_t>(item.priority);
+            desc.paletteSlot = static_cast<uint8_t>(widget.paletteSlot);
+            desc.dims = dims;
+            desc.depth = depth;
+            desc.gfx = gfx;
+            desc.affineIndex = -1;
+            desc.hidden = !visible_;
+            desc.hflip = item.hflip;
+            desc.vflip = item.vflip;
+            aegis::hal::setSprite(screenTarget, widget.startOamIndex + placed, desc);
             ++placed;
         }
         widget.activeCount = placed;
@@ -608,21 +506,17 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
         // Keep OAM positions synced with animated offsetX/offsetY
         for (int i = 0; i < widget.activeCount && i < static_cast<int>(widget.items.size()); ++i)
         {
-            oamSetXY(
-                oam, widget.startOamIndex + i, widget.items[i].x + widget.offsetX, widget.items[i].y + widget.offsetY);
-            oamSetHidden(oam, widget.startOamIndex + i, !visible_);
+            aegis::hal::setSpriteXY(screenTarget,
+                                    widget.startOamIndex + i,
+                                    static_cast<int16_t>(widget.items[i].x + widget.offsetX),
+                                    static_cast<int16_t>(widget.items[i].y + widget.offsetY));
+            aegis::hal::setSpriteHidden(screenTarget, widget.startOamIndex + i, !visible_);
         }
     }
-#else
-    (void)registry;
-    widget.dirty = false;
-    widget.clearRequested = false;
-#endif
 }
 
 void UIWidget::onDraw(entt::registry& registry, UITextBox& widget)
 {
-#ifdef __NDS__
     if (!widget.dirty)
     {
         return;
@@ -630,11 +524,13 @@ void UIWidget::onDraw(entt::registry& registry, UITextBox& widget)
     auto* ctx = registry.ctx().find<UIContext>();
     if (!ctx)
     {
+        widget.dirty = false;
         return;
     }
     aegis::components::TextLayer* tc = resolveTextLayer(*ctx, widget.subScreen, widget.fontRole, widget.useAltFont);
     if (!tc)
     {
+        widget.dirty = false;
         return;
     }
 
@@ -661,10 +557,6 @@ void UIWidget::onDraw(entt::registry& registry, UITextBox& widget)
         aegis::text::drawText(*tc, str, x_, y_, static_cast<TextColor>(widget.color));
     }
     widget.dirty = false;
-#else
-    (void)registry;
-    widget.dirty = false;
-#endif
 }
 
 void UIWidget::onDraw(entt::registry& registry, UIList& widget)
@@ -774,7 +666,6 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
         return;
     }
 
-#ifdef __NDS__
     // 4. Blinking header
     if (ctx && widget.blinkHeader && !widget.headerText.empty())
     {
@@ -842,10 +733,15 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
             }
             widget.dirty = false;
         }
+        else
+        {
+            widget.dirty = false;
+        }
     }
-#else
-    widget.dirty = false;
-#endif
+    else
+    {
+        widget.dirty = false;
+    }
 }
 
 /**
@@ -864,21 +760,16 @@ void UIWidget::onDraw(entt::registry& registry, UITouchArea& widget)
         return;
     }
 
-#ifdef __NDS__
     const std::uint32_t keys = readInputKeys(registry);
     if ((keys & kKeyTouch) != 0)
     {
-        touchPosition touch{};
-        touchRead(&touch);
+        const aegis::hal::TouchPoint touch = aegis::hal::readTouch();
         if (touch.px >= x_ && touch.px <= x_ + widget.width && touch.py >= y_ && touch.py <= y_ + widget.height)
         {
             playWidgetSfx(widget.touchSfxId);
             widget.onTouch(touch.px, touch.py);
         }
     }
-#else
-    (void)registry;
-#endif
 }
 
 void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
@@ -916,12 +807,10 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
         widget.moveCursorRight();
     }
 
-#ifdef __NDS__
     // Touch keyboard input
     if ((keys & kKeyTouch) != 0)
     {
-        touchPosition touch{};
-        touchRead(&touch);
+        const aegis::hal::TouchPoint touch = aegis::hal::readTouch();
         const unsigned char input = static_cast<unsigned char>(widget.keyboard.evaluateInput(&touch));
         bool confirmed = false;
 
@@ -1088,11 +977,4 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
         }
         widget.cursorRendered = showCursor;
     }
-#else
-    (void)ctx;
-    widget.dirty = false;
-    widget.statusDirty = false;
-    widget.bgDirty = false;
-    widget.cursorDirty = false;
-#endif
 }

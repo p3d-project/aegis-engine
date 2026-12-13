@@ -6,6 +6,7 @@
 
 #include "TextUtils.hpp"
 #include "core/Logger.hpp"
+#include "hal/Display2D.hpp"
 #include <algorithm>
 #include <cstring>
 #include <sstream>
@@ -39,37 +40,42 @@ int extractIntValue(const std::string& line, const std::string& key)
     return static_cast<int>(val);
 }
 
+constexpr uint16_t makeRgb555(uint8_t r5, uint8_t g5, uint8_t b5)
+{
+    return static_cast<uint16_t>((r5 & 0x1Fu) | ((g5 & 0x1Fu) << 5) | ((b5 & 0x1Fu) << 10) | (1u << 15));
+}
+
 // Helper constexpr to convert 8-bit RGB values to 5-bit RGB values for the Nintendo DS
 constexpr uint16_t ndsRgb(uint8_t r, uint8_t g, uint8_t b)
 {
-    return static_cast<uint16_t>((r >> 3) | (((g) >> 3) << 5) | (((b) >> 3) << 10) | BIT(15));
+    return makeRgb555(static_cast<uint8_t>(r >> 3), static_cast<uint8_t>(g >> 3), static_cast<uint8_t>(b >> 3));
 }
 
 constexpr uint8_t kDefaultPaletteStart = 235;
 constexpr uint8_t kDefaultPaletteCount = 21;
 
 constexpr uint16_t kDefaultPalette[kDefaultPaletteCount] = {
-    ARGB16(1, 0, 0, 0),    // Black         235
-    ARGB16(1, 31, 31, 31), // White         236
-    ndsRgb(64, 192, 255),  // Accent 1      237
-    ndsRgb(48, 152, 224),  // Accent 2      238
-    ndsRgb(28, 118, 55),   // Dark Green    239
-    ndsRgb(0, 69, 40),     // Darker Green  240
-    ndsRgb(4, 34, 18),     // Darkest Green 241
-    ndsRgb(121, 206, 255), // Light Blue    242
-    ndsRgb(9, 137, 253),   // Rich Blue     243
-    ndsRgb(0, 104, 208),   // Dark Blue     244
-    ndsRgb(0, 44, 208),    // Navy Blue     245
-    ndsRgb(0, 0, 36),      // Darkest Blue  246
-    ndsRgb(245, 198, 164), // Light Orange  247
-    ndsRgb(198, 164, 245), // Light Purple  248
-    ARGB16(1, 31, 0, 0),   // Red           249
-    ARGB16(1, 0, 31, 0),   // Green         250
-    ARGB16(1, 0, 0, 31),   // Blue          251
-    ARGB16(1, 31, 31, 0),  // Yellow        252
-    ARGB16(1, 31, 0, 31),  // Magenta       253
-    ARGB16(1, 0, 31, 31),  // Cyan          254
-    ARGB16(1, 15, 15, 15), // Gray          255
+    makeRgb555(0, 0, 0),    // Black         235
+    makeRgb555(31, 31, 31), // White         236
+    ndsRgb(64, 192, 255),   // Accent 1      237
+    ndsRgb(48, 152, 224),   // Accent 2      238
+    ndsRgb(28, 118, 55),    // Dark Green    239
+    ndsRgb(0, 69, 40),      // Darker Green  240
+    ndsRgb(4, 34, 18),      // Darkest Green 241
+    ndsRgb(121, 206, 255),  // Light Blue    242
+    ndsRgb(9, 137, 253),    // Rich Blue     243
+    ndsRgb(0, 104, 208),    // Dark Blue     244
+    ndsRgb(0, 44, 208),     // Navy Blue     245
+    ndsRgb(0, 0, 36),       // Darkest Blue  246
+    ndsRgb(245, 198, 164),  // Light Orange  247
+    ndsRgb(198, 164, 245),  // Light Purple  248
+    makeRgb555(31, 0, 0),   // Red           249
+    makeRgb555(0, 31, 0),   // Green         250
+    makeRgb555(0, 0, 31),   // Blue          251
+    makeRgb555(31, 31, 0),  // Yellow        252
+    makeRgb555(31, 0, 31),  // Magenta       253
+    makeRgb555(0, 31, 31),  // Cyan          254
+    makeRgb555(15, 15, 15), // Gray          255
 };
 
 uint16_t registeredPalette[256] = {};
@@ -135,13 +141,16 @@ void registerDefaultPalette(const uint16_t* colors, uint8_t count, uint8_t start
 
 void loadDefaultPalette()
 {
-    dmaCopy(kDefaultPalette, BG_PALETTE + kDefaultPaletteStart, kDefaultPaletteCount * sizeof(uint16_t));
-    dmaCopy(kDefaultPalette, BG_PALETTE_SUB + kDefaultPaletteStart, kDefaultPaletteCount * sizeof(uint16_t));
-
-    if (registeredPaletteCount > 0)
+    for (uint8_t i = 0; i < kDefaultPaletteCount; ++i)
     {
-        dmaCopy(registeredPalette, BG_PALETTE + registeredPaletteStart, registeredPaletteCount * sizeof(uint16_t));
-        dmaCopy(registeredPalette, BG_PALETTE_SUB + registeredPaletteStart, registeredPaletteCount * sizeof(uint16_t));
+        aegis::hal::setBgPaletteColor(
+            aegis::hal::Screen::BOTH, static_cast<uint8_t>(kDefaultPaletteStart + i), kDefaultPalette[i]);
+    }
+
+    for (uint16_t i = 0; i < registeredPaletteCount; ++i)
+    {
+        aegis::hal::setBgPaletteColor(
+            aegis::hal::Screen::BOTH, static_cast<uint8_t>(registeredPaletteStart + i), registeredPalette[i]);
     }
 }
 
@@ -163,14 +172,7 @@ bool loadPalette(std::string_view path, bool sub)
 
     const uint32_t copyBytes = std::min<uint32_t>(buffer.length(), 256u * sizeof(uint16_t));
     std::uint16_t* fontPalette = reinterpret_cast<std::uint16_t*>(buffer.get());
-    if (sub)
-    {
-        dmaCopy(fontPalette, BG_PALETTE_SUB, copyBytes);
-    }
-    else
-    {
-        dmaCopy(fontPalette, BG_PALETTE, copyBytes);
-    }
+    aegis::hal::uploadBgPalette(sub ? aegis::hal::Screen::SUB : aegis::hal::Screen::MAIN, fontPalette, copyBytes);
 
     return true;
 }
@@ -269,6 +271,12 @@ void clearScreen(uint16_t* videoBuffer)
         logMessage(LogSeverity::WARNING, "Called with null videoBuffer");
         return;
     }
-    dmaFillHalfWords(0, videoBuffer, 256 * 256 * sizeof(uint8_t));
+    // Use volatile 16-bit halfword writes so GCC -O2 does not turn this into memset() on NDS VRAM.
+    volatile uint16_t* dst = videoBuffer;
+    constexpr std::size_t halfWords = (256u * 192u) / sizeof(uint16_t);
+    for (std::size_t i = 0; i < halfWords; ++i)
+    {
+        dst[i] = 0;
+    }
 }
 } // namespace aegis::text

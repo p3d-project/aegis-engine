@@ -102,6 +102,7 @@ struct SubListN
     int32_t texSlot = -1;
     int32_t dlSize = 0;
     std::unique_ptr<uint32_t[]> displayList;
+    uintptr_t dlHandle = 0;
 };
 
 /**

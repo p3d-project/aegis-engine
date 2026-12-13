@@ -9,9 +9,9 @@
 #include "types/NdsTypes.hpp"
 #include "types/Types.hpp"
 
+#include <cstdint>
 #include <cstdio>
 #include <entt/entt.hpp>
-#include <nds.h>
 #include <string>
 
 enum class VideoPlaybackState : uint8_t

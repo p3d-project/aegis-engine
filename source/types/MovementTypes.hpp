@@ -9,7 +9,6 @@
 #include "core/Geometry.hpp"
 #include "types/NdsTypes.hpp"
 #include "types/Types.hpp"
-#include <nds.h>
 
 enum class TileType
 {

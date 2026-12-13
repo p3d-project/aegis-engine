@@ -21,10 +21,10 @@ namespace aegis
  */
 struct EngineConfig
 {
-    const void* soundbankBin = nullptr; ///< Optional NDS Maxmod soundbank binary pointer (nullptr for streaming-only).
-    bool initAudio = true;              ///< Whether to initialize aegis::audio.
-    bool initCamera = true;             ///< Whether to initialize CameraSystem.
-    bool useNitroFs = false;            ///< NDS-only: initialize NitroFS instead of FAT when true.
+    const void* soundbankBin =
+        nullptr;            ///< Optional NDS Maxmod soundbank binary pointer (nullptr on PC/Web or streaming-only).
+    bool initAudio = true;  ///< Whether to initialize aegis::audio.
+    bool initCamera = true; ///< Whether to initialize CameraSystem.
 };
 
 /**
@@ -113,6 +113,8 @@ class Engine
     void run(const FrameHooks& hooks = {});
 
   private:
+    static void frameTickTrampoline(void* userData);
+
     entt::registry mRegistry;
     std::string mBasePath;
     FrameHooks mHooks;

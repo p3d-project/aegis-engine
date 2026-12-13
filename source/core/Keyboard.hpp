@@ -6,10 +6,10 @@
 
 #pragma once
 
+#include "hal/Input.hpp"
 #include "uiTypes_generated.h"
 #include <cstdint>
 #include <etl/vector.h>
-#include <nds.h>
 
 /**
  * @brief Collection of action codes for special keys on the on-screen keyboard.
@@ -88,7 +88,7 @@ class OnScreenKeyboard
      * @param touch The touch position input to evaluate.
      * @return int Character or KeyboardAction value corresponding to the touch input, or 0 if no key was hit.
      */
-    int evaluateInput(touchPosition* touch);
+    int evaluateInput(const aegis::hal::TouchPoint* touch);
 
     /**
      * @brief Resets all modifier state (shift and caps lock) to defaults.

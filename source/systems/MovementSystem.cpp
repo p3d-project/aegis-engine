@@ -7,6 +7,7 @@
 #include "systems/MovementSystem.hpp"
 
 #include "core/Logger.hpp"
+#include "hal/Input.hpp"
 #include "systems/ModelAnimatorSystem.hpp"
 #include "utils/MathUtils.hpp"
 
@@ -63,28 +64,28 @@ void update(aegis::components::Movement& movement,
     int forwardInput = 0;
     int strafeInput = 0;
 
-    if (keysHeld & KEY_UP)
+    if (keysHeld & aegis::hal::keyBit(aegis::hal::Key::UP))
     {
         deltaX += forwardX;
         deltaZ += forwardZ;
         ++forwardInput;
     }
 
-    if (keysHeld & KEY_DOWN)
+    if (keysHeld & aegis::hal::keyBit(aegis::hal::Key::DOWN))
     {
         deltaX -= forwardX;
         deltaZ -= forwardZ;
         --forwardInput;
     }
 
-    if (keysHeld & KEY_RIGHT)
+    if (keysHeld & aegis::hal::keyBit(aegis::hal::Key::RIGHT))
     {
         deltaX -= rightX;
         deltaZ -= rightZ;
         ++strafeInput;
     }
 
-    if (keysHeld & KEY_LEFT)
+    if (keysHeld & aegis::hal::keyBit(aegis::hal::Key::LEFT))
     {
         deltaX += rightX;
         deltaZ += rightZ;

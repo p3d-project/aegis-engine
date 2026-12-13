@@ -21,8 +21,6 @@
 #include <string>
 #include <vector>
 
-#ifdef __NDS__
-#include <nds.h>
 namespace aegis::components
 {
 struct TextLayer;
@@ -32,7 +30,6 @@ namespace aegis::resources
 {
 class GraphicLoader;
 }
-#endif
 
 inline constexpr std::size_t maxLoadedUIScreens = 8;
 inline constexpr std::size_t maxUIAffineTransforms = 8;
@@ -205,19 +202,15 @@ struct UIContext
     UIWidgetTree* activeDrawingTree = nullptr;     ///< Tree currently being drawn.
     LoadedUIScreen* activeDrawingScreen = nullptr; ///< Screen currently being drawn.
 
-#ifdef __NDS__
-    OamState* oamMainPtr = nullptr;                         ///< Main screen OAM state pointer.
-    OamState* oamSubPtr = nullptr;                          ///< Sub screen OAM state pointer.
-    aegis::resources::GraphicLoader* graphics = nullptr;    ///< Shared RAII graphics loader.
-    aegis::components::TextLayer* textMain = nullptr;       ///< Main screen primary text layer.
-    aegis::components::TextLayer* textSub = nullptr;        ///< Sub screen primary text layer (ui_role 2).
-    aegis::components::TextLayer* textSubAlt = nullptr;     ///< Sub screen alternate text layer (ui_role 3).
-    aegis::components::TextLayer* textSubOptions = nullptr; ///< Sub screen options text layer (ui_role 4).
+    aegis::resources::GraphicLoader* graphics = nullptr;    ///< Shared graphics loader component.
+    aegis::components::TextLayer* textMain = nullptr;       ///< Main screen primary text component.
+    aegis::components::TextLayer* textSub = nullptr;        ///< Sub screen primary text component (ui_role 2).
+    aegis::components::TextLayer* textSubAlt = nullptr;     ///< Sub screen alternate text component (ui_role 3).
+    aegis::components::TextLayer* textSubOptions = nullptr; ///< Sub screen options text component (ui_role 4).
     uint16_t* textSubVideoBuffer = nullptr;                 ///< Sub screen 8bpp text bitmap pointer.
-#endif
-    static constexpr int maxOamSlots = 128;         ///< Hardware OAM slot count per engine.
-    std::array<bool, maxOamSlots> oamUsedMain = {}; ///< Occupied main OAM slots.
-    std::array<bool, maxOamSlots> oamUsedSub = {};  ///< Occupied sub OAM slots.
+    static constexpr int maxOamSlots = 128;                 ///< Hardware OAM slot count per engine.
+    std::array<bool, maxOamSlots> oamUsedMain = {};         ///< Occupied main OAM slots.
+    std::array<bool, maxOamSlots> oamUsedSub = {};          ///< Occupied sub OAM slots.
 
     /**
      * @brief Allocates a contiguous range of @p count OAM slots for the requested engine.

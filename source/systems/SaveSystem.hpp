@@ -51,10 +51,16 @@ template <typename SaveT>
     requires std::is_trivially_copyable_v<SaveT>
 bool readSave(SaveT* saveData, const GameVersion& currentVersion, std::string_view savePath = "save/save.sav")
 {
-    bool success = aegis::io::readFile<SaveT>(saveData, std::string(savePath));
+    const std::string savePathStr(savePath);
+    bool success = aegis::io::readFile<SaveT>(saveData, savePathStr);
     if (!success)
     {
-        logMessage(LogSeverity::FATAL, "Failed to read save data!");
+        logMessage(LogSeverity::WARNING,
+                   "Save file not found at " + aegis::io::getBasePath() + savePathStr + "; using default save data");
+        if (saveData != nullptr)
+        {
+            saveData->header.version = currentVersion;
+        }
         return false;
     }
     logMessage(LogSeverity::DEBUG, "Save data loaded successfully");
@@ -88,10 +94,11 @@ template <typename SaveT>
     requires std::is_trivially_copyable_v<SaveT>
 bool writeSave(const SaveT* saveData, std::string_view savePath = "save/save.sav")
 {
-    bool success = aegis::io::writeFile<const SaveT>(saveData, std::string(savePath));
+    const std::string savePathStr(savePath);
+    bool success = aegis::io::writeFile<const SaveT>(saveData, savePathStr);
     if (!success)
     {
-        logMessage(LogSeverity::FATAL, "Failed to write save data!");
+        logMessage(LogSeverity::ERROR, "Failed to write save data to " + aegis::io::getBasePath() + savePathStr);
         return false;
     }
     logMessage(LogSeverity::DEBUG, "Save data written successfully");

@@ -1,249 +1,68 @@
 /**
  * @file    RenderUtils.cpp
- * @brief   Implements Nintendo DS 2D/3D hardware rendering helpers.
+ * @brief   Implements portable 2D/3D rendering helpers delegating to aegis::hal.
  * @author  Gregory Munro (ggmini)
  */
 
 #include "RenderUtils.hpp"
-#include "core/Logger.hpp"
+#include "hal/Display2D.hpp"
+#include "hal/Renderer3D.hpp"
 #include <bit>
-#include <nds.h>
-#include <string>
 
 namespace aegis::render
 {
 namespace
 {
-constexpr ae::q20_12_t DEGREE_MODIFIER = ae::q20_12_t::from_raw_value(372827); // (1 << 15) / 360
 int activeTexture = -1;
 } // namespace
 
-/**
- * @brief Converts a raw texture dimension in pixels to the corresponding
- *        libnds TEXTURE_SIZE_* enum value.
- *
- * @param size Texture width/height in pixels. Expected to be one of the
- *             power-of-two values 8, 16, 32, 64, 128, 256, 512, or 1024.
- * @return The matching TEXTURE_SIZE_* constant, or TEXTURE_SIZE_8 as a
- *         fallback if @p size does not match a supported value (a message
- *         is also printed to the debug console in that case).
- */
-static int textureSizeEnum(int size)
-{
-    switch (size)
-    {
-    case 8:
-        return TEXTURE_SIZE_8;
-    case 16:
-        return TEXTURE_SIZE_16;
-    case 32:
-        return TEXTURE_SIZE_32;
-    case 64:
-        return TEXTURE_SIZE_64;
-    case 128:
-        return TEXTURE_SIZE_128;
-    case 256:
-        return TEXTURE_SIZE_256;
-    case 512:
-        return TEXTURE_SIZE_512;
-    case 1024:
-        return TEXTURE_SIZE_1024;
-    default:
-        logMessage(LogSeverity::WARNING, "Invalid texture size: " + std::to_string(size));
-        return TEXTURE_SIZE_8;
-    }
-}
-
 void initialize3DView(View3DConfig config)
 {
-    glInit();
-
-    glEnable(config.settings);
-    glClearColor(config.clearColor.red, config.clearColor.green, config.clearColor.blue, config.clearColor.alpha);
-    glClearPolyID(config.clearPolyID);
-    glClearDepth(config.clearDepth);
-
-    glViewport(0, 0, 255, 191);
-    glMatrixMode(GL_PROJECTION);
-    glLoadIdentity();
-    gluPerspectivef32((int)(config.fov * DEGREE_MODIFIER),
-                      config.aspect.raw_value(),
-                      config.nearPlane.raw_value(),
-                      floattof32(config.farPlane));
-
-    if (config.outlineColor != -1)
-    {
-        glSetOutlineColor(0, config.outlineColor);
-    }
-
-    if (config.fogColor.red != -1)
-    {
-        glFogColor(config.fogColor.red, config.fogColor.green, config.fogColor.blue, config.fogColor.alpha);
-
-        // How much depth difference there is between table entries
-        glFogShift(config.shift);
-        // Depth at which the fog starts
-        glFogOffset(config.depth);
-
-        // generate linear density table
-        uint8_t density = 0;
-        for (uint8_t i = 0; i < 32; ++i) // it has 32 steps
-        {
-            glFogDensity(i, density);
-            // exponentially increase mass the furthur back the fog is
-            density += (config.mass * i) >> 2;
-
-            // entries are 7 bit, so cap the density to 127
-            if (density > 127)
-            {
-                density = 127;
-            }
-        }
-    }
-
-    glPolyFmt(config.polyParams);
+    activeTexture = -1;
+    aegis::hal::init3D(config);
 }
 
 void cleanup3DView()
 {
     activeTexture = -1;
-    glClearColor(0, 0, 0, 31);
-    glClearDepth(0x7FFF);
-    glFlush(0);
-}
-
-bool uploadTexture(
-    int& textureID, const GL_TEXTURE_TYPE_ENUM texType, const int sizeX, const int sizeY, int param, const void* bitmap)
-{
-    if (bitmap == nullptr)
-    {
-        logMessage(LogSeverity::WARNING, "Called with null texture data");
-        return false;
-    }
-
-    if (textureID != -1 && textureID != 0)
-    {
-        if (textureID == activeTexture)
-        {
-            activeTexture = -1;
-        }
-        glDeleteTextures(1, &textureID);
-        textureID = -1;
-    }
-
-    glGenTextures(1, &textureID);
-    glBindTexture(GL_TEXTURE_2D, textureID);
-
-    /// glTexImage2D can return 0 on failure, we can use this to catch out of VRAM errors, etc.
-    int res = glTexImage2D(GL_TEXTURE_2D, 0, texType, textureSizeEnum(sizeX), textureSizeEnum(sizeY), 0, param, bitmap);
-    if (!res)
-    {
-        logMessage(LogSeverity::ERROR, "glTexImage2D failed to upload texture");
-        return false;
-    }
-    return true;
+    aegis::hal::shutdown3D();
 }
 
 void renderTexturedBillboard(
-    BillboardData bb, const int texture, bool faceCamera, ae::q20_12_t camX, ae::q20_12_t camY, ae::q20_12_t camZ)
+    BillboardData bb, const int texture, bool faceCamera, ae::q20_12_t camX, ae::q20_12_t, ae::q20_12_t camZ)
 {
     if (texture != -1 && texture != activeTexture)
     {
-        glBindTexture(GL_TEXTURE_2D, texture);
+        aegis::hal::bindTexture3D(texture);
         activeTexture = texture;
     }
-    glBegin(GL_QUADS);
-
-    ae::q4_12_t rX{1}, rY{0}, rZ{0};
-    ae::q4_12_t uX{0}, uY{1}, uZ{0};
-
-    if (faceCamera)
-    {
-        //cast to 32 bit type for conversion first
-        ae::q20_12_t bx = ae::q20_12_t::from_raw_value(static_cast<int32_t>(bb.x.raw_value()));
-        ae::q20_12_t bz = ae::q20_12_t::from_raw_value(static_cast<int32_t>(bb.z.raw_value()));
-
-        ae::q20_12_t dx = camX - bx;
-        ae::q20_12_t dz = camZ - bz;
-
-        // Offset to align model pivot with NDS camera origin
-        ae::q20_12_t dist = ae::math::length(dx, dz, ae::q20_12_t{0});
-
-        if (dist > ae::q20_12_t{0.001})
-        {
-            dx = ae::math::div(dx, dist);
-            dz = ae::math::div(dz, dist);
-        }
-
-        // narrow type
-        rX = ae::q4_12_t::from_raw_value(static_cast<int16_t>(dz.raw_value()));
-        rZ = ae::q4_12_t::from_raw_value(static_cast<int16_t>((-dx).raw_value()));
-    }
-
-    ae::q4_12_t rx = rX * bb.halfWidth;
-    ae::q4_12_t ry = rY * bb.halfWidth;
-    ae::q4_12_t rz = rZ * bb.halfWidth;
-
-    ae::q4_12_t ux = uX * bb.halfHeight;
-    ae::q4_12_t uy = uY * bb.halfHeight;
-    ae::q4_12_t uz = uZ * bb.halfHeight;
-
-    glTexCoord2t16(bb.u0.raw_value(), bb.v1.raw_value());
-    glVertex3v16((bb.x - rx - ux).raw_value(), (bb.y - ry - uy).raw_value(), (bb.z - rz - uz).raw_value());
-
-    glTexCoord2t16(bb.u1.raw_value(), bb.v1.raw_value());
-    glVertex3v16((bb.x + rx - ux).raw_value(), (bb.y + ry - uy).raw_value(), (bb.z + rz - uz).raw_value());
-
-    glTexCoord2t16(bb.u1.raw_value(), bb.v0.raw_value());
-    glVertex3v16((bb.x + rx + ux).raw_value(), (bb.y + ry + uy).raw_value(), (bb.z + rz + uz).raw_value());
-
-    glTexCoord2t16(bb.u0.raw_value(), bb.v0.raw_value());
-    glVertex3v16((bb.x - rx + ux).raw_value(), (bb.y - ry + uy).raw_value(), (bb.z - rz + uz).raw_value());
-
-    glEnd();
-}
-
-void renderDisplayList(const void* displayList, const int texture)
-{
-    if (!displayList)
-    {
-        return;
-    }
-
-    if (texture != -1 && texture != activeTexture)
-    {
-        glBindTexture(GL_TEXTURE_2D, texture);
-        activeTexture = texture;
-    }
-
-    glCallList(displayList);
+    aegis::hal::drawBillboard3D(
+        bb.x, bb.y, bb.z, bb.halfWidth, bb.halfHeight, bb.u0, bb.v0, bb.u1, bb.v1, texture, faceCamera, camX, camZ);
 }
 
 void deleteTexture(int& texture)
 {
-    if (texture != -1)
+    if (texture >= 0)
     {
         if (texture == activeTexture)
         {
             activeTexture = -1;
         }
-        glDeleteTextures(1, &texture);
+        aegis::hal::destroyTexture3D(texture);
         texture = -1;
     }
 }
 
 void showBg(int bgId)
 {
-    bgShow(bgId);
+    aegis::hal::setBgVisible(bgId, true);
 }
 
 void hideBg(int bgId)
 {
-    // set bg color to black
-    setBackdropColor(RGB15(0, 0, 0));
-    setBackdropColorSub(RGB15(0, 0, 0));
-
-    bgHide(bgId);
+    aegis::hal::setBackdropColor(aegis::hal::Screen::MAIN, 0);
+    aegis::hal::setBackdropColor(aegis::hal::Screen::SUB, 0);
+    aegis::hal::setBgVisible(bgId, false);
 }
 
 namespace
@@ -302,7 +121,7 @@ void renderModelComponent(MDL3Model& model, ae::q20_12_t scale)
 {
     if (scale.raw_value() != ONE_Q12)
     {
-        glScalef32(scale.raw_value(), scale.raw_value(), scale.raw_value());
+        aegis::hal::scale3D(scale);
     }
 
     for (const Node& node : model.nodes)
@@ -317,7 +136,12 @@ void renderModelNode(const Node& node, const etl::vector<MDL3Texture, MAX_TEXTUR
     {
         const int textureID =
             sl.texSlot >= 0 && static_cast<size_t>(sl.texSlot) < textures.size() ? textures[sl.texSlot].textureID : -1;
-        renderDisplayList(sl.displayList.get(), textureID);
+        if (textureID != activeTexture)
+        {
+            aegis::hal::bindTexture3D(textureID);
+            activeTexture = textureID;
+        }
+        aegis::hal::drawDisplayList(sl.dlHandle);
     }
 }
 
@@ -330,26 +154,26 @@ void renderModelComponent(MDL3Model& model,
                           uint32_t rotZ,
                           ae::q20_12_t scale)
 {
-    glPushMatrix();
+    aegis::hal::pushMatrix3D();
     if (posX.raw_value() || posY.raw_value() || posZ.raw_value())
     {
-        glTranslatef32(posX.raw_value(), posY.raw_value(), posZ.raw_value());
+        aegis::hal::translate3D(posX, posY, posZ);
     }
     if (rotX)
     {
-        glRotatef32(rotX, 1, 0, 0);
+        aegis::hal::rotateX3D(static_cast<int16_t>(rotX));
     }
     if (rotY)
     {
-        glRotatef32(rotY, 0, 1, 0);
+        aegis::hal::rotateY3D(static_cast<int16_t>(rotY));
     }
     if (rotZ)
     {
-        glRotatef32(rotZ, 0, 0, 1);
+        aegis::hal::rotateZ3D(static_cast<int16_t>(rotZ));
     }
     if (scale.raw_value() != ONE_Q12)
     {
-        glScalef32(scale.raw_value(), scale.raw_value(), scale.raw_value());
+        aegis::hal::scale3D(scale);
     }
 
     for (const Node& node : model.nodes)
@@ -357,27 +181,27 @@ void renderModelComponent(MDL3Model& model,
         renderModelNode(node, model.textures);
     }
 
-    glPopMatrix(1);
+    aegis::hal::popMatrix3D();
 }
 
 void translateMatrix(int32_t x, int32_t y, int32_t z)
 {
-    glTranslatef32(x, y, z);
+    aegis::hal::translateRaw3D(x, y, z);
 }
 
 void rotateMatrixEuler(ae::q20_12_t x, ae::q20_12_t y, ae::q20_12_t z)
 {
     if (x.raw_value())
     {
-        glRotatef32(x.raw_value(), 1, 0, 0);
+        aegis::hal::rotateX3D(static_cast<int16_t>(x.raw_value()));
     }
     if (y.raw_value())
     {
-        glRotatef32(y.raw_value(), 0, 1, 0);
+        aegis::hal::rotateY3D(static_cast<int16_t>(y.raw_value()));
     }
     if (z.raw_value())
     {
-        glRotatef32(z.raw_value(), 0, 0, 1);
+        aegis::hal::rotateZ3D(static_cast<int16_t>(z.raw_value()));
     }
 }
 
@@ -385,15 +209,15 @@ void rotateMatrixEuler(ae::angle16_t x, ae::angle16_t y, ae::angle16_t z)
 {
     if (x)
     {
-        glRotateXi(x);
+        aegis::hal::rotateX3D(x);
     }
     if (y)
     {
-        glRotateYi(y);
+        aegis::hal::rotateY3D(y);
     }
     if (z)
     {
-        glRotateZi(z);
+        aegis::hal::rotateZ3D(z);
     }
 }
 
@@ -409,38 +233,38 @@ void rotateMatrixQuaternion(int16_t x, int16_t y, int16_t z, int16_t w)
     const int32_t wy = (w * y) >> 11;
     const int32_t wz = (w * z) >> 11;
 
-    m3x3 rotMatrix;
-    rotMatrix.m[0] = 4096 - (yy + zz);
-    rotMatrix.m[1] = xy + wz;
-    rotMatrix.m[2] = xz - wy;
-    rotMatrix.m[3] = xy - wz;
-    rotMatrix.m[4] = 4096 - (xx + zz);
-    rotMatrix.m[5] = yz + wx;
-    rotMatrix.m[6] = xz + wy;
-    rotMatrix.m[7] = yz - wx;
-    rotMatrix.m[8] = 4096 - (xx + yy);
+    const int32_t rotMatrix[9] = {
+        4096 - (yy + zz),
+        xy + wz,
+        xz - wy,
+        xy - wz,
+        4096 - (xx + zz),
+        yz + wx,
+        xz + wy,
+        yz - wx,
+        4096 - (xx + yy),
+    };
 
-    glMultMatrix3x3(&rotMatrix);
+    aegis::hal::multMatrix3x3_3D(rotMatrix);
 }
 
 void scaleMatrix(ae::q20_12_t scale)
 {
-    glScalef32(scale.raw_value(), scale.raw_value(), scale.raw_value());
+    aegis::hal::scale3D(scale);
 }
 
 void pushMatrix()
 {
-    glPushMatrix();
+    aegis::hal::pushMatrix3D();
 }
 
 void popMatrix()
 {
-    glPopMatrix(1);
+    aegis::hal::popMatrix3D();
 }
 
 void setMatrixModeModelView()
 {
-    glMatrixMode(GL_MODELVIEW);
 }
 
 PositionKey samplePosition(const std::pmr::vector<PositionKey>& keys, int16_t frame)
@@ -516,7 +340,8 @@ QuaternionKey sampleQuaternion(const std::pmr::vector<QuaternionKey>& keys, int1
             }
 
             const int32_t elapsed = static_cast<int32_t>(frame) - static_cast<int32_t>(keys[i].frame);
-            const ae::q20_12_t t = ae::q20_12_t::from_raw_value(divf32(elapsed << 12, span << 12));
+            const ae::q20_12_t t = ae::q20_12_t::from_raw_value(
+                static_cast<int32_t>((static_cast<int64_t>(elapsed) << 12) / static_cast<int64_t>(span)));
 
             const QuaternionKey& q1 = keys[i];
             int16_t q2x = keys[i + 1].x;
@@ -564,7 +389,8 @@ QuaternionKey sampleQuaternion(const std::pmr::vector<QuaternionKey>& keys, int1
                 return q1;
             }
 
-            const int32_t invLen12 = divf32(ONE_Q12 << 12, len12 << 12);
+            const int32_t invLen12 =
+                static_cast<int32_t>((static_cast<int64_t>(ONE_Q12) << 12) / static_cast<int64_t>(len12));
 
             QuaternionKey result;
             result.frame = frame;

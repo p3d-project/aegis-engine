@@ -17,7 +17,7 @@
 #include "utils/MathUtils.hpp"
 
 #include <entt/entt.hpp>
-#include <nds.h>
+#include <etl/vector.h>
 
 class CameraSystem
 {

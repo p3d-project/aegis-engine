@@ -8,9 +8,8 @@
 
 #include "types/NdsTypes.hpp"
 #include "types/Types.hpp"
+#include <cstdint>
 #include <fpm/fixed.hpp>
-
-#include <nds.h>
 
 /**
  * @brief Data structure to store RGBA values as 8-bit signed integers.
@@ -44,8 +43,8 @@ struct View3DConfig
 {
     /// @brief This is a bitmask of various settings, which will be passed to `glEnable()`.
     int settings = 0;
-    /// @brief This is a bitmask of various polygon parameters, which will be passed to `glPolyFmt()`.
-    uint32_t polyParams = POLY_ALPHA(31) | POLY_CULL_BACK;
+    /// @brief This is a bitmask of various polygon parameters (default: alpha 31 | cull back = 0x1F0080).
+    uint32_t polyParams = 2031744u;
 
     RGBA clearColor = RGBA(0, 0, 0, 31);
     int clearDepth = 0x7FFF;
@@ -58,8 +57,8 @@ struct View3DConfig
     /// @brief Defines how far the camera can see.
     int farPlane = 40;
 
-    /// @brief Outline color in RGB15 format. If -1, outline will not be enabled.
-    rgb outlineColor = -1;
+    /// @brief Outline color in RGB15 format. If < 0, outline will not be enabled.
+    int32_t outlineColor = -1;
 
     /// @brief RGBA values for the fog color. If the r value is -1, fog will not be enabled.
     RGBA fogColor = RGBA(-1, 0, 0, 0);

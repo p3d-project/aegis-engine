@@ -6,8 +6,6 @@
 
 #pragma once
 #include <cstdint>
-
-#include <nds.h>
 #include <vector>
 
 /**
@@ -66,5 +64,5 @@ struct AnimNode
     int parentId = -1;
     std::vector<SubList> subLists;
     std::vector<int> children;
-    v16 pivotX = 0, pivotY = 0, pivotZ = 0;
+    int16_t pivotX = 0, pivotY = 0, pivotZ = 0;
 };

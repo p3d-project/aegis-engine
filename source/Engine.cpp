@@ -1,91 +1,44 @@
 /**
  * @file    Engine.cpp
- * @brief   Implements RAII aegis::Engine initialization, deterministic 60 Hz tick, and teardown.
+ * @brief   Implements portable RAII aegis::Engine lifecycle and 60 Hz deterministic ECS loop via aegis::hal.
  * @author  Taha Rashid (TheBossT910 / thebosst)
  */
 
 #include "Engine.hpp"
 
 #include "Scene.hpp"
-#include "ui/UI.hpp"
-#include "utils/MathUtils.hpp"
-
-#ifdef __NDS__
 #include "core/Logger.hpp"
 #include "core/Timer.hpp"
+#include "hal/Input.hpp"
+#include "hal/System.hpp"
 #include "systems/AudioSystem.hpp"
 #include "systems/CameraSystem.hpp"
 #include "systems/Systems.hpp"
 #include "systems/TextSystem.hpp"
+#include "ui/UI.hpp"
 #include "utils/IOUtils.hpp"
-
-#include <cstdlib>
-#include <fat.h>
-#include <filesystem.h>
-#include <nds.h>
-#endif
+#include "utils/MathUtils.hpp"
 
 namespace aegis
 {
-namespace
-{
-volatile int32_t gEngineFrameCounter = 0;
-
-#ifdef __NDS__
-void vblankFrameHandler()
-{
-    gEngineFrameCounter = gEngineFrameCounter + 1;
-}
-#endif
-} // namespace
 
 Engine::Engine(int argc, char* argv[], const EngineConfig& config)
     : mDt(ae::math::div(ae::q20_12_t{1}, ae::q20_12_t{60}))
 {
-#ifdef __NDS__
-    defaultExceptionHandler();
-    irqSet(IRQ_VBLANK, vblankFrameHandler);
-    irqEnable(IRQ_VBLANK);
-    consoleDebugInit(DebugDevice_NOCASH);
-
-    if (config.useNitroFs)
+    if (!aegis::hal::initSystem(argc, argv, mBasePath))
     {
-        if (!nitroFSInit(nullptr))
-        {
-            return;
-        }
-        mBasePath = "nitro:/";
+        return;
     }
-    else
-    {
-        if (!fatInitDefault())
-        {
-            return;
-        }
-        mBasePath = "fat:/data/";
-        if (argc > 0 && argv[0] != nullptr)
-        {
-            const std::string execPath(argv[0]);
-            const std::size_t lastSlash = execPath.find_last_of('/');
-            if (lastSlash != std::string::npos)
-            {
-                mBasePath = execPath.substr(0, lastSlash + 1) + "data/";
-            }
-        }
-    }
-
-    TIMER0_CR = TIMER_ENABLE | TIMER_DIV_1;
-    std::srand(TIMER0_DATA);
 
     setLogBasePath(mBasePath);
-    setLogFrameSource(&gEngineFrameCounter);
-    setTimerFrameSource(&gEngineFrameCounter);
+    setLogFrameSource(aegis::hal::frameCounter());
+    setTimerFrameSource(aegis::hal::frameCounter());
     aegis::io::setBasePath(mBasePath);
     clearLog();
 
     if (config.initAudio)
     {
-        aegis::audio::init(mRegistry, const_cast<void*>(config.soundbankBin));
+        aegis::audio::init(mRegistry, config.soundbankBin);
         mAudioInitialized = true;
     }
 
@@ -96,12 +49,6 @@ Engine::Engine(int argc, char* argv[], const EngineConfig& config)
         cam.init();
         mCameraInitialized = true;
     }
-#else
-    (void)argc;
-    (void)argv;
-    (void)config;
-    mBasePath = "data/";
-#endif
 
     mReady = true;
 }
@@ -113,7 +60,6 @@ Engine::~Engine()
         return;
     }
 
-#ifdef __NDS__
     shutdownSceneHardware(mRegistry);
     if (mCameraInitialized)
     {
@@ -126,15 +72,21 @@ Engine::~Engine()
     {
         aegis::audio::shutdown(mRegistry);
     }
-#else
-    unloadAllUIScreens(mRegistry);
-    unloadScene(mRegistry);
-#endif
+    aegis::hal::shutdownSystem();
 }
 
 int32_t Engine::frameCount() const
 {
-    return gEngineFrameCounter;
+    return *aegis::hal::frameCounter();
+}
+
+void Engine::frameTickTrampoline(void* userData)
+{
+    auto* engine = static_cast<Engine*>(userData);
+    if (engine != nullptr)
+    {
+        engine->stepFrame(engine->mHooks);
+    }
 }
 
 void Engine::stepFrame(const FrameHooks& hooks)
@@ -144,12 +96,11 @@ void Engine::stepFrame(const FrameHooks& hooks)
         return;
     }
 
-#ifdef __NDS__
-    scanKeys();
+    aegis::hal::pollInput();
 
     auto& uiCtx = getOrCreateUIContext(mRegistry);
-    uiCtx.keysDown = keysDown();
-    uiCtx.keysHeld = keysHeld();
+    uiCtx.keysDown = aegis::hal::keysDown();
+    uiCtx.keysHeld = aegis::hal::keysHeld();
     uiCtx.keysConsumed = 0;
     uiCtx.dt = mDt;
 
@@ -175,28 +126,6 @@ void Engine::stepFrame(const FrameHooks& hooks)
     }
 
     textSystem(mRegistry, mDt);
-
-    bgUpdate();
-    oamUpdate(&oamMain);
-    oamUpdate(&oamSub);
-#else
-    gEngineFrameCounter = gEngineFrameCounter + 1;
-    auto& uiCtx = getOrCreateUIContext(mRegistry);
-    uiCtx.keysConsumed = 0;
-    uiCtx.dt = mDt;
-
-    if (hooks.onUpdate.is_valid())
-    {
-        hooks.onUpdate(mRegistry, mDt);
-    }
-
-    uiSystem(mRegistry);
-
-    if (hooks.onPostScene.is_valid())
-    {
-        hooks.onPostScene(mRegistry, mDt);
-    }
-#endif
 }
 
 void Engine::run(const FrameHooks& hooks)
@@ -207,16 +136,7 @@ void Engine::run(const FrameHooks& hooks)
     }
 
     mHooks = hooks;
-
-#ifdef __NDS__
-    while (true)
-    {
-        swiWaitForVBlank();
-        stepFrame(mHooks);
-    }
-#else
-    stepFrame(mHooks);
-#endif
+    aegis::hal::runMainLoop(frameTickTrampoline, this);
 }
 
 } // namespace aegis

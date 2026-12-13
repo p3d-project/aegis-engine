@@ -5,6 +5,7 @@
  */
 
 #include "CameraSystem.hpp"
+#include "hal/Input.hpp"
 #include <cstdint>
 
 void CameraSystem::configure(const CameraConfig& config)
@@ -118,12 +119,12 @@ void CameraSystem::update(ae::q20_12_t, uint32_t keysHeld)
 
     case CameraMode::FOLLOW:
     {
-        if (!isRotationLocked && (keysHeld & KEY_L))
+        if (!isRotationLocked && (keysHeld & aegis::hal::keyBit(aegis::hal::Key::L)))
         {
             angle -= angleIncrement;
         }
 
-        if (!isRotationLocked && (keysHeld & KEY_R))
+        if (!isRotationLocked && (keysHeld & aegis::hal::keyBit(aegis::hal::Key::R)))
         {
             angle += angleIncrement;
         }
@@ -151,12 +152,12 @@ void CameraSystem::update(ae::q20_12_t, uint32_t keysHeld)
             freeInitialised = true;
         }
 
-        if (!isRotationLocked && (keysHeld & KEY_L))
+        if (!isRotationLocked && (keysHeld & aegis::hal::keyBit(aegis::hal::Key::L)))
         {
             angle -= angleIncrement;
         }
 
-        if (!isRotationLocked && (keysHeld & KEY_R))
+        if (!isRotationLocked && (keysHeld & aegis::hal::keyBit(aegis::hal::Key::R)))
         {
             angle += angleIncrement;
         }
@@ -166,22 +167,22 @@ void CameraSystem::update(ae::q20_12_t, uint32_t keysHeld)
         const ae::q20_12_t fwdX = -sinA * freeCameraSpeed;
         const ae::q20_12_t fwdZ = cosA * freeCameraSpeed;
 
-        if (keysHeld & KEY_UP)
+        if (keysHeld & aegis::hal::keyBit(aegis::hal::Key::UP))
         {
             currentPos.x += fwdX;
             currentPos.z += fwdZ;
         }
-        if (keysHeld & KEY_DOWN)
+        if (keysHeld & aegis::hal::keyBit(aegis::hal::Key::DOWN))
         {
             currentPos.x -= fwdX;
             currentPos.z -= fwdZ;
         }
-        if (keysHeld & KEY_RIGHT)
+        if (keysHeld & aegis::hal::keyBit(aegis::hal::Key::RIGHT))
         {
             currentPos.x -= fwdZ;
             currentPos.z += fwdX;
         }
-        if (keysHeld & KEY_LEFT)
+        if (keysHeld & aegis::hal::keyBit(aegis::hal::Key::LEFT))
         {
             currentPos.x += fwdZ;
             currentPos.z -= fwdX;
@@ -255,6 +256,6 @@ void cameraSystem(entt::registry& registry)
     auto& cam = registry.ctx().get<CameraSystem>();
     if (cam.isActive())
     {
-        cam.update(ae::q20_12_t{0}, keysHeld());
+        cam.update(ae::q20_12_t{0}, aegis::hal::keysHeld());
     }
 }
