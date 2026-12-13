@@ -14,26 +14,35 @@
 namespace aegis::resources
 {
 
-GraphicAsset GraphicLoader::loadGraphic(const std::string& path)
+GraphicLoader::RawGraphicBuffers GraphicLoader::loadGraphicBuffers(const std::string& path)
 {
+    RawGraphicBuffers out{};
+    out.tiles = aegis::io::openAssetFileBuffer(path, ".img.bin");
+    if (out.tiles.get() == nullptr)
+    {
+        logMessage(LogSeverity::WARNING, "Failed to load tiles for graphic: " + path);
+        return out;
+    }
+
+    out.pal = aegis::io::openAssetFileBuffer(path, ".pal.bin");
+    out.map = aegis::io::openAssetFileBuffer(path, ".map.bin");
+    return out;
+}
+
+GraphicAsset GraphicLoader::commitGraphicBuffers(RawGraphicBuffers&& buffers)
+{
+    if (buffers.tiles.get() == nullptr)
+    {
+        return GraphicAsset{};
+    }
     if (mLoaded.full())
     {
         logMessage(LogSeverity::ERROR, "LoadedGraphics capacity exceeded");
         return GraphicAsset{};
     }
 
-    FileBuffer tiles = aegis::io::openFileBuffer(aegis::io::getAssetFilePath(path, ".img.bin"));
-    if (tiles.get() == nullptr)
-    {
-        logMessage(LogSeverity::WARNING, "Failed to load tiles for graphic: " + path);
-        return GraphicAsset{};
-    }
-
-    FileBuffer pal = aegis::io::openFileBuffer(aegis::io::getAssetFilePath(path, ".pal.bin"));
-    FileBuffer map = aegis::io::openFileBuffer(aegis::io::getAssetFilePath(path, ".map.bin"));
-
-    StoredGraphic& entry =
-        mLoaded.emplace_back(StoredGraphic{++mNextId, std::move(tiles), std::move(pal), std::move(map)});
+    StoredGraphic& entry = mLoaded.emplace_back(
+        StoredGraphic{++mNextId, std::move(buffers.tiles), std::move(buffers.pal), std::move(buffers.map)});
 
     GraphicAsset asset;
     asset.id = entry.id;
@@ -44,6 +53,17 @@ GraphicAsset GraphicLoader::loadGraphic(const std::string& path)
     asset.map = entry.map.get();
     asset.mapLen = entry.map.length();
     return asset;
+}
+
+GraphicAsset GraphicLoader::loadGraphic(const std::string& path)
+{
+    if (mLoaded.full())
+    {
+        logMessage(LogSeverity::ERROR, "LoadedGraphics capacity exceeded");
+        return GraphicAsset{};
+    }
+
+    return commitGraphicBuffers(loadGraphicBuffers(path));
 }
 
 void GraphicLoader::unloadGraphic(GraphicAsset& asset)

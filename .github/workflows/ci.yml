@@ -31,7 +31,7 @@ jobs:
     name: Nintendo DS ROM (NDS HAL)
     runs-on: ubuntu-latest
     container:
-      image: skylyrac/blocksds:dev-v1.23.0
+      image: skylyrac/blocksds:dev-v2.0.2
     steps:
       - uses: actions/checkout@v7
         with:

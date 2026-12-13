@@ -7,7 +7,7 @@
 # Base stage - only for GitHub ACTIONS
 # GitHub Actions targets this stage
 # ==========================================
-FROM skylyrac/blocksds:dev-v1.23.0 AS base
+FROM skylyrac/blocksds:dev-v2.0.2 AS base
 
 LABEL maintainer="The P3D Project"
 LABEL description="Full build environment for Aegis Engine (NDS, host tests, and SDL3)"

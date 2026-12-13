@@ -7,6 +7,7 @@
 #include "TextUtils.hpp"
 #include "core/Logger.hpp"
 #include "hal/Display2D.hpp"
+#include "types/Types.hpp"
 #include <algorithm>
 #include <cstring>
 #include <sstream>
@@ -54,7 +55,7 @@ constexpr uint16_t ndsRgb(uint8_t r, uint8_t g, uint8_t b)
 constexpr uint8_t kDefaultPaletteStart = 235;
 constexpr uint8_t kDefaultPaletteCount = 21;
 
-constexpr uint16_t kDefaultPalette[kDefaultPaletteCount] = {
+AE_DTCM_DATA const uint16_t kDefaultPalette[kDefaultPaletteCount] = {
     makeRgb555(0, 0, 0),    // Black         235
     makeRgb555(31, 31, 31), // White         236
     ndsRgb(64, 192, 255),   // Accent 1      237

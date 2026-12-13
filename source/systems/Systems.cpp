@@ -18,6 +18,7 @@
 #include "hal/Display2D.hpp"
 #include "hal/Input.hpp"
 #include "hal/Renderer3D.hpp"
+#include "hal/Thread.hpp"
 #include "mapTypes_generated.h"
 #include "resources/GraphicLoader.hpp"
 #include "scenes_generated.h"
@@ -371,21 +372,66 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
 
     if (envCfg && envCfg->name())
     {
+        struct EnvTextureLoadJob
+        {
+            std::string envDir;
+            const Types::EnvironmentConfig* envCfg = nullptr;
+            int texCount = 0;
+            aegis::resources::GraphicLoader::RawGraphicBuffers rawBuffers[MAX_ENVIRONMENT_TEXTURES] = {};
+        };
+
+        auto job = std::make_unique<EnvTextureLoadJob>();
+        job->envDir = basePath + "environments/" + envCfg->name()->str() + "/";
+        job->envCfg = envCfg;
+        job->texCount = envCfg->textures()
+                            ? std::min<int>(static_cast<int>(envCfg->textures()->size()), MAX_ENVIRONMENT_TEXTURES)
+                            : 0;
+
+        auto loadWorker = [](void* arg) -> int
+        {
+            auto* j = static_cast<EnvTextureLoadJob*>(arg);
+            for (int i = 0; i < j->texCount; ++i)
+            {
+                const auto* tex = j->envCfg->textures()->Get(static_cast<flatbuffers::uoffset_t>(i));
+                if (tex && tex->name())
+                {
+                    j->rawBuffers[i] = aegis::resources::GraphicLoader::loadGraphicBuffers(
+                        j->envDir + gritBaseName(tex->name()->c_str()));
+                }
+                aegis::hal::yieldThread();
+            }
+            return 0;
+        };
+
+        // Stream environment textures from SD/NitroFS into main RAM on a background cothread
+        // while keeping audio pumping on the main thread. All VRAM/GL uploads happen on the main thread below.
+        const aegis::hal::TaskHandle task = aegis::hal::spawnTask(loadWorker, job.get(), 8192);
+        if (task != 0)
+        {
+            while (!aegis::hal::isTaskDone(task))
+            {
+                audioSystem(registry);
+                aegis::hal::yieldThread();
+            }
+            aegis::hal::joinTask(task);
+        }
+        else
+        {
+            loadWorker(job.get());
+        }
+
         GraphicAsset envTextures[MAX_ENVIRONMENT_TEXTURES] = {};
         std::array<const unsigned int*, MAX_ENVIRONMENT_TEXTURES> bitmapsEnv = {nullptr};
-        const std::string envDir = basePath + "environments/" + envCfg->name()->str() + "/";
-        const int texCount = envCfg->textures() ? static_cast<int>(envCfg->textures()->size()) : 0;
-        for (int i = 0; i < texCount && i < MAX_ENVIRONMENT_TEXTURES; ++i)
+        for (int i = 0; i < job->texCount; ++i)
         {
-            const auto* tex = envCfg->textures()->Get(static_cast<flatbuffers::uoffset_t>(i));
-            if (tex && tex->name())
+            if (job->rawBuffers[i].tiles.get() != nullptr)
             {
-                envTextures[i] = rt.graphics.loadGraphic(envDir + gritBaseName(tex->name()->c_str()));
+                envTextures[i] = rt.graphics.commitGraphicBuffers(std::move(job->rawBuffers[i]));
                 bitmapsEnv[i] = reinterpret_cast<const unsigned int*>(envTextures[i].tiles);
             }
         }
         rt.env.load(envCfg, bitmapsEnv);
-        for (int i = 0; i < texCount && i < MAX_ENVIRONMENT_TEXTURES; ++i)
+        for (int i = 0; i < job->texCount; ++i)
         {
             rt.graphics.unloadGraphic(envTextures[i]);
         }

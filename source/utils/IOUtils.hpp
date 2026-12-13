@@ -272,6 +272,15 @@ void* openFile(const std::string& path, uint32_t& size);
 FileBuffer openFileBuffer(const std::string& path);
 
 /**
+ * @brief Opens a flat or directory-grouped asset file in a single open attempt (with fallback), avoiding redundant
+ *        probe fopen/fclose calls on SD/NitroFS.
+ * @param path   Relative or base-prefixed asset path, e.g. "graphics/bg".
+ * @param suffix File extension suffix, e.g. ".img.bin".
+ * @return Owning FileBuffer containing the file contents, or an empty FileBuffer on failure.
+ */
+FileBuffer openAssetFileBuffer(const std::string& path, const char* suffix);
+
+/**
      * @brief Resolves the on-disk path for an asset, allowing it to be stored either
      * as a flat file or grouped in its own subdirectory.
      *

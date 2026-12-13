@@ -121,15 +121,15 @@ bool TextSystem::appearTextDone(const Text* appearingText) const
     return false;
 }
 
-void TextSystem::drawGlyph(const Glyph& glyph,
-                           Font* font,
-                           uint16_t* videoBuffer,
-                           int cursorX,
-                           int cursorY,
-                           int color,
-                           bool bold,
-                           bool italic,
-                           bool underline)
+AE_ITCM_CODE void TextSystem::drawGlyph(const Glyph& glyph,
+                                        Font* font,
+                                        uint16_t* videoBuffer,
+                                        int cursorX,
+                                        int cursorY,
+                                        int color,
+                                        bool bold,
+                                        bool italic,
+                                        bool underline)
 {
     if (!font || !videoBuffer)
     {
@@ -187,7 +187,7 @@ void TextSystem::drawGlyph(const Glyph& glyph,
     }
 }
 
-void TextSystem::clearArea(uint16_t* videoBuffer, int x, int y, int width, int height)
+AE_ITCM_CODE void TextSystem::clearArea(uint16_t* videoBuffer, int x, int y, int width, int height)
 {
     if (!videoBuffer)
     {
@@ -392,7 +392,7 @@ uint8_t TextSystem::getNextChar(Text* text)
     return 0xFEu; /// Return a special value indicating no more characters
 }
 
-void TextSystem::drawPixel(uint16_t* videoBuffer, int x, int y, int paletteValue)
+AE_ITCM_CODE void TextSystem::drawPixel(uint16_t* videoBuffer, int x, int y, int paletteValue)
 {
     int wordIndex = (y * 256 + x) / 2;
     uint16_t currentWord = videoBuffer[wordIndex];

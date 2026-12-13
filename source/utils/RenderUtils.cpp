@@ -69,7 +69,7 @@ namespace
 {
 constexpr int32_t ONE_Q12 = 1 << 12;
 
-int64_t isqrt64(int64_t v)
+AE_ITCM_CODE int64_t isqrt64(int64_t v)
 {
     if (v <= 0)
     {
@@ -221,7 +221,7 @@ void rotateMatrixEuler(ae::angle16_t x, ae::angle16_t y, ae::angle16_t z)
     }
 }
 
-void rotateMatrixQuaternion(int16_t x, int16_t y, int16_t z, int16_t w)
+AE_ITCM_CODE void rotateMatrixQuaternion(int16_t x, int16_t y, int16_t z, int16_t w)
 {
     const int32_t xx = (x * x) >> 11;
     const int32_t yy = (y * y) >> 11;
@@ -267,7 +267,7 @@ void setMatrixModeModelView()
 {
 }
 
-PositionKey samplePosition(const std::pmr::vector<PositionKey>& keys, int16_t frame)
+AE_ITCM_CODE PositionKey samplePosition(const std::pmr::vector<PositionKey>& keys, int16_t frame)
 {
     if (keys.empty())
     {
@@ -305,7 +305,7 @@ PositionKey samplePosition(const std::pmr::vector<PositionKey>& keys, int16_t fr
     return keys.back();
 }
 
-QuaternionKey sampleQuaternion(const std::pmr::vector<QuaternionKey>& keys, int16_t frame)
+AE_ITCM_CODE QuaternionKey sampleQuaternion(const std::pmr::vector<QuaternionKey>& keys, int16_t frame)
 {
     if (keys.empty())
     {

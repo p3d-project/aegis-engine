@@ -32,6 +32,27 @@ class GraphicLoader
     GraphicLoader& operator=(GraphicLoader&&) noexcept = default;
 
     /**
+     * @brief Raw RAM buffers for a single graphic asset, safe to populate on a background worker thread.
+     */
+    struct RawGraphicBuffers
+    {
+        FileBuffer tiles;
+        FileBuffer pal;
+        FileBuffer map;
+    };
+
+    /**
+     * @brief Loads tiles, optional palette, and optional map into main RAM without touching loader state or VRAM.
+     * @note Thread-safe: may be called from a background cothread/std::thread worker.
+     */
+    static RawGraphicBuffers loadGraphicBuffers(const std::string& path);
+
+    /**
+     * @brief Commits preloaded RAM buffers into this loader on the main thread and returns a GraphicAsset handle.
+     */
+    GraphicAsset commitGraphicBuffers(RawGraphicBuffers&& buffers);
+
+    /**
      * @brief Loads tiles (.img.bin), optional palette (.pal.bin), and optional map (.map.bin) into RAM.
      * @param path Relative or full base asset path (supports both flat and directory-style paths).
      * @return GraphicAsset handle (id == -1 and null buffers on failure).

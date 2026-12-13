@@ -1,6 +1,7 @@
 #include "hal/Display2D.hpp"
 #include "hal/Input.hpp"
 #include "hal/Renderer3D.hpp"
+#include "hal/Thread.hpp"
 #include "platform/sdl3/GxDecoderSdl3.hpp"
 #include "systems/AudioSystem.hpp"
 #include "utils/IOUtils.hpp"
@@ -14,6 +15,7 @@
 #include <cstring>
 #include <entt/entt.hpp>
 #include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <numbers>
 #include <string>
@@ -564,4 +566,63 @@ TEST(HalAndIoTest, MathUtilsEaseInOutCubicMatchesExpectedCurve)
     EXPECT_NEAR(static_cast<double>(ease(EaseMode::IN_OUT_CUBIC, ae::q20_12_t{0.75})), 0.9375, 1e-2);
     EXPECT_NEAR(static_cast<double>(ease(EaseMode::IN_OUT_CUBIC, ae::q20_12_t{1.0})), 1.0, 1e-3);
     EXPECT_NEAR(static_cast<double>(ease(EaseMode::IN_OUT_CUBIC, ae::q20_12_t{1.5})), 1.0, 1e-3);
+}
+
+TEST(HalAndIoTest, ThreadHalSpawnsYieldsAndJoinsWithExitCode)
+{
+    int value = 21;
+    auto worker = [](void* arg) -> int
+    {
+        int* v = static_cast<int*>(arg);
+        *v *= 2;
+        aegis::hal::yieldThread();
+        return 7;
+    };
+
+    const aegis::hal::TaskHandle task = aegis::hal::spawnTask(worker, &value, 8192);
+    ASSERT_NE(task, 0u);
+    EXPECT_TRUE(aegis::hal::isTaskDone(task));
+    EXPECT_EQ(aegis::hal::joinTask(task), 7);
+    EXPECT_EQ(value, 42);
+    EXPECT_EQ(aegis::hal::spawnTask(nullptr, nullptr), 0u);
+    EXPECT_TRUE(aegis::hal::isTaskDone(0u));
+    EXPECT_EQ(aegis::hal::joinTask(0u), 0);
+}
+
+TEST(HalAndIoTest, OpenAssetFileBufferSupportsFlatAndDirectoryGroupedPaths)
+{
+    const std::filesystem::path tempRoot = std::filesystem::temp_directory_path() / "aegis_open_asset_buf_test";
+    std::filesystem::remove_all(tempRoot);
+    std::filesystem::create_directories(tempRoot / "sprites" / "hero");
+
+    const std::string flatBytes = "FLAT";
+    const std::string dirBytes = "DIR_GROUPED";
+    {
+        std::ofstream f(tempRoot / "flat_asset.img.bin", std::ios::binary);
+        f.write(flatBytes.data(), static_cast<std::streamsize>(flatBytes.size()));
+    }
+    {
+        std::ofstream f(tempRoot / "sprites" / "hero" / "hero.img.bin", std::ios::binary);
+        f.write(dirBytes.data(), static_cast<std::streamsize>(dirBytes.size()));
+    }
+
+    const std::string prevBase = aegis::io::getBasePath();
+    aegis::io::setBasePath(tempRoot.string() + "/");
+
+    FileBuffer flatBuf = aegis::io::openAssetFileBuffer("flat_asset", ".img.bin");
+    ASSERT_NE(flatBuf.get(), nullptr);
+    EXPECT_EQ(flatBuf.length(), flatBytes.size());
+    EXPECT_EQ(std::memcmp(flatBuf.get(), flatBytes.data(), flatBytes.size()), 0);
+
+    FileBuffer dirBuf = aegis::io::openAssetFileBuffer("sprites/hero", ".img.bin");
+    ASSERT_NE(dirBuf.get(), nullptr);
+    EXPECT_EQ(dirBuf.length(), dirBytes.size());
+    EXPECT_EQ(std::memcmp(dirBuf.get(), dirBytes.data(), dirBytes.size()), 0);
+
+    FileBuffer missingBuf = aegis::io::openAssetFileBuffer("does_not_exist", ".img.bin");
+    EXPECT_EQ(missingBuf.get(), nullptr);
+    EXPECT_EQ(missingBuf.length(), 0u);
+
+    aegis::io::setBasePath(prevBase);
+    std::filesystem::remove_all(tempRoot);
 }

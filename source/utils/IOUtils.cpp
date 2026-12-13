@@ -148,4 +148,26 @@ FileBuffer openFileBuffer(const std::string& filePath)
     void* ptr = openFile(filePath, size);
     return FileBuffer(ptr, size);
 }
+
+FileBuffer openAssetFileBuffer(const std::string& path, const char* suffix)
+{
+    const std::string prefix = (!basePath.empty() && path.rfind(basePath, 0) != 0) ? basePath : std::string{};
+    uint32_t size = 0;
+    if (void* ptr = readFileToBuffer(prefix + path + suffix, &size))
+    {
+        return FileBuffer(ptr, size);
+    }
+
+    const size_t end = path.find_last_not_of('/');
+    if (end == std::string::npos)
+    {
+        return FileBuffer{};
+    }
+
+    const size_t slash = path.find_last_of('/', end);
+    const std::string leaf =
+        path.substr(slash == std::string::npos ? 0 : slash + 1, end - (slash == std::string::npos ? 0 : slash + 1) + 1);
+    void* ptr = readFileToBuffer(prefix + path.substr(0, end + 1) + "/" + leaf + suffix, &size);
+    return FileBuffer(ptr, size);
+}
 } // namespace aegis::io

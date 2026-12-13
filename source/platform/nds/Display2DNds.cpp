@@ -79,6 +79,21 @@ void copyHalfWords(void* dst, const void* src, uint32_t bytes)
         d[i] = s[i];
     }
 }
+
+void dmaCopyFast(const void* src, void* dst, uint32_t len)
+{
+    DC_FlushRange(src, len);
+    const uintptr_t srcAddr = reinterpret_cast<uintptr_t>(src);
+    const uintptr_t dstAddr = reinterpret_cast<uintptr_t>(dst);
+    if (((srcAddr | dstAddr | len) & 3u) == 0u)
+    {
+        dmaCopyWords(3, src, dst, len);
+    }
+    else
+    {
+        dmaCopy(src, dst, len);
+    }
+}
 } // namespace
 
 void configureSceneGraphics(const Scenes::GraphicsData* gfx, int outBgHandles[8])
@@ -249,8 +264,7 @@ void uploadBgTiles(int bgHandle, const void* tiles, uint32_t len)
 {
     if (bgHandle >= 0 && tiles != nullptr && len > 0)
     {
-        DC_FlushRange(tiles, len);
-        dmaCopy(tiles, bgGetGfxPtr(bgHandle), len);
+        dmaCopyFast(tiles, bgGetGfxPtr(bgHandle), len);
     }
 }
 
@@ -258,8 +272,7 @@ void uploadBgMap(int bgHandle, const void* map, uint32_t len)
 {
     if (bgHandle >= 0 && map != nullptr && len > 0)
     {
-        DC_FlushRange(map, len);
-        dmaCopy(map, bgGetMapPtr(bgHandle), len);
+        dmaCopyFast(map, bgGetMapPtr(bgHandle), len);
     }
 }
 
@@ -373,8 +386,7 @@ void copyToBitmapSurface(int bgHandle, const void* src, uint32_t bytes)
 {
     if (bgHandle >= 0 && src != nullptr && bytes > 0)
     {
-        DC_FlushRange(src, bytes);
-        dmaCopy(src, bgGetGfxPtr(bgHandle), bytes);
+        dmaCopyFast(src, bgGetGfxPtr(bgHandle), bytes);
     }
 }
 
@@ -481,8 +493,7 @@ void uploadSpriteTiles(SpriteGfxHandle gfx, const void* tiles, uint32_t len)
 {
     if (gfx != nullptr && tiles != nullptr && len > 0)
     {
-        DC_FlushRange(tiles, len);
-        dmaCopy(tiles, gfx, len);
+        dmaCopyFast(tiles, gfx, len);
     }
 }
 

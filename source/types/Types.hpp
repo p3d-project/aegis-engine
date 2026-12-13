@@ -9,8 +9,10 @@
 
 #ifdef __NDS__
 #define AE_ITCM_CODE __attribute__((section(".itcm"), long_call))
+#define AE_DTCM_DATA __attribute__((section(".dtcm")))
 #else
 #define AE_ITCM_CODE
+#define AE_DTCM_DATA
 #endif
 
 namespace aegis

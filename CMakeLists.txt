@@ -155,6 +155,7 @@ if(AE_PLATFORM_UPPER STREQUAL "NDS")
         source/platform/nds/AudioNds.cpp
         source/platform/nds/Display2DNds.cpp
         source/platform/nds/Renderer3DNds.cpp
+        source/platform/nds/ThreadNds.cpp
     )
     target_link_libraries(aegis_engine_lib PUBLIC nds9 mm9)
 
@@ -179,6 +180,7 @@ elseif(AE_PLATFORM_UPPER STREQUAL "NULL")
         source/platform/null/AudioNull.cpp
         source/platform/null/Display2DNull.cpp
         source/platform/null/Renderer3DNull.cpp
+        source/platform/null/ThreadNull.cpp
     )
 elseif(AE_PLATFORM_UPPER STREQUAL "SDL3")
     list(LENGTH CMAKE_OSX_ARCHITECTURES _AE_OSX_ARCH_COUNT)
@@ -207,6 +209,7 @@ elseif(AE_PLATFORM_UPPER STREQUAL "SDL3")
         source/platform/sdl3/AudioSdl3.cpp
         source/platform/sdl3/Display2DSdl3.cpp
         source/platform/sdl3/Renderer3DSdl3.cpp
+        source/platform/sdl3/ThreadSdl3.cpp
     )
 
     if(TARGET SDL3::SDL3-static)
