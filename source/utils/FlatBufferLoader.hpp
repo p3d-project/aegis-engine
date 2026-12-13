@@ -16,7 +16,21 @@
 namespace aegis::io
 {
 
-using ScopedFile = std::unique_ptr<std::FILE, decltype(&std::fclose)>;
+/**
+ * @brief Stateless RAII deleter for std::FILE handles (avoids -Wignored-attributes on decltype(&std::fclose)).
+ */
+struct FileCloser
+{
+    void operator()(std::FILE* file) const noexcept
+    {
+        if (file != nullptr)
+        {
+            std::fclose(file);
+        }
+    }
+};
+
+using ScopedFile = std::unique_ptr<std::FILE, FileCloser>;
 
 /**
  * @brief Reads a binary file completely into a byte vector.
@@ -29,7 +43,7 @@ inline bool readBinaryFile(const std::string& path, std::vector<std::uint8_t>& o
         return false;
     }
 
-    ScopedFile file(std::fopen(path.c_str(), "rb"), &std::fclose);
+    ScopedFile file(std::fopen(path.c_str(), "rb"));
     if (!file)
     {
         return false;
