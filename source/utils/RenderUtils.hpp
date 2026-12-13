@@ -6,6 +6,7 @@
 
 #pragma once
 #include "types/EnvironmentTypes.hpp"
+#include "types/ModelTypes.hpp"
 #include "types/RenderTypes.hpp"
 #include "utils/MathUtils.hpp"
 #include <nds.h>
@@ -86,8 +87,42 @@ void deleteTexture(int& texture);
 void showBg(int bgId);
 
 /**
-     * @brief Hides the specified background layer
-     * @param bgId background layer to hide
-     */
+ * @brief Hides the specified background layer
+ * @param bgId background layer to hide
+ */
 void hideBg(int bgId);
+
+/**
+ * @brief Renders a static MDL3 model at the origin with optional uniform scale.
+ */
+void renderModelComponent(MDL3Model& model, ae::q20_12_t scale = ae::q20_12_t{1});
+
+/**
+ * @brief Renders a static MDL3 model with world position, Euler rotation, and uniform scale.
+ */
+void renderModelComponent(MDL3Model& model,
+                          ae::q20_12_t posX,
+                          ae::q20_12_t posY,
+                          ae::q20_12_t posZ,
+                          uint32_t rotX,
+                          uint32_t rotY,
+                          uint32_t rotZ,
+                          ae::q20_12_t scale = ae::q20_12_t{1});
+
+/**
+ * @brief Renders a single node of an MDL3 model.
+ */
+void renderModelNode(const Node& node, const etl::vector<MDL3Texture, MAX_TEXTURE_COUNT>& textures);
+
+void translateMatrix(int32_t x, int32_t y, int32_t z);
+void rotateMatrixEuler(ae::q20_12_t x, ae::q20_12_t y, ae::q20_12_t z);
+void rotateMatrixEuler(ae::angle16_t x, ae::angle16_t y, ae::angle16_t z);
+void rotateMatrixQuaternion(int16_t x, int16_t y, int16_t z, int16_t w);
+void scaleMatrix(ae::q20_12_t scale);
+void pushMatrix();
+void popMatrix();
+void setMatrixModeModelView();
+
+PositionKey samplePosition(const std::pmr::vector<PositionKey>& keys, int16_t frame);
+QuaternionKey sampleQuaternion(const std::pmr::vector<QuaternionKey>& keys, int16_t frame);
 } // namespace aegis::render

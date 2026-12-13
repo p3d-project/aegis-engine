@@ -7,4 +7,5 @@ table AnimationConfig {
   idle_clip_name:string;
   walk_clip_index:int32 = -1;
   idle_clip_index:int32 = -1;
+  animated:bool = true;
 }

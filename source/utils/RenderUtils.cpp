@@ -244,4 +244,336 @@ void hideBg(int bgId)
 
     bgHide(bgId);
 }
+
+namespace
+{
+constexpr int32_t ONE_Q12 = 1 << 12;
+
+int64_t isqrt64(int64_t v)
+{
+    if (v <= 0)
+    {
+        return 0;
+    }
+
+    const uint64_t n = static_cast<uint64_t>(v);
+    if (n < 4)
+    {
+        return 1;
+    }
+
+    const int leadingZeros = __builtin_clzll(n);
+    const int bitLen = 64 - leadingZeros;
+    uint64_t x = 1ULL << ((bitLen + 1) >> 1);
+
+    for (int i = 0; i < 6; ++i)
+    {
+        uint64_t next = (x + n / x) >> 1;
+        if (next >= x)
+        {
+            break;
+        }
+        x = next;
+    }
+
+    while (x * x > n)
+    {
+        --x;
+    }
+    return static_cast<int64_t>(x);
+}
+
+int16_t clampToInt16(int32_t v)
+{
+    if (v > 32767)
+    {
+        return 32767;
+    }
+    if (v < -32768)
+    {
+        return -32768;
+    }
+    return static_cast<int16_t>(v);
+}
+} // namespace
+
+void renderModelComponent(MDL3Model& model, ae::q20_12_t scale)
+{
+    if (scale.raw_value() != ONE_Q12)
+    {
+        glScalef32(scale.raw_value(), scale.raw_value(), scale.raw_value());
+    }
+
+    for (const Node& node : model.nodes)
+    {
+        renderModelNode(node, model.textures);
+    }
+}
+
+void renderModelNode(const Node& node, const etl::vector<MDL3Texture, MAX_TEXTURE_COUNT>& textures)
+{
+    for (const SubListN& sl : node.subLists)
+    {
+        const int textureID =
+            sl.texSlot >= 0 && static_cast<size_t>(sl.texSlot) < textures.size() ? textures[sl.texSlot].textureID : -1;
+        renderDisplayList(sl.displayList.get(), textureID);
+    }
+}
+
+void renderModelComponent(MDL3Model& model,
+                          ae::q20_12_t posX,
+                          ae::q20_12_t posY,
+                          ae::q20_12_t posZ,
+                          uint32_t rotX,
+                          uint32_t rotY,
+                          uint32_t rotZ,
+                          ae::q20_12_t scale)
+{
+    glPushMatrix();
+    if (posX.raw_value() || posY.raw_value() || posZ.raw_value())
+    {
+        glTranslatef32(posX.raw_value(), posY.raw_value(), posZ.raw_value());
+    }
+    if (rotX)
+    {
+        glRotatef32(rotX, 1, 0, 0);
+    }
+    if (rotY)
+    {
+        glRotatef32(rotY, 0, 1, 0);
+    }
+    if (rotZ)
+    {
+        glRotatef32(rotZ, 0, 0, 1);
+    }
+    if (scale.raw_value() != ONE_Q12)
+    {
+        glScalef32(scale.raw_value(), scale.raw_value(), scale.raw_value());
+    }
+
+    for (const Node& node : model.nodes)
+    {
+        renderModelNode(node, model.textures);
+    }
+
+    glPopMatrix(1);
+}
+
+void translateMatrix(int32_t x, int32_t y, int32_t z)
+{
+    glTranslatef32(x, y, z);
+}
+
+void rotateMatrixEuler(ae::q20_12_t x, ae::q20_12_t y, ae::q20_12_t z)
+{
+    if (x.raw_value())
+    {
+        glRotatef32(x.raw_value(), 1, 0, 0);
+    }
+    if (y.raw_value())
+    {
+        glRotatef32(y.raw_value(), 0, 1, 0);
+    }
+    if (z.raw_value())
+    {
+        glRotatef32(z.raw_value(), 0, 0, 1);
+    }
+}
+
+void rotateMatrixEuler(ae::angle16_t x, ae::angle16_t y, ae::angle16_t z)
+{
+    if (x)
+    {
+        glRotateXi(x);
+    }
+    if (y)
+    {
+        glRotateYi(y);
+    }
+    if (z)
+    {
+        glRotateZi(z);
+    }
+}
+
+void rotateMatrixQuaternion(int16_t x, int16_t y, int16_t z, int16_t w)
+{
+    const int32_t xx = (x * x) >> 11;
+    const int32_t yy = (y * y) >> 11;
+    const int32_t zz = (z * z) >> 11;
+    const int32_t xy = (x * y) >> 11;
+    const int32_t xz = (x * z) >> 11;
+    const int32_t yz = (y * z) >> 11;
+    const int32_t wx = (w * x) >> 11;
+    const int32_t wy = (w * y) >> 11;
+    const int32_t wz = (w * z) >> 11;
+
+    m3x3 rotMatrix;
+    rotMatrix.m[0] = 4096 - (yy + zz);
+    rotMatrix.m[1] = xy + wz;
+    rotMatrix.m[2] = xz - wy;
+    rotMatrix.m[3] = xy - wz;
+    rotMatrix.m[4] = 4096 - (xx + zz);
+    rotMatrix.m[5] = yz + wx;
+    rotMatrix.m[6] = xz + wy;
+    rotMatrix.m[7] = yz - wx;
+    rotMatrix.m[8] = 4096 - (xx + yy);
+
+    glMultMatrix3x3(&rotMatrix);
+}
+
+void scaleMatrix(ae::q20_12_t scale)
+{
+    glScalef32(scale.raw_value(), scale.raw_value(), scale.raw_value());
+}
+
+void pushMatrix()
+{
+    glPushMatrix();
+}
+
+void popMatrix()
+{
+    glPopMatrix(1);
+}
+
+void setMatrixModeModelView()
+{
+    glMatrixMode(GL_MODELVIEW);
+}
+
+PositionKey samplePosition(const std::pmr::vector<PositionKey>& keys, int16_t frame)
+{
+    if (keys.empty())
+    {
+        return DEFAULT_POSITION_KEY;
+    }
+    if (keys.size() == 1 || frame < keys.front().frame)
+    {
+        return keys.front();
+    }
+    if (frame >= keys.back().frame)
+    {
+        return keys.back();
+    }
+
+    for (size_t i = 0; i < keys.size() - 1; i++)
+    {
+        if (frame >= keys[i].frame && frame <= keys[i + 1].frame)
+        {
+            const int32_t span = static_cast<int32_t>(keys[i + 1].frame) - static_cast<int32_t>(keys[i].frame);
+            if (span <= 0)
+            {
+                return keys[i];
+            }
+            const ae::q20_12_t t =
+                ae::q20_12_t{static_cast<int32_t>(frame) - static_cast<int32_t>(keys[i].frame)} / ae::q20_12_t{span};
+
+            PositionKey result;
+            result.frame = frame;
+            result.x = keys[i].x + static_cast<int32_t>(t * ae::q20_12_t{keys[i + 1].x - keys[i].x});
+            result.y = keys[i].y + static_cast<int32_t>(t * ae::q20_12_t{keys[i + 1].y - keys[i].y});
+            result.z = keys[i].z + static_cast<int32_t>(t * ae::q20_12_t{keys[i + 1].z - keys[i].z});
+            return result;
+        }
+    }
+    return keys.back();
+}
+
+QuaternionKey sampleQuaternion(const std::pmr::vector<QuaternionKey>& keys, int16_t frame)
+{
+    if (keys.empty())
+    {
+        return DEFAULT_QUATERNION_KEY;
+    }
+    if (keys.size() == 1 || frame <= keys.front().frame)
+    {
+        return keys.front();
+    }
+    if (frame >= keys.back().frame)
+    {
+        return keys.back();
+    }
+
+    for (std::size_t i = 0; i + 1 < keys.size(); ++i)
+    {
+        if (frame >= keys[i].frame && frame <= keys[i + 1].frame)
+        {
+            if (frame == keys[i].frame)
+            {
+                return keys[i];
+            }
+            if (frame == keys[i + 1].frame)
+            {
+                return keys[i + 1];
+            }
+
+            const int32_t span = static_cast<int32_t>(keys[i + 1].frame) - static_cast<int32_t>(keys[i].frame);
+            if (span <= 0)
+            {
+                return keys[i];
+            }
+
+            const int32_t elapsed = static_cast<int32_t>(frame) - static_cast<int32_t>(keys[i].frame);
+            const ae::q20_12_t t = ae::q20_12_t::from_raw_value(divf32(elapsed << 12, span << 12));
+
+            const QuaternionKey& q1 = keys[i];
+            int16_t q2x = keys[i + 1].x;
+            int16_t q2y = keys[i + 1].y;
+            int16_t q2z = keys[i + 1].z;
+            int16_t q2w = keys[i + 1].w;
+
+            const int64_t dot = static_cast<int64_t>(q1.x) * q2x + static_cast<int64_t>(q1.y) * q2y +
+                                static_cast<int64_t>(q1.z) * q2z + static_cast<int64_t>(q1.w) * q2w;
+
+            if (dot < 0)
+            {
+                q2x = static_cast<int16_t>(-q2x);
+                q2y = static_cast<int16_t>(-q2y);
+                q2z = static_cast<int16_t>(-q2z);
+                q2w = static_cast<int16_t>(-q2w);
+            }
+
+            const ae::q20_12_t x1 = ae::q20_12_t::from_raw_value(q1.x);
+            const ae::q20_12_t y1 = ae::q20_12_t::from_raw_value(q1.y);
+            const ae::q20_12_t z1 = ae::q20_12_t::from_raw_value(q1.z);
+            const ae::q20_12_t w1 = ae::q20_12_t::from_raw_value(q1.w);
+
+            const ae::q20_12_t x2 = ae::q20_12_t::from_raw_value(q2x);
+            const ae::q20_12_t y2 = ae::q20_12_t::from_raw_value(q2y);
+            const ae::q20_12_t z2 = ae::q20_12_t::from_raw_value(q2z);
+            const ae::q20_12_t w2 = ae::q20_12_t::from_raw_value(q2w);
+
+            const int32_t rx = (x1 + t * (x2 - x1)).raw_value();
+            const int32_t ry = (y1 + t * (y2 - y1)).raw_value();
+            const int32_t rz = (z1 + t * (z2 - z1)).raw_value();
+            const int32_t rw = (w1 + t * (w2 - w1)).raw_value();
+
+            const int64_t lenSq12 = (static_cast<int64_t>(rx) * rx + static_cast<int64_t>(ry) * ry +
+                                     static_cast<int64_t>(rz) * rz + static_cast<int64_t>(rw) * rw) >>
+                                    12;
+            if (lenSq12 <= 0)
+            {
+                return q1;
+            }
+
+            const int32_t len12 = static_cast<int32_t>(isqrt64(lenSq12 << 12));
+            if (len12 <= 0)
+            {
+                return q1;
+            }
+
+            const int32_t invLen12 = divf32(ONE_Q12 << 12, len12 << 12);
+
+            QuaternionKey result;
+            result.frame = frame;
+            result.x = clampToInt16(static_cast<int32_t>((static_cast<int64_t>(rx) * invLen12) >> 12));
+            result.y = clampToInt16(static_cast<int32_t>((static_cast<int64_t>(ry) * invLen12) >> 12));
+            result.z = clampToInt16(static_cast<int32_t>((static_cast<int64_t>(rz) * invLen12) >> 12));
+            result.w = clampToInt16(static_cast<int32_t>((static_cast<int64_t>(rw) * invLen12) >> 12));
+            return result;
+        }
+    }
+    return keys.back();
+}
 } // namespace aegis::render

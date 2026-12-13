@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "components/ModelAnimator.hpp"
 #include "components/Movement.hpp"
 #include "components/Transform.hpp"
 #include "systems/CameraSystem.hpp"
@@ -52,7 +53,8 @@ void update(aegis::components::Movement& movement,
             ae::q20_12_t dt,
             uint32_t keysHeld,
             CameraSystem* camera = nullptr,
-            bool enableCharacterAnim = true);
+            bool enableCharacterAnim = true,
+            aegis::components::ModelAnimator* animator = nullptr);
 
 /**
  * @brief Returns the current character position and facing angle in 3D space.

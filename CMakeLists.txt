@@ -110,12 +110,13 @@ if(AE_BUILD_NDS)
         source/utils/IOUtils.cpp
         source/utils/RenderUtils.cpp
         source/utils/TextUtils.cpp
-        source/controllers/AnimationController.cpp
         source/controllers/VideoController.cpp
         source/environment/Environment.cpp
         source/resources/GraphicLoader.cpp
         source/systems/AudioSystem.cpp
         source/systems/CameraSystem.cpp
+        source/systems/ModelAnimatorSystem.cpp
+        source/systems/ModelSystem.cpp
         source/systems/MovementSystem.cpp
         source/systems/TextSystem.cpp
         source/systems/Systems.cpp

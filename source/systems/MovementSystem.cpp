@@ -6,8 +6,8 @@
 
 #include "systems/MovementSystem.hpp"
 
-#include "controllers/AnimationController.hpp"
 #include "core/Logger.hpp"
+#include "systems/ModelAnimatorSystem.hpp"
 #include "utils/MathUtils.hpp"
 
 namespace aegis::movement
@@ -44,10 +44,10 @@ void update(aegis::components::Movement& movement,
             ae::q20_12_t /*dt*/,
             uint32_t keysHeld,
             CameraSystem* camera,
-            bool enableCharacterAnim)
+            bool enableCharacterAnim,
+            aegis::components::ModelAnimator* animator)
 {
     auto& config = movement.config;
-    AnimationController* animationCtrl = AnimationController::getInstance();
 
     const ae::q20_12_t cameraAngle = camera != nullptr ? camera->getMovementAngle() : ae::q20_12_t{0};
     const ae::q20_12_t sinVal = ae::q20_12_t{ae::math::sin(cameraAngle)};
@@ -94,10 +94,10 @@ void update(aegis::components::Movement& movement,
     if (deltaX != ae::q20_12_t{0} || deltaZ != ae::q20_12_t{0})
     {
         // set walking animation
-        if (enableCharacterAnim && movement.walkAnim >= 0 &&
-            (animationCtrl->getCurrentAnimIndex() != movement.walkAnim))
+        if (enableCharacterAnim && animator != nullptr && movement.walkAnim >= 0 &&
+            (aegis::modelAnimator::getCurrentAnimationIndex(*animator) != static_cast<uint8_t>(movement.walkAnim)))
         {
-            animationCtrl->set(movement.walkAnim, true);
+            aegis::modelAnimator::switchAnimation(*animator, static_cast<uint8_t>(movement.walkAnim), true);
         }
 
         // normalize diagonal movement to prevent faster speed
@@ -111,13 +111,12 @@ void update(aegis::components::Movement& movement,
     else
     {
         // set idle animation
-        if (enableCharacterAnim && movement.idleAnim >= 0 &&
-            (animationCtrl->getCurrentAnimIndex() != movement.idleAnim))
+        if (enableCharacterAnim && animator != nullptr && movement.idleAnim >= 0 &&
+            (aegis::modelAnimator::getCurrentAnimationIndex(*animator) != static_cast<uint8_t>(movement.idleAnim)))
         {
-            animationCtrl->set(movement.idleAnim, true);
+            aegis::modelAnimator::switchAnimation(*animator, static_cast<uint8_t>(movement.idleAnim), true);
         }
     }
-    animationCtrl->play();
 
     const ae::q20_12_t nextX = config.characterTranslate.x + deltaX;
     const ae::q20_12_t nextZ = config.characterTranslate.z + deltaZ;
@@ -309,6 +308,7 @@ void movementSystem(
             continue;
         }
         auto* transform = registry.try_get<aegis::components::Transform>(entity);
-        aegis::movement::update(movement, transform, dt, keysHeld, camera, enableCharacterAnim);
+        auto* animator = registry.try_get<aegis::components::ModelAnimator>(entity);
+        aegis::movement::update(movement, transform, dt, keysHeld, camera, enableCharacterAnim, animator);
     }
 }
