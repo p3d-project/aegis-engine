@@ -6,9 +6,6 @@
 
 #include "Systems.hpp"
 #include "Scene.hpp"
-#include "components/GraphicsComponent.hpp"
-#include "components/MovementComponent.hpp"
-#include "components/TextComponent.hpp"
 #include "components_generated.h"
 #include "controllers/AnimationController.hpp"
 #include "controllers/VideoController.hpp"
@@ -17,9 +14,12 @@
 #include "environment/Environment.hpp"
 #include "mapTypes_generated.h"
 #include "modelMeta_generated.h"
+#include "resources/GraphicLoader.hpp"
 #include "scenes_generated.h"
 #include "systems/AudioSystem.hpp"
 #include "systems/CameraSystem.hpp"
+#include "systems/MovementSystem.hpp"
+#include "systems/TextSystem.hpp"
 #include "ui/UI.hpp"
 #include "utils/FlatBufferLoader.hpp"
 #include "utils/IOUtils.hpp"
@@ -66,7 +66,7 @@ static_assert(2031744u == ((31u << 16) | static_cast<uint32_t>(POLY_CULL_BACK)))
 
 struct AllocatedSprite
 {
-    const Types::SpriteConfig* cfg = nullptr;
+    Components::Sprite* cfg = nullptr;
     uint16_t* gfx = nullptr;
     int oamId = 0;
     bool subScreen = false;
@@ -89,7 +89,7 @@ struct SceneRuntimeContext
     bool is3DActive = false;
     int bgHandles[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
 
-    GraphicsComponent graphics;
+    aegis::resources::GraphicLoader graphics;
     Environment env;
     std::vector<uint8_t> envMetaBuffer;
     std::vector<uint8_t> collisionMapBuffer;
@@ -245,7 +245,7 @@ void resetHardwareRegistersAndVram(SceneRuntimeContext& rt)
 void applySingleBgConfig(const Scenes::BgInitConfig* bgCfg,
                          bool isSub,
                          int handle,
-                         GraphicsComponent& graphics,
+                         aegis::resources::GraphicLoader& graphics,
                          Nds::VramBankE targetBankE,
                          Nds::VramBankH targetBankH)
 {
@@ -641,7 +641,7 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
 
     // 4. Entity runtime components (Text, Sprites, Movement, Animation)
     bool clearedTextBg[8] = {};
-    for (auto [entity, textCfg] : registry.view<const Types::TextConfig*>().each())
+    for (auto [entity, textCfg] : registry.view<Components::Text*>().each())
     {
         if (!textCfg || textCfg->bg_id() < 0 || textCfg->bg_id() >= 8)
         {
@@ -664,11 +664,11 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
             clearedTextBg[textCfg->bg_id()] = true;
         }
 
-        auto& tc = registry.emplace<TextComponent>(entity);
-        tc.init();
+        auto& tc = registry.emplace_or_replace<TextRuntimeState>(entity);
         std::string fontName = textCfg->font_name_path()->str();
-        tc.configureText(TextConfig(videoBuf, &fontName, static_cast<int>(textCfg->font_size())),
-                         textCfg->load_default_palette());
+        aegis::text::configure(tc,
+                               TextConfig(videoBuf, &fontName, static_cast<int>(textCfg->font_size())),
+                               textCfg->load_default_palette());
 
         if (textCfg->ui_role() == 1)
         {
@@ -691,7 +691,7 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
 
     int nextMainOamId = 0;
     int nextSubOamId = 0;
-    for (auto [entity, spCfg] : registry.view<const Types::SpriteConfig*>().each())
+    for (auto [entity, spCfg] : registry.view<Components::Sprite*>().each())
     {
         (void)entity;
         if (!spCfg || !spCfg->asset_path())
@@ -734,14 +734,14 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
         rt.sprites.push_back(alloc);
     }
 
-    for (auto [entity, moveCfg] : registry.view<const Types::MovementConfig*>().each())
+    for (auto [entity, moveCfg] : registry.view<Components::Movement*>().each())
     {
         if (!moveCfg)
         {
             continue;
         }
-        auto& movement = registry.emplace<MovementComponent>(entity);
-        movement.init();
+        auto& movement = registry.emplace_or_replace<MovementRuntimeState>(entity);
+        aegis::movement::reset(movement);
 
         const Types::CollisionMap* cmap = nullptr;
         if (moveCfg->collision_map_path() && moveCfg->collision_map_path()->size() > 0)
@@ -823,13 +823,13 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
             mcfg.landingCount = static_cast<int>(rt.landingsStorage.size());
         }
 
-        movement.configureMovement(mcfg);
-        movement.start();
+        aegis::movement::configure(movement, mcfg);
+        aegis::movement::start(movement);
         rt.playerEntity = entity;
         rt.cameraYOffset = ae::q20_12_t::from_raw_value(moveCfg->camera_y_offset());
     }
 
-    for (auto [entity, animCfg] : registry.view<const Types::AnimationConfig*>().each())
+    for (auto [entity, animCfg] : registry.view<Components::Animation*>().each())
     {
         if (!animCfg || !animCfg->model_file_path())
         {
@@ -873,7 +873,7 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
             }
         }
 
-        if (auto* movement = registry.try_get<MovementComponent>(entity))
+        if (auto* movement = registry.try_get<MovementRuntimeState>(entity))
         {
             int walkIdx = animCfg->walk_clip_index();
             if (meta && animCfg->walk_clip_name() && animCfg->walk_clip_name()->size() > 0)
@@ -893,7 +893,7 @@ bool initializeLoadedScene(entt::registry& registry, SceneRuntimeContext& rt, co
                     idleIdx = resolved;
                 }
             }
-            movement->setAnimationIndices(walkIdx, idleIdx);
+            aegis::movement::setAnimationIndices(*movement, walkIdx, idleIdx);
         }
     }
 
@@ -1237,7 +1237,7 @@ void stepTimeline(entt::registry& registry,
     {
         if (auto* uiCtx = registry.ctx().find<UIContext>())
         {
-            TextComponent* tc = step->sub_screen() ? uiCtx->textSub : uiCtx->textMain;
+            TextRuntimeState* tc = step->sub_screen() ? uiCtx->textSub : uiCtx->textMain;
             if (tc && step->text())
             {
                 std::string content;
@@ -1248,7 +1248,8 @@ void stepTimeline(entt::registry& registry,
                     content.push_back(static_cast<char>(TextStyleFlag::BOLD));
                 }
                 content.append(step->text()->str());
-                tc->drawText(content, step->text_x(), step->text_y(), static_cast<TextColor>(step->text_color()));
+                aegis::text::drawText(
+                    *tc, content, step->text_x(), step->text_y(), static_cast<TextColor>(step->text_color()));
             }
         }
         ++rt.timelineIndex;
@@ -1379,16 +1380,18 @@ void shutdownSceneHardware(entt::registry& registry)
     aegis::audio::stopSFX();
     VideoController::getInstance()->cleanup();
 
-    for (auto [entity, tc] : registry.view<TextComponent>().each())
+    for (auto [entity, tc] : registry.view<TextRuntimeState>().each())
     {
         (void)entity;
-        tc.destroy();
+        aegis::text::reset(tc);
     }
-    for (auto [entity, mc] : registry.view<MovementComponent>().each())
+    for (auto [entity, mc] : registry.view<MovementRuntimeState>().each())
     {
         (void)entity;
-        mc.destroy();
+        aegis::movement::reset(mc);
     }
+    registry.clear<TextRuntimeState>();
+    registry.clear<MovementRuntimeState>();
 
     if (rt != nullptr)
     {
@@ -1400,7 +1403,7 @@ void shutdownSceneHardware(entt::registry& registry)
             aegis::render::cleanup3DView();
             rt->is3DActive = false;
         }
-        rt->graphics.destroy();
+        rt->graphics.unloadAll();
         rt->envMetaBuffer.clear();
         rt->collisionMapBuffer.clear();
         resetHardwareRegistersAndVram(*rt);
@@ -1570,15 +1573,21 @@ void sceneSystem(entt::registry& registry)
     // 5. 3D movement, data-driven tile triggers, and 3D render pass
     if (rt.playerEntity != entt::null && registry.valid(rt.playerEntity))
     {
-        auto* movement = registry.try_get<MovementComponent>(rt.playerEntity);
+        auto* movement = registry.try_get<MovementRuntimeState>(rt.playerEntity);
         const auto& renderSettings = getSceneRenderSettings(registry);
 
         if (!modalBlocked && movement && movement->active)
         {
             constexpr ae::q20_12_t dt = ae::q20_12_t::from_raw_value(68);
-            movement->update(dt, keysHeldNow, &getOrCreateCamera(registry), renderSettings.enableCharacterAnim);
+            auto** transformPtr = registry.try_get<Components::Transform*>(rt.playerEntity);
+            aegis::movement::update(*movement,
+                                    transformPtr != nullptr ? *transformPtr : nullptr,
+                                    dt,
+                                    keysHeldNow,
+                                    &getOrCreateCamera(registry),
+                                    renderSettings.enableCharacterAnim);
 
-            const TileType tile = movement->isTileAt();
+            const TileType tile = aegis::movement::getCurrentTile(*movement);
             bool matchedPrompt = false;
             if (const auto* triggers = sceneDef->tile_triggers())
             {
@@ -1658,7 +1667,7 @@ void sceneSystem(entt::registry& registry)
 
         if (rt.is3DActive && movement)
         {
-            const CharacterPosition pos = movement->isCharacterAt();
+            const CharacterPosition pos = aegis::movement::getPosition(*movement);
             auto& camSys = getOrCreateCamera(registry);
             camSys.setCharacterPosition(pos);
             const CameraPosition camPos = camSys.getCameraPosition();

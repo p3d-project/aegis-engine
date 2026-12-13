@@ -24,12 +24,3 @@ enum TextColor : uint8 {
   Cyan = 254,
   Gray = 255
 }
-
-table TextConfig {
-  font_name_path:string;
-  font_size:int32 = 12;
-  is_sub:bool = false;
-  load_default_palette:bool = true;
-  bg_id:int32 = -1;   // 0..3 main BG handle, 4..7 sub BG handle
-  ui_role:int32 = 0;  // 0 = None, 1 = Main, 2 = Sub, 3 = SubAlt
-}

@@ -9,7 +9,6 @@
 #include "core/Geometry.hpp"
 #include "types/NdsTypes.hpp"
 #include "types/Types.hpp"
-#include <nds.h>
 
 enum class TileType
 {
@@ -54,7 +53,7 @@ struct HeightRegion
     ae::q20_12_t height{0};
 };
 /**
- * @brief A struct that holds initial config values for the MovementComponent
+ * @brief A struct that holds initial config values for MovementRuntimeState
  */
 struct MovementConfig
 {

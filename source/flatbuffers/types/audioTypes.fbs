@@ -1,7 +1,0 @@
-namespace Types;
-
-table MusicConfig {
-  filename:string;
-  loop_start_time:int32 = 0;   // Q20.12 seconds
-  loop_end_time:int32 = -4096; // Q20.12 seconds (-1.0 = end of track)
-}

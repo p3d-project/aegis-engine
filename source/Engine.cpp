@@ -11,12 +11,12 @@
 #include "utils/MathUtils.hpp"
 
 #ifdef __NDS__
-#include "components/TextComponent.hpp"
 #include "core/Logger.hpp"
 #include "core/Timer.hpp"
 #include "systems/AudioSystem.hpp"
 #include "systems/CameraSystem.hpp"
 #include "systems/Systems.hpp"
+#include "systems/TextSystem.hpp"
 #include "utils/IOUtils.hpp"
 
 #include <cstdlib>
@@ -174,14 +174,7 @@ void Engine::stepFrame(const FrameHooks& hooks)
         hooks.onPostScene(mRegistry, mDt);
     }
 
-    for (auto [entity, text] : mRegistry.view<TextComponent>().each())
-    {
-        (void)entity;
-        if (text.active)
-        {
-            text.update(mDt);
-        }
-    }
+    textSystem(mRegistry, mDt);
 
     bgUpdate();
     oamUpdate(&oamMain);

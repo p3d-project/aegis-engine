@@ -7,7 +7,11 @@
 #pragma once
 
 #include "types/TextTypes.hpp"
+#include "types/Types.hpp"
+#include "utils/TextUtils.hpp"
+#include <entt/entt.hpp>
 #include <memory>
+#include <string>
 
 class TextSystem
 {
@@ -127,7 +131,7 @@ class TextSystem
     void clearArea(uint16_t* videoBuffer, int x, int y, int width, int height);
 
   private:
-    friend class TextComponent;
+    friend void textSystemTickState(struct TextRuntimeState& state);
 
     int APPEAR_DELAY = 2;
     /// 128 = 1 pixel shift every 2 rows, 64 = 1 pixel shift every 4 rows
@@ -195,3 +199,118 @@ class TextSystem
      */
     void underlineGap(int startX, int y, int width, uint16_t* videoBuffer, int color);
 };
+
+/**
+ * @brief Non-serializable per-entity text runtime state attached alongside FlatBuffers Components::Text.
+ */
+struct TextRuntimeState
+{
+    bool active = false;
+    TextSystem ts{};
+    std::unique_ptr<Text> appearingText;
+    std::unique_ptr<Font> font;
+    uint16_t* videoBuffer = nullptr;
+    int fontSize = 0;
+    int letterSpacing = 1;
+    int lineSpacing = 2;
+    int spaceWidth = 2;
+};
+
+namespace aegis::text
+{
+
+/**
+ * @brief Configures font, video buffer, and palette on a TextRuntimeState.
+ */
+void configure(TextRuntimeState& state, const TextConfig& config, bool loadDefaultPalette = true);
+
+/**
+ * @brief Deactivates a TextRuntimeState and releases its appearing text and font.
+ */
+void reset(TextRuntimeState& state);
+
+/**
+ * @brief Advances typewriter text appearance by one frame.
+ */
+void update(TextRuntimeState& state, ae::q20_12_t dt);
+
+/**
+ * @brief Draws static wrapped text immediately to the configured video buffer.
+ */
+void drawText(TextRuntimeState& state,
+              const std::string& text,
+              int x,
+              int y,
+              TextColor color = TextColor::WHITE,
+              int xBoundary = 256);
+
+/**
+ * @brief Starts typewriter text rendering with optional pagination and hyphenation.
+ */
+void appearText(TextRuntimeState& state,
+                const std::string& text,
+                int x,
+                int y,
+                TextColor color = TextColor::WHITE,
+                int maxX = 256,
+                int maxY = 0,
+                bool hyphenate = false);
+
+/**
+ * @brief Immediately draws the rest of the current page of appearing text.
+ */
+void appearTextSkip(TextRuntimeState& state);
+
+/**
+ * @brief Returns true if paginated appearing text is paused awaiting next page.
+ */
+bool appearTextPaused(const TextRuntimeState& state);
+
+/**
+ * @brief Clears the text area and resumes paused paginated text from the top.
+ */
+void appearTextNextPage(TextRuntimeState& state);
+
+/**
+ * @brief Stops active typewriter text and clears its state.
+ */
+void appearTextStop(TextRuntimeState& state);
+
+/**
+ * @brief Returns true if appearing text has finished or none is active.
+ */
+bool appearTextDone(const TextRuntimeState& state);
+
+/**
+ * @brief Draws a single glyph directly into the configured video buffer.
+ */
+void drawGlyph(TextRuntimeState& state,
+               const Glyph& glyph,
+               int x,
+               int y,
+               int color,
+               bool bold = false,
+               bool italic = false,
+               bool underline = false);
+
+/**
+ * @brief Returns the glyph entry for a character in the loaded font, or nullptr if no font is loaded.
+ */
+const Glyph* getGlyph(const TextRuntimeState& state, char c, bool bold = false);
+
+/**
+ * @brief Clears a rectangular region of the text video buffer.
+ */
+void clearArea(TextRuntimeState& state, int x, int y, int width, int height);
+
+/**
+ * @brief Clears the entire text video buffer and stops any active typewriter text.
+ */
+void clearScreen(TextRuntimeState& state);
+
+} // namespace aegis::text
+
+/**
+ * @brief ECS system that advances all active TextRuntimeState typewriter animations.
+ */
+void textSystem(entt::registry& registry, ae::q20_12_t dt);

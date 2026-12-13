@@ -11,8 +11,8 @@
 #include <utility>
 
 #ifdef __NDS__
-#include "components/GraphicsComponent.hpp"
-#include "components/TextComponent.hpp"
+#include "resources/GraphicLoader.hpp"
+#include "systems/TextSystem.hpp"
 #include "utils/RenderUtils.hpp"
 #include <nds.h>
 #endif
@@ -417,7 +417,7 @@ void applyScreenHide(UIContext& ctx, LoadedUIScreen& screen)
 #ifdef __NDS__
     if (screen.clearTextOnHide && ctx.textSub)
     {
-        ctx.textSub->clearScreen();
+        aegis::text::clearScreen(*ctx.textSub);
     }
 #else
     (void)ctx;
@@ -741,10 +741,10 @@ void clearUIText(entt::registry& registry, bool subScreen)
 #ifdef __NDS__
     if (auto* ctx = registry.ctx().find<UIContext>())
     {
-        TextComponent* tc = subScreen ? ctx->textSub : ctx->textMain;
+        TextRuntimeState* tc = subScreen ? ctx->textSub : ctx->textMain;
         if (tc)
         {
-            tc->clearScreen();
+            aegis::text::clearScreen(*tc);
         }
     }
 #else

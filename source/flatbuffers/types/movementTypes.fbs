@@ -43,20 +43,3 @@ struct LandingRegion {
   max_z:int32;  // Q20.12
   height:int32; // Q20.12
 }
-
-table MovementConfig {
-  speed:int32 = 205;         // Q20.12 (~0.05)
-  character_size:Point2D;
-  character_translate:Point2D;
-  character_facing_angle:int32 = 0;
-  height:int32 = 0;
-  world_offset_x:int32 = 0;
-  world_offset_z:int32 = 0;
-  tile_size:int32 = 4096;    // Q20.12 (1.0)
-  map_width:int32 = 0;
-  map_height:int32 = 0;
-  stairs:[StairRegion];
-  landings:[LandingRegion];
-  collision_map_path:string;
-  camera_y_offset:int32 = 0; // Q20.12 offset added to player Y for camera target
-}
