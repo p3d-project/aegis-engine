@@ -1,18 +1,18 @@
 /**
  * @file    Widgets.cpp
- * @brief   Hardware-backed NDS 2D BG/OAM/TextComponent widget rendering + host test support
+ * @brief   Hardware-backed NDS 2D BG/OAM/text widget rendering + host test support
  * @author  Taha Rashid (TheBossT910 / thebosst)
  * @author  Gregory Munro (ggmini)
  **/
 
 #include "UI.hpp"
-#include "components/GraphicsComponent.hpp"
-#include "components/TextComponent.hpp"
-#include "components_generated.h"
+#include "components/TextLayer.hpp"
 #include "core/Keyboard.hpp"
 #include "hal/Display2D.hpp"
 #include "hal/Input.hpp"
+#include "resources/GraphicLoader.hpp"
 #include "systems/AudioSystem.hpp"
+#include "systems/TextSystem.hpp"
 #include "types/TextTypes.hpp"
 #include "types/UITypes.hpp"
 #include "utils/RenderUtils.hpp"
@@ -35,20 +35,7 @@ std::uint32_t readInputKeys(entt::registry& registry)
         }
     }
 
-    std::uint32_t keys = 0;
-    for (auto [entity, input] : registry.view<Components::Input*>().each())
-    {
-        (void)entity;
-        if (input != nullptr)
-        {
-            keys |= input->key();
-        }
-    }
-    if (auto* ctx = registry.ctx().find<UIContext>())
-    {
-        keys &= ~ctx->keysConsumed;
-    }
-    return keys;
+    return 0;
 }
 
 constexpr std::uint32_t kKeyA = aegis::hal::keyBit(aegis::hal::Key::A);
@@ -59,7 +46,7 @@ constexpr std::uint32_t kKeyL = aegis::hal::keyBit(aegis::hal::Key::L);
 constexpr std::uint32_t kKeyR = aegis::hal::keyBit(aegis::hal::Key::R);
 constexpr std::uint32_t kKeyTouch = aegis::hal::keyBit(aegis::hal::Key::TOUCH);
 
-TextComponent* resolveTextComponent(UIContext& ctx, bool subScreen, int fontRole, bool useAltFont = false)
+aegis::components::TextLayer* resolveTextLayer(UIContext& ctx, bool subScreen, int fontRole, bool useAltFont = false)
 {
     if (!subScreen)
     {
@@ -138,9 +125,9 @@ void clearListAlertScreen(UIContext* ctx, const UIList& widget)
 {
     if (ctx)
     {
-        if (TextComponent* alertTc = widget.subScreen ? ctx->textSub : ctx->textMain)
+        if (aegis::components::TextLayer* alertTc = widget.subScreen ? ctx->textSub : ctx->textMain)
         {
-            alertTc->clearScreen();
+            aegis::text::clearScreen(*alertTc);
         }
     }
 }
@@ -149,13 +136,14 @@ void drawListAlert(UIContext* ctx, const UIList& widget)
 {
     if (ctx)
     {
-        if (TextComponent* alertTc = widget.subScreen ? ctx->textSub : ctx->textMain)
+        if (aegis::components::TextLayer* alertTc = widget.subScreen ? ctx->textSub : ctx->textMain)
         {
-            alertTc->clearScreen();
-            alertTc->drawText(std::string(widget.alertText.data(), widget.alertText.size()),
-                              widget.alertX,
-                              widget.alertY,
-                              static_cast<TextColor>(widget.alertColor));
+            aegis::text::clearScreen(*alertTc);
+            aegis::text::drawText(*alertTc,
+                                  std::string(widget.alertText.data(), widget.alertText.size()),
+                                  widget.alertX,
+                                  widget.alertY,
+                                  static_cast<TextColor>(widget.alertColor));
         }
     }
 }
@@ -215,7 +203,8 @@ void UIWidget::onDraw(entt::registry& registry, UIButton& widget)
     const std::uint32_t keys = readInputKeys(registry);
     if (auto* ctx = registry.ctx().find<UIContext>(); ctx && ctx->textSub && !widget.label.empty())
     {
-        ctx->textSub->drawText(std::string(widget.label.data(), widget.label.size()), x_, y_, TextColor::WHITE);
+        aegis::text::drawText(
+            *ctx->textSub, std::string(widget.label.data(), widget.label.size()), x_, y_, TextColor::WHITE);
     }
     if ((keys & kKeyA) != 0 && widget.onClick.is_valid())
     {
@@ -231,12 +220,12 @@ void UIWidget::onDraw(entt::registry& registry, UILabel& widget)
     }
     if (auto* ctx = registry.ctx().find<UIContext>())
     {
-        TextComponent* tc = resolveTextComponent(*ctx, widget.subScreen, widget.fontRole);
+        aegis::components::TextLayer* tc = resolveTextLayer(*ctx, widget.subScreen, widget.fontRole);
         if (tc)
         {
             if (widget.clearW > 0 && widget.clearH > 0)
             {
-                tc->clearArea(widget.clearX, widget.clearY, widget.clearW, widget.clearH);
+                aegis::text::clearArea(*tc, widget.clearX, widget.clearY, widget.clearW, widget.clearH);
             }
             if (!widget.text.empty())
             {
@@ -246,7 +235,7 @@ void UIWidget::onDraw(entt::registry& registry, UILabel& widget)
                     appendBoldPrefix(str);
                 }
                 str.append(widget.text.data(), widget.text.size());
-                tc->drawText(str, x_, y_, static_cast<TextColor>(widget.color));
+                aegis::text::drawText(*tc, str, x_, y_, static_cast<TextColor>(widget.color));
             }
             widget.dirty = false;
         }
@@ -538,7 +527,7 @@ void UIWidget::onDraw(entt::registry& registry, UITextBox& widget)
         widget.dirty = false;
         return;
     }
-    TextComponent* tc = resolveTextComponent(*ctx, widget.subScreen, widget.fontRole, widget.useAltFont);
+    aegis::components::TextLayer* tc = resolveTextLayer(*ctx, widget.subScreen, widget.fontRole, widget.useAltFont);
     if (!tc)
     {
         widget.dirty = false;
@@ -547,7 +536,7 @@ void UIWidget::onDraw(entt::registry& registry, UITextBox& widget)
 
     if (widget.clearBeforeDraw && widget.width > 0 && widget.height > 0)
     {
-        tc->clearArea(x_, y_, widget.width, widget.height);
+        aegis::text::clearArea(*tc, x_, y_, widget.width, widget.height);
     }
 
     std::string str;
@@ -561,11 +550,11 @@ void UIWidget::onDraw(entt::registry& registry, UITextBox& widget)
     {
         const int maxX = (widget.width > 0) ? (x_ + widget.width) : 256;
         const int maxY = (widget.height > 0) ? (y_ + widget.height) : 0;
-        tc->appearText(str, x_, y_, static_cast<TextColor>(widget.color), maxX, maxY, widget.hyphenate);
+        aegis::text::appearText(*tc, str, x_, y_, static_cast<TextColor>(widget.color), maxX, maxY, widget.hyphenate);
     }
     else
     {
-        tc->drawText(str, x_, y_, static_cast<TextColor>(widget.color));
+        aegis::text::drawText(*tc, str, x_, y_, static_cast<TextColor>(widget.color));
     }
     widget.dirty = false;
 }
@@ -680,27 +669,28 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
     // 4. Blinking header
     if (ctx && widget.blinkHeader && !widget.headerText.empty())
     {
-        TextComponent* hdrTc = widget.subScreen ? ctx->textSub : ctx->textMain;
+        aegis::components::TextLayer* hdrTc = widget.subScreen ? ctx->textSub : ctx->textMain;
         if (hdrTc)
         {
-            const int hdrH = hdrTc->getFontSize() + hdrTc->getLineSpacing();
+            const int hdrH = hdrTc->fontSize + hdrTc->lineSpacing;
             const uint32_t period =
                 widget.headerBlinkFrames > 0 ? static_cast<uint32_t>(widget.headerBlinkFrames) : 60u;
             const uint32_t halfPeriod = period / 2u;
             if (widget.dirty)
             {
-                hdrTc->clearArea(widget.headerX, widget.headerY, widget.clearWidth, hdrH);
+                aegis::text::clearArea(*hdrTc, widget.headerX, widget.headerY, widget.clearWidth, hdrH);
             }
             if ((ctx->frameCount % period) < halfPeriod)
             {
-                hdrTc->drawText(std::string(widget.headerText.data(), widget.headerText.size()),
-                                widget.headerX,
-                                widget.headerY,
-                                static_cast<TextColor>(widget.headerColor));
+                aegis::text::drawText(*hdrTc,
+                                      std::string(widget.headerText.data(), widget.headerText.size()),
+                                      widget.headerX,
+                                      widget.headerY,
+                                      static_cast<TextColor>(widget.headerColor));
             }
             else
             {
-                hdrTc->clearArea(widget.headerX, widget.headerY, widget.clearWidth, hdrH);
+                aegis::text::clearArea(*hdrTc, widget.headerX, widget.headerY, widget.clearWidth, hdrH);
             }
         }
     }
@@ -708,14 +698,14 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
     // 5. Render visible option rows
     if (widget.dirty && ctx)
     {
-        TextComponent* tc = resolveTextComponent(*ctx, widget.subScreen, widget.fontRole);
+        aegis::components::TextLayer* tc = resolveTextLayer(*ctx, widget.subScreen, widget.fontRole);
         if (tc)
         {
             if (widget.clearBeforeDraw)
             {
-                const int clearH = widget.visibleCount * widget.lineSpacing + tc->getLineSpacing();
+                const int clearH = widget.visibleCount * widget.lineSpacing + tc->lineSpacing;
                 const int clearX = widget.slideAnim ? 0 : x_;
-                tc->clearArea(clearX, y_, widget.clearWidth, clearH);
+                aegis::text::clearArea(*tc, clearX, y_, widget.clearWidth, clearH);
             }
 
             const int curCount = static_cast<int>(widget.items.size());
@@ -735,10 +725,11 @@ void UIWidget::onDraw(entt::registry& registry, UIList& widget)
                 }
                 line.append(widget.items[i].data(), widget.items[i].size());
                 const int drawX = sel ? (x_ + widget.slideOffsetX) : x_;
-                tc->drawText(line,
-                             drawX,
-                             y_ + row * widget.lineSpacing,
-                             static_cast<TextColor>(sel ? widget.selectedColor : widget.color));
+                aegis::text::drawText(*tc,
+                                      line,
+                                      drawX,
+                                      y_ + row * widget.lineSpacing,
+                                      static_cast<TextColor>(sel ? widget.selectedColor : widget.color));
             }
             widget.dirty = false;
         }
@@ -883,21 +874,22 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
     {
         return;
     }
-    TextComponent* text = ctx->textSub;
-    const int lineSpacing = text->getLineSpacing();
-    const int fontSize = text->getFontSize();
+    aegis::components::TextLayer* text = ctx->textSub;
+    const int lineSpacing = text->lineSpacing;
+    const int fontSize = text->fontSize;
 
     // Data-driven status prompt
     if (widget.statusDirty)
     {
-        text->clearArea(widget.promptX, widget.promptY, widget.promptClearW, fontSize + lineSpacing);
+        aegis::text::clearArea(*text, widget.promptX, widget.promptY, widget.promptClearW, fontSize + lineSpacing);
         const auto& prompt = widget.isLastName ? widget.promptLine1 : widget.promptLine2;
         if (!prompt.empty())
         {
-            text->drawText(std::string(prompt.data(), prompt.size()),
-                           widget.promptX,
-                           widget.promptY,
-                           static_cast<TextColor>(widget.promptColor));
+            aegis::text::drawText(*text,
+                                  std::string(prompt.data(), prompt.size()),
+                                  widget.promptX,
+                                  widget.promptY,
+                                  static_cast<TextColor>(widget.promptColor));
         }
         widget.statusDirty = false;
     }
@@ -905,21 +897,22 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
     // Render 10+10 character grid
     if (widget.dirty)
     {
-        text->clearArea(
-            widget.gridX, widget.gridRow1Y - lineSpacing, widget.gridClearW, widget.gridClearH + lineSpacing);
+        aegis::text::clearArea(
+            *text, widget.gridX, widget.gridRow1Y - lineSpacing, widget.gridClearW, widget.gridClearH + lineSpacing);
         for (int i = 0; i < 10; ++i)
         {
             if (widget.lastName[i] == '\0' || widget.lastName[i] == ' ')
             {
                 continue;
             }
-            if (const Glyph* g = text->getGlyph(widget.lastName[i], widget.boldChars))
+            if (const Glyph* g = aegis::text::getGlyph(*text, widget.lastName[i], widget.boldChars))
             {
-                text->drawGlyph(*g,
-                                widget.gridX + (widget.gridCharStepX * i),
-                                widget.gridRow1Y - lineSpacing,
-                                widget.textColor,
-                                widget.boldChars);
+                aegis::text::drawGlyph(*text,
+                                       *g,
+                                       widget.gridX + (widget.gridCharStepX * i),
+                                       widget.gridRow1Y - lineSpacing,
+                                       widget.textColor,
+                                       widget.boldChars);
             }
         }
         for (int i = 0; i < 10; ++i)
@@ -928,13 +921,14 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
             {
                 continue;
             }
-            if (const Glyph* g = text->getGlyph(widget.firstName[i], widget.boldChars))
+            if (const Glyph* g = aegis::text::getGlyph(*text, widget.firstName[i], widget.boldChars))
             {
-                text->drawGlyph(*g,
-                                widget.gridX + (widget.gridCharStepX * i),
-                                widget.gridRow2Y - lineSpacing,
-                                widget.textColor,
-                                widget.boldChars);
+                aegis::text::drawGlyph(*text,
+                                       *g,
+                                       widget.gridX + (widget.gridCharStepX * i),
+                                       widget.gridRow2Y - lineSpacing,
+                                       widget.textColor,
+                                       widget.boldChars);
             }
         }
         widget.dirty = false;
@@ -949,11 +943,12 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
         widget.cursorDirty = false;
 
         // Clear both cursor rows first
-        text->clearArea(widget.gridX, widget.cursorRow1Y, widget.cursorClearW, 1);
-        text->clearArea(widget.gridX, widget.cursorRow2Y, widget.cursorClearW, 1);
+        aegis::text::clearArea(*text, widget.gridX, widget.cursorRow1Y, widget.cursorClearW, 1);
+        aegis::text::clearArea(*text, widget.gridX, widget.cursorRow2Y, widget.cursorClearW, 1);
         if (widget.index < 20)
         {
-            text->clearArea(widget.confirmX, widget.confirmY - lineSpacing, widget.confirmClearW, widget.confirmClearH);
+            aegis::text::clearArea(
+                *text, widget.confirmX, widget.confirmY - lineSpacing, widget.confirmClearW, widget.confirmClearH);
         }
 
         if (showCursor)
@@ -962,10 +957,11 @@ void UIWidget::onDraw(entt::registry& registry, UINameEntry& widget)
             {
                 if (!widget.confirmLabel.empty())
                 {
-                    text->drawText(std::string(widget.confirmLabel.data(), widget.confirmLabel.size()),
-                                   widget.confirmX,
-                                   widget.confirmY - lineSpacing,
-                                   static_cast<TextColor>(widget.promptColor));
+                    aegis::text::drawText(*text,
+                                          std::string(widget.confirmLabel.data(), widget.confirmLabel.size()),
+                                          widget.confirmX,
+                                          widget.confirmY - lineSpacing,
+                                          static_cast<TextColor>(widget.promptColor));
                 }
             }
             else if (ctx->textSubVideoBuffer != nullptr)

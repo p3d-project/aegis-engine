@@ -1,7 +1,7 @@
 {
   "id": 1,
   "scene_data": {
-    "name": "Example Scene"
+    "name": "Aegis Demo Scene"
   },
   "graphics_data": {
     "video_set_mode": "MODE_0_3D",
@@ -38,24 +38,13 @@
   },
   "entities": [
     {
-      "name": "Entity 1",
-      "position": {
-        "x": 10,
-        "y": 20
-      },
-      "velocity": {
-        "dx": 1,
-        "dy": -1
-      }
-    },
-    {
-      "name": "Entity 2",
-      "position": {
-        "x": 123,
-        "y": 123
-      },
-      "input": {
-        "key": 1
+      "name": "DemoCamera",
+      "camera": {
+        "mode": "Follow",
+        "distance": 6144,
+        "height": 2458,
+        "look_ahead": 2048,
+        "is_rotation_locked": false
       }
     }
   ]

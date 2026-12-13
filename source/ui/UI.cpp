@@ -5,9 +5,10 @@
  **/
 
 #include "UI.hpp"
-#include "components/GraphicsComponent.hpp"
-#include "components/TextComponent.hpp"
+#include "components/TextLayer.hpp"
 #include "hal/Display2D.hpp"
+#include "resources/GraphicLoader.hpp"
+#include "systems/TextSystem.hpp"
 #include "utils/FlatBufferLoader.hpp"
 #include "utils/RenderUtils.hpp"
 #include <cstdint>
@@ -400,7 +401,7 @@ void applyScreenHide(UIContext& ctx, LoadedUIScreen& screen)
 
     if (screen.clearTextOnHide && ctx.textSub)
     {
-        ctx.textSub->clearScreen();
+        aegis::text::clearScreen(*ctx.textSub);
     }
 }
 
@@ -711,10 +712,10 @@ void clearUIText(entt::registry& registry, bool subScreen)
 {
     if (auto* ctx = registry.ctx().find<UIContext>())
     {
-        TextComponent* tc = subScreen ? ctx->textSub : ctx->textMain;
+        aegis::components::TextLayer* tc = subScreen ? ctx->textSub : ctx->textMain;
         if (tc)
         {
-            tc->clearScreen();
+            aegis::text::clearScreen(*tc);
         }
     }
 }

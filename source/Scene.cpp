@@ -5,7 +5,6 @@
  **/
 
 #include "Scene.hpp"
-#include "components_generated.h"
 #include "utils/FlatBufferLoader.hpp"
 #include <cstdint>
 #include <utility>
@@ -90,19 +89,7 @@ void populateScene(entt::registry& registry, Scenes::SceneDef* sceneDef)
             const entt::entity entity = registry.create();
             registry.emplace<SceneEntityTag>(entity);
 
-            // add components
-            if (auto* position = sceneEntity->mutable_position())
-            {
-                registry.emplace<Components::Position*>(entity, position);
-            }
-            if (auto* velocity = sceneEntity->mutable_velocity())
-            {
-                registry.emplace<Components::Velocity*>(entity, velocity);
-            }
-            if (auto* input = sceneEntity->mutable_input())
-            {
-                registry.emplace<Components::Input*>(entity, input);
-            }
+            // Attach read-only FlatBuffers scene blueprints (systems populate live C++ POD components from these)
             if (const auto* camera = sceneEntity->camera())
             {
                 registry.emplace<const Types::CameraConfig*>(entity, camera);

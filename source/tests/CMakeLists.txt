@@ -5,6 +5,7 @@ add_executable(aegis_engine_test
     UIWidgetsTest.cpp
     SceneRuntimeTest.cpp
     HalAndIoTest.cpp
+    PureEcsSystemsTest.cpp
 )
 
 target_compile_definitions(aegis_engine_test PRIVATE

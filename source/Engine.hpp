@@ -35,7 +35,7 @@ struct FrameHooks
     using Callback = etl::delegate<void(entt::registry&, ae::q20_12_t)>;
 
     Callback onUpdate{};    ///< Runs after audio/camera & before uiSystem/sceneSystem (game logic, input, menus).
-    Callback onPostScene{}; ///< Runs after sceneSystem & before TextComponent updates (scene flow / transitions).
+    Callback onPostScene{}; ///< Runs after sceneSystem & before text updates (scene flow / transitions).
 };
 
 /**
