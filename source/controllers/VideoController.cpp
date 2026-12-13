@@ -466,10 +466,7 @@ void VideoController::init(std::string iFileName, ae::q20_12_t iFps, entt::regis
     // Display frame 0 right as audio starts to eliminate 1-frame startup skew.
     if (framesAvailable > 0)
     {
-        if (uint16_t* dst = aegis::hal::getBitmapSurface(bg))
-        {
-            std::memcpy(dst, &ramBuffer[readIndex * frameSize], frameSize);
-        }
+        aegis::hal::copyToBitmapSurface(bg, &ramBuffer[readIndex * frameSize], frameSize);
         readIndex = (readIndex + 1) % FRAMES_TO_BUFFER;
         framesAvailable--;
         currentFrame++;
@@ -592,10 +589,7 @@ VideoPlaybackState VideoController::update()
     if (framesAvailable > 0 && currentFrame <= expected)
     {
         pumpAudio();
-        if (uint16_t* dst = aegis::hal::getBitmapSurface(bg))
-        {
-            std::memcpy(dst, &ramBuffer[readIndex * frameSize], frameSize);
-        }
+        aegis::hal::copyToBitmapSurface(bg, &ramBuffer[readIndex * frameSize], frameSize);
         readIndex = (readIndex + 1) % FRAMES_TO_BUFFER;
         framesAvailable--;
         currentFrame++;

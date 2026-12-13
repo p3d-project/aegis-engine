@@ -39,16 +39,20 @@ namespace aegis::modelAnimator
 
 void reset(aegis::components::ModelAnimator& animator)
 {
-    // Destroy all animations -> nodetracks -> std::pmr::vector instances first
-    animator.animations.clear();
-
-    // Rewind arena so its buffer can be reused
-    if (animator.animArena)
+    if (animator.data)
     {
-        animator.animArena->resource.release();
+        // Destroy all animations -> nodetracks -> std::pmr::vector instances first
+        animator.data->animations.clear();
+
+        // Rewind arena so its buffer can be released safely
+        if (animator.data->animArena)
+        {
+            animator.data->animArena->resource.release();
+        }
+        animator.data->animArena.reset();
+        animator.data->animArenaBuffer.reset();
+        animator.data.reset();
     }
-    animator.animArena.reset();
-    animator.animArenaBuffer.reset();
     animator.currentAnimationIndex = 0;
     animator.currentFrame = 0;
     animator.currentAnimFrameDuration = 2;
@@ -57,7 +61,8 @@ void reset(aegis::components::ModelAnimator& animator)
 
 void update(aegis::components::ModelAnimator& animator, ae::q20_12_t /*dt*/)
 {
-    if (animator.animations.empty() || animator.currentAnimationIndex >= animator.animations.size())
+    if (!animator.data || animator.data->animations.empty() ||
+        animator.currentAnimationIndex >= animator.data->animations.size())
     {
         return;
     }
@@ -70,7 +75,7 @@ void update(aegis::components::ModelAnimator& animator, ae::q20_12_t /*dt*/)
 
     animator.currentFrame++;
     // Wrap around the current frame if it exceeds the number of frames in the current animation
-    if (animator.currentFrame >= animator.animations[animator.currentAnimationIndex].numFrames)
+    if (animator.currentFrame >= animator.data->animations[animator.currentAnimationIndex].numFrames)
     {
         if (!animator.loopAnimation)
         {
@@ -97,13 +102,15 @@ bool loadAnimations(aegis::components::ModelAnimator& animator, FILE* f, uint32_
     auto alignUp = [](size_t val, size_t align) -> size_t
     { return (align <= 1) ? val : ((val + align - 1) & ~(align - 1)); };
 
-    animator.animArenaBuffer = std::make_unique<uint8_t[]>(ARENA_SIZE);
-    animator.animArena = std::make_unique<AnimArena>(animator.animArenaBuffer.get(), ARENA_SIZE);
+    animator.data = std::make_unique<aegis::components::MDL3AnimationData>();
+    auto& animData = *animator.data;
+    animData.animArenaBuffer = std::make_unique<uint8_t[]>(ARENA_SIZE);
+    animData.animArena = std::make_unique<AnimArena>(animData.animArenaBuffer.get(), ARENA_SIZE);
 
-    animator.animations.resize(animCount);
+    animData.animations.resize(animCount);
     for (uint32_t i = 0; i < animCount; i++)
     {
-        AnimationN& anim = animator.animations[i];
+        AnimationN& anim = animData.animations[i];
 
         if (fread(&anim.name, 1, 32, f) != 32 || fread(&anim.numFrames, sizeof(int16_t), 1, f) != 1 ||
             fread(&anim.fps, sizeof(int16_t), 1, f) != 1)
@@ -128,7 +135,7 @@ bool loadAnimations(aegis::components::ModelAnimator& animator, FILE* f, uint32_
         anim.tracks.clear();
         for (uint32_t t = 0; t < trackCount; t++)
         {
-            anim.tracks.emplace_back(*animator.animArena);
+            anim.tracks.emplace_back(*animData.animArena);
             NodeTrack& track = anim.tracks[t];
 
             if (fread(&track.nodeIndex, sizeof(int32_t), 1, f) != 1)
@@ -214,14 +221,15 @@ bool loadAnimations(aegis::components::ModelAnimator& animator, FILE* f, uint32_
         }
     }
 
-    const int16_t fps = animator.animations[0].fps > 0 ? animator.animations[0].fps : 30;
+    const int16_t fps = animData.animations[0].fps > 0 ? animData.animations[0].fps : 30;
     animator.currentAnimFrameDuration = static_cast<int8_t>(60 / fps);
     return true;
 }
 
 void applyTransformationForNode(const aegis::components::ModelAnimator& animator, int nodeIndex)
 {
-    if (animator.animations.empty() || animator.currentAnimationIndex >= animator.animations.size())
+    if (!animator.data || animator.data->animations.empty() ||
+        animator.currentAnimationIndex >= animator.data->animations.size())
     {
         return;
     }
@@ -231,7 +239,7 @@ void applyTransformationForNode(const aegis::components::ModelAnimator& animator
     int32_t tz = 0;
     QuaternionKey rotKey{animator.currentFrame, 0, 0, 0, 4096};
 
-    const NodeTrack* track = findNodeTrack(&animator.animations[animator.currentAnimationIndex], nodeIndex);
+    const NodeTrack* track = findNodeTrack(&animator.data->animations[animator.currentAnimationIndex], nodeIndex);
     if (track)
     {
         if (!track->translations.empty())
@@ -257,12 +265,13 @@ void applyTransformationForNode(const aegis::components::ModelAnimator& animator
 
 void switchAnimation(aegis::components::ModelAnimator& animator, uint8_t animIndex, bool loop)
 {
-    if (animIndex < animator.animations.size())
+    if (animator.data && animIndex < animator.data->animations.size())
     {
         animator.currentAnimationIndex = animIndex;
         animator.currentFrame = 0;
         animator.loopAnimation = loop;
-        const int16_t fps = animator.animations[animIndex].fps > 0 ? animator.animations[animIndex].fps : 30;
+        const int16_t fps =
+            animator.data->animations[animIndex].fps > 0 ? animator.data->animations[animIndex].fps : 30;
         animator.currentAnimFrameDuration = static_cast<int8_t>(60 / fps);
     }
 }
@@ -274,13 +283,13 @@ uint8_t getCurrentAnimationIndex(const aegis::components::ModelAnimator& animato
 
 int findAnimationIndex(const aegis::components::ModelAnimator& animator, const char* clipName)
 {
-    if (!clipName || clipName[0] == '\0')
+    if (!animator.data || !clipName || clipName[0] == '\0')
     {
         return -1;
     }
-    for (std::size_t i = 0; i < animator.animations.size(); ++i)
+    for (std::size_t i = 0; i < animator.data->animations.size(); ++i)
     {
-        if (std::strncmp(animator.animations[i].name, clipName, sizeof(animator.animations[i].name)) == 0)
+        if (std::strncmp(animator.data->animations[i].name, clipName, sizeof(animator.data->animations[i].name)) == 0)
         {
             return static_cast<int>(i);
         }

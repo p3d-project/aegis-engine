@@ -191,6 +191,14 @@ uint16_t* getBitmapSurface(int bgHandle);
 void clearBitmapSurface(int bgHandle, uint32_t bytes);
 
 /**
+ * @brief Copies a raw pixel buffer into a bitmap background surface (DMA on NDS, memcpy on PC/Web/Null).
+ * @param bgHandle Background handle returned by initBg() or initVideoDisplay().
+ * @param src Pointer to source pixel data.
+ * @param bytes Number of bytes to copy.
+ */
+void copyToBitmapSurface(int bgHandle, const void* src, uint32_t bytes);
+
+/**
  * @brief Sets screen master brightness (-16 = black, 0 = normal, +16 = white).
  * @param screen Target screen (MAIN, SUB, or BOTH).
  * @param level Brightness level in range -16..16.

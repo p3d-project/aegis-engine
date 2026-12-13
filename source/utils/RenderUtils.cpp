@@ -7,6 +7,7 @@
 #include "RenderUtils.hpp"
 #include "hal/Display2D.hpp"
 #include "hal/Renderer3D.hpp"
+#include <bit>
 
 namespace aegis::render
 {
@@ -81,7 +82,7 @@ int64_t isqrt64(int64_t v)
         return 1;
     }
 
-    const int leadingZeros = __builtin_clzll(n);
+    const int leadingZeros = std::countl_zero(n);
     const int bitLen = 64 - leadingZeros;
     uint64_t x = 1ULL << ((bitLen + 1) >> 1);
 

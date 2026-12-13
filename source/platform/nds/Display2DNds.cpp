@@ -68,6 +68,17 @@ OamState* oamFor(Screen screen)
 {
     return (screen == Screen::SUB) ? &oamSub : &oamMain;
 }
+
+void copyHalfWords(void* dst, const void* src, uint32_t bytes)
+{
+    auto* d = static_cast<volatile uint16_t*>(dst);
+    const auto* s = static_cast<const uint16_t*>(src);
+    const uint32_t count = bytes / sizeof(uint16_t);
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        d[i] = s[i];
+    }
+}
 } // namespace
 
 void configureSceneGraphics(const Scenes::GraphicsData* gfx, int outBgHandles[8])
@@ -238,6 +249,7 @@ void uploadBgTiles(int bgHandle, const void* tiles, uint32_t len)
 {
     if (bgHandle >= 0 && tiles != nullptr && len > 0)
     {
+        DC_FlushRange(tiles, len);
         dmaCopy(tiles, bgGetGfxPtr(bgHandle), len);
     }
 }
@@ -246,6 +258,7 @@ void uploadBgMap(int bgHandle, const void* map, uint32_t len)
 {
     if (bgHandle >= 0 && map != nullptr && len > 0)
     {
+        DC_FlushRange(map, len);
         dmaCopy(map, bgGetMapPtr(bgHandle), len);
     }
 }
@@ -269,12 +282,12 @@ void uploadBgPalette(Screen screen, const void* pal, uint32_t len, int extSlot)
         if (extSlot >= 0 && extSlot < 4)
         {
             vramSetBankE(VRAM_E_LCD);
-            dmaCopy(pal, &VRAM_E_EXT_PALETTE[extSlot][0], len);
+            copyHalfWords(&VRAM_E_EXT_PALETTE[extSlot][0], pal, len);
             vramSetBankE(VRAM_E_BG_EXT_PALETTE);
         }
         else
         {
-            dmaCopy(pal, BG_PALETTE, len);
+            copyHalfWords(BG_PALETTE, pal, len);
         }
     }
     else
@@ -282,12 +295,12 @@ void uploadBgPalette(Screen screen, const void* pal, uint32_t len, int extSlot)
         if (extSlot >= 0 && extSlot < 4)
         {
             vramSetBankH(VRAM_H_LCD);
-            dmaCopy(pal, &VRAM_H_EXT_PALETTE[extSlot][0], len);
+            copyHalfWords(&VRAM_H_EXT_PALETTE[extSlot][0], pal, len);
             vramSetBankH(VRAM_H_SUB_BG_EXT_PALETTE);
         }
         else
         {
-            dmaCopy(pal, BG_PALETTE_SUB, len);
+            copyHalfWords(BG_PALETTE_SUB, pal, len);
         }
     }
 }
@@ -353,6 +366,15 @@ void clearBitmapSurface(int bgHandle, uint32_t bytes)
     if (bgHandle >= 0 && bytes > 0)
     {
         dmaFillHalfWords(0, bgGetGfxPtr(bgHandle), bytes);
+    }
+}
+
+void copyToBitmapSurface(int bgHandle, const void* src, uint32_t bytes)
+{
+    if (bgHandle >= 0 && src != nullptr && bytes > 0)
+    {
+        DC_FlushRange(src, bytes);
+        dmaCopy(src, bgGetGfxPtr(bgHandle), bytes);
     }
 }
 
@@ -459,6 +481,7 @@ void uploadSpriteTiles(SpriteGfxHandle gfx, const void* tiles, uint32_t len)
 {
     if (gfx != nullptr && tiles != nullptr && len > 0)
     {
+        DC_FlushRange(tiles, len);
         dmaCopy(tiles, gfx, len);
     }
 }
@@ -472,12 +495,12 @@ void uploadSpritePalette(Screen screen, const void* pal, uint32_t len, uint8_t s
     uint16_t* dst = (screen == Screen::SUB) ? SPRITE_PALETTE_SUB : SPRITE_PALETTE;
     if (is256Color)
     {
-        dmaCopy(pal, dst, len);
+        copyHalfWords(dst, pal, len);
     }
     else if (slot16 < 16)
     {
         const uint32_t copyBytes = std::min<uint32_t>(len, 16u * sizeof(uint16_t));
-        dmaCopy(pal, dst + (static_cast<std::size_t>(slot16) * 16u), copyBytes);
+        copyHalfWords(dst + (static_cast<std::size_t>(slot16) * 16u), pal, copyBytes);
     }
 }
 

@@ -98,6 +98,7 @@ TextureHandle createTexture3D(uint16_t width, uint16_t height, const void* bitma
     glBindTexture(GL_TEXTURE_2D, texId);
     const int params = wrapRepeat ? (TEXGEN_TEXCOORD | GL_TEXTURE_WRAP_S | GL_TEXTURE_WRAP_T) : TEXGEN_TEXCOORD;
     const GL_TEXTURE_TYPE_ENUM fmt = isRGBA ? GL_RGBA : GL_RGB;
+    DC_FlushRange(bitmap, static_cast<size_t>(width) * static_cast<size_t>(height) * sizeof(uint16_t));
     const int res =
         glTexImage2D(GL_TEXTURE_2D, 0, fmt, textureSizeToLibnds(width), textureSizeToLibnds(height), 0, params, bitmap);
     if (!res)

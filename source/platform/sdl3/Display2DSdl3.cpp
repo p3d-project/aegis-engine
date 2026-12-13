@@ -916,6 +916,17 @@ void clearBitmapSurface(int bgHandle, uint32_t bytes)
     std::memset(bg->bitmap.data(), 0, std::min<size_t>(bytes, maxBytes));
 }
 
+void copyToBitmapSurface(int bgHandle, const void* src, uint32_t bytes)
+{
+    BgLayerState* bg = bgFromHandle(bgHandle);
+    if (bg == nullptr || bg->bitmap.empty() || src == nullptr || bytes == 0)
+    {
+        return;
+    }
+    const size_t maxBytes = bg->bitmap.size() * sizeof(uint16_t);
+    std::memcpy(bg->bitmap.data(), src, std::min<size_t>(bytes, maxBytes));
+}
+
 void setBrightness(Screen screen, int8_t level)
 {
     if (screen == Screen::MAIN || screen == Screen::BOTH)
