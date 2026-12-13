@@ -1,6 +1,6 @@
 #include "dialogueTypes_generated.h"
 #include "mapTypes_generated.h"
-#include "modelMeta_generated.h"
+#include "types/ModelTypes.hpp"
 #include "utils/FlatBufferLoader.hpp"
 
 #include <atomic>
@@ -64,43 +64,13 @@ class ScopedTempFile
 };
 } // namespace
 
-TEST(DataSchemasTest, ModelMetaKeyLookupRoundTrip)
+TEST(DataSchemasTest, Mdl3BinaryHeaderLayoutMatchesConverter)
 {
-    flatbuffers::FlatBufferBuilder fbb;
-
-    std::vector<flatbuffers::Offset<Types::ModelTextureSlot>> textures;
-    textures.push_back(Types::CreateModelTextureSlotDirect(fbb, "tex0", 64, 64, false));
-    textures.push_back(Types::CreateModelTextureSlotDirect(fbb, "tex1", 64, 32, true));
-
-    std::vector<flatbuffers::Offset<Types::ModelClip>> clips;
-    clips.push_back(Types::CreateModelClipDirect(fbb, "walk", 2));
-    clips.push_back(Types::CreateModelClipDirect(fbb, "idle", 0));
-
-    auto meta = Types::CreateModelMeta(fbb,
-                                       fbb.CreateString("makoto"),
-                                       fbb.CreateString("makoto.bin"),
-                                       fbb.CreateVector(textures),
-                                       fbb.CreateVectorOfSortedTables(&clips));
-    fbb.Finish(meta);
-
-    ScopedTempFile tmpFile("aegis_test_model_meta");
-    ASSERT_TRUE(tmpFile.writeBytes(fbb.GetBufferPointer(), fbb.GetSize()));
-
-    std::vector<std::uint8_t> buf;
-    const auto* loaded = aegis::io::loadFlatBuffer<Types::ModelMeta>(tmpFile.path(), Types::VerifyModelMetaBuffer, buf);
-    ASSERT_NE(loaded, nullptr);
-    EXPECT_STREQ(loaded->name()->c_str(), "makoto");
-    ASSERT_EQ(loaded->textures()->size(), 2u);
-    EXPECT_EQ(loaded->textures()->Get(1)->height(), 32);
-    EXPECT_TRUE(loaded->textures()->Get(1)->is_rgba());
-
-    const auto* idleClip = loaded->clips()->LookupByKey("idle");
-    ASSERT_NE(idleClip, nullptr);
-    EXPECT_EQ(idleClip->index(), 0);
-    const auto* walkClip = loaded->clips()->LookupByKey("walk");
-    ASSERT_NE(walkClip, nullptr);
-    EXPECT_EQ(walkClip->index(), 2);
-    EXPECT_EQ(loaded->clips()->LookupByKey("missing"), nullptr);
+    EXPECT_EQ(sizeof(RawModelHeader), 20u);
+    MDL3Model model;
+    EXPECT_EQ(model.nodeCount, 0u);
+    EXPECT_EQ(model.texCount, 0u);
+    EXPECT_EQ(model.scale, ae::q20_12_t{1});
 }
 
 TEST(DataSchemasTest, LoadFlatBufferRejectsMissingEmptyTruncatedAndCorruptFiles)
@@ -111,8 +81,9 @@ TEST(DataSchemasTest, LoadFlatBufferRejectsMissingEmptyTruncatedAndCorruptFiles)
     {
         ScopedTempFile missingFile("aegis_test_missing_fb");
         std::vector<std::uint8_t> buf = sentinel;
-        EXPECT_EQ(aegis::io::loadFlatBuffer<Types::ModelMeta>(missingFile.path(), Types::VerifyModelMetaBuffer, buf),
-                  nullptr);
+        EXPECT_EQ(
+            aegis::io::loadFlatBuffer<Types::CollisionMap>(missingFile.path(), Types::VerifyCollisionMapBuffer, buf),
+            nullptr);
         EXPECT_EQ(buf, sentinel);
     }
 
@@ -121,23 +92,26 @@ TEST(DataSchemasTest, LoadFlatBufferRejectsMissingEmptyTruncatedAndCorruptFiles)
         ScopedTempFile emptyFile("aegis_test_empty_fb");
         ASSERT_TRUE(emptyFile.writeBytes(nullptr, 0));
         std::vector<std::uint8_t> buf = sentinel;
-        EXPECT_EQ(aegis::io::loadFlatBuffer<Types::ModelMeta>(emptyFile.path(), Types::VerifyModelMetaBuffer, buf),
-                  nullptr);
+        EXPECT_EQ(
+            aegis::io::loadFlatBuffer<Types::CollisionMap>(emptyFile.path(), Types::VerifyCollisionMapBuffer, buf),
+            nullptr);
         EXPECT_EQ(buf, sentinel);
     }
 
     // Truncated valid FlatBuffer
     {
         flatbuffers::FlatBufferBuilder fbb;
-        auto meta = Types::CreateModelMeta(fbb, fbb.CreateString("makoto"), fbb.CreateString("makoto.bin"));
-        fbb.Finish(meta);
+        const std::vector<std::uint16_t> tiles = {0, 1, 2, 3, 4, 5, 6, 7};
+        auto cmap = Types::CreateCollisionMapDirect(fbb, "test", 4, 2, &tiles);
+        fbb.Finish(cmap);
         ASSERT_GT(fbb.GetSize(), 8u);
 
         ScopedTempFile truncatedFile("aegis_test_truncated_fb");
         ASSERT_TRUE(truncatedFile.writeBytes(fbb.GetBufferPointer(), fbb.GetSize() / 2));
         std::vector<std::uint8_t> buf = sentinel;
-        EXPECT_EQ(aegis::io::loadFlatBuffer<Types::ModelMeta>(truncatedFile.path(), Types::VerifyModelMetaBuffer, buf),
-                  nullptr);
+        EXPECT_EQ(
+            aegis::io::loadFlatBuffer<Types::CollisionMap>(truncatedFile.path(), Types::VerifyCollisionMapBuffer, buf),
+            nullptr);
         EXPECT_EQ(buf, sentinel);
     }
 
@@ -147,8 +121,9 @@ TEST(DataSchemasTest, LoadFlatBufferRejectsMissingEmptyTruncatedAndCorruptFiles)
         const std::uint8_t corruptBytes[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xDE, 0xAD, 0xBE, 0xEF, 0x12, 0x34};
         ASSERT_TRUE(corruptFile.writeBytes(corruptBytes, sizeof(corruptBytes)));
         std::vector<std::uint8_t> buf = sentinel;
-        EXPECT_EQ(aegis::io::loadFlatBuffer<Types::ModelMeta>(corruptFile.path(), Types::VerifyModelMetaBuffer, buf),
-                  nullptr);
+        EXPECT_EQ(
+            aegis::io::loadFlatBuffer<Types::CollisionMap>(corruptFile.path(), Types::VerifyCollisionMapBuffer, buf),
+            nullptr);
         EXPECT_EQ(buf, sentinel);
     }
 }

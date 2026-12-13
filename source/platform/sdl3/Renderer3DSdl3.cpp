@@ -683,6 +683,21 @@ void rotateZ3D(int16_t angle15)
     gMvStack[static_cast<size_t>(gMvTop)] = matMul(gMvStack[static_cast<size_t>(gMvTop)], matRotateZ(rad));
 }
 
+void multMatrix3x3_3D(const int32_t m[9])
+{
+    Mat4 rot = matIdentity();
+    rot.m[0] = static_cast<float>(m[0]) / 4096.0f;
+    rot.m[1] = static_cast<float>(m[1]) / 4096.0f;
+    rot.m[2] = static_cast<float>(m[2]) / 4096.0f;
+    rot.m[4] = static_cast<float>(m[3]) / 4096.0f;
+    rot.m[5] = static_cast<float>(m[4]) / 4096.0f;
+    rot.m[6] = static_cast<float>(m[5]) / 4096.0f;
+    rot.m[8] = static_cast<float>(m[6]) / 4096.0f;
+    rot.m[9] = static_cast<float>(m[7]) / 4096.0f;
+    rot.m[10] = static_cast<float>(m[8]) / 4096.0f;
+    gMvStack[static_cast<size_t>(gMvTop)] = matMul(gMvStack[static_cast<size_t>(gMvTop)], rot);
+}
+
 void scale3D(ae::q20_12_t factor)
 {
     const float s = static_cast<float>(factor.raw_value()) / 4096.0f;
