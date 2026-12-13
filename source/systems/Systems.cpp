@@ -1561,7 +1561,7 @@ void sceneSystem(entt::registry& registry)
     {
         stepTimeline(registry, rt, sceneDef, keysPressed);
     }
-    else
+    if (rt.timelineIndex >= totalSteps)
     {
         updateSceneEffects(rt, sceneDef);
     }

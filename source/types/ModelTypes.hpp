@@ -13,6 +13,7 @@
 #include <etl/vector.h>
 #include <memory>
 #include <memory_resource>
+#include <vector>
 
 constexpr uint8_t MAX_NODES = 107;
 constexpr uint8_t MAX_TEXTURE_COUNT = 5;

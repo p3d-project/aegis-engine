@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 project(aegis_engine LANGUAGES C CXX)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 # The "host-test" preset sets AE_BUILD_NDS=OFF and AE_BUILD_TESTS=ON.
 option(AE_BUILD_NDS      "Build Nintendo DS engine sources"               ON)
@@ -82,8 +83,8 @@ add_dependencies(aegis_engine_lib aegis_flatbuffers_gen)
 
 target_compile_features(aegis_engine_lib PUBLIC cxx_std_23)
 target_compile_definitions(aegis_engine_lib PUBLIC
-    ENTT_SPARSE_PAGE=256
-    ENTT_PACKED_PAGE=256
+    ENTT_SPARSE_PAGE=64
+    ENTT_PACKED_PAGE=32
 )
 target_include_directories(aegis_engine_lib PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/source"
