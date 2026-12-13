@@ -10,6 +10,7 @@
 #include "core/Keyboard.hpp"
 #include "hal/Display2D.hpp"
 #include "hal/Input.hpp"
+#include "hal/Thread.hpp"
 #include "resources/GraphicLoader.hpp"
 #include "systems/AudioSystem.hpp"
 #include "systems/TextSystem.hpp"
@@ -100,7 +101,7 @@ void appendBoldPrefix(std::string& out)
     out.push_back(static_cast<char>(TextStyleFlag::BOLD));
 }
 
-void clearSpriteGroupHardware(aegis::hal::Screen screenTarget, UISpriteGroup& widget)
+void clearSpriteGroupHardware(aegis::hal::Screen screenTarget, UISpriteGroup& widget, bool clearPalette = true)
 {
     if (widget.activeCount > 0)
     {
@@ -114,11 +115,38 @@ void clearSpriteGroupHardware(aegis::hal::Screen screenTarget, UISpriteGroup& wi
             widget.gfxSlots[i] = nullptr;
         }
     }
-    if (widget.subScreen && widget.paletteSlot >= 0 && widget.paletteSlot < 16)
+    if (clearPalette && widget.subScreen && widget.paletteSlot >= 0 && widget.paletteSlot < 16)
     {
         aegis::hal::clearSpritePaletteSlot(aegis::hal::Screen::SUB, static_cast<uint8_t>(widget.paletteSlot));
     }
     widget.activeCount = 0;
+}
+
+constexpr std::size_t kMaxCachedGroupSprites = 32u;
+
+struct CachedSpriteGroupAsset
+{
+    etl::string<128> path;
+    aegis::resources::GraphicLoader::RawGraphicBuffers buffers;
+};
+
+etl::vector<CachedSpriteGroupAsset, kMaxCachedGroupSprites> gSpriteGroupCache;
+
+const CachedSpriteGroupAsset* findCachedGroupSprite(etl::string_view path)
+{
+    for (const auto& entry : gSpriteGroupCache)
+    {
+        if (etl::string_view(entry.path.data(), entry.path.size()) == path)
+        {
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
+void clearSpriteGroupCache()
+{
+    gSpriteGroupCache.clear();
 }
 
 void clearListAlertScreen(UIContext* ctx, const UIList& widget)
@@ -437,15 +465,99 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
 
     if (widget.clearRequested)
     {
-        clearSpriteGroupHardware(screenTarget, widget);
+        clearSpriteGroupHardware(screenTarget, widget, true);
+        clearSpriteGroupCache();
         widget.clearRequested = false;
         return;
     }
 
     if (widget.dirty && ctx->graphics)
     {
-        // Clear previous group sprites & free their VRAM before allocating new ones
-        clearSpriteGroupHardware(screenTarget, widget);
+        // 1. Stream any uncached sprite pieces from SD/NitroFS into main RAM on a background cothread
+        //    while keeping the current bust intact (zero flash) and pumping audio (zero audio stutter).
+        struct SpriteLoadJob
+        {
+            etl::vector<etl::string<128>, maxUISpriteGroupItems> paths;
+            aegis::resources::GraphicLoader::RawGraphicBuffers results[maxUISpriteGroupItems] = {};
+        };
+
+        auto job = std::make_unique<SpriteLoadJob>();
+        for (std::size_t i = 0; i < widget.items.size() && i < static_cast<std::size_t>(widget.maxSprites); ++i)
+        {
+            const auto& item = widget.items[i];
+            if (item.assetPath.empty())
+            {
+                continue;
+            }
+            const etl::string_view pathView(item.assetPath.data(), item.assetPath.size());
+            if (findCachedGroupSprite(pathView) != nullptr)
+            {
+                continue;
+            }
+            bool alreadyQueued = false;
+            for (const auto& queued : job->paths)
+            {
+                if (etl::string_view(queued.data(), queued.size()) == pathView)
+                {
+                    alreadyQueued = true;
+                    break;
+                }
+            }
+            if (!alreadyQueued && !job->paths.full())
+            {
+                etl::string<128> p;
+                p.assign(pathView.data(), std::min(pathView.size(), p.max_size()));
+                job->paths.push_back(p);
+            }
+        }
+
+        if (!job->paths.empty())
+        {
+            auto worker = [](void* arg) -> int
+            {
+                auto* j = static_cast<SpriteLoadJob*>(arg);
+                for (std::size_t i = 0; i < j->paths.size(); ++i)
+                {
+                    j->results[i] = aegis::resources::GraphicLoader::loadGraphicBuffers(
+                        std::string(j->paths[i].data(), j->paths[i].size()));
+                    aegis::hal::yieldThread();
+                }
+                return 0;
+            };
+
+            const aegis::hal::TaskHandle task = aegis::hal::spawnTask(worker, job.get(), 8192);
+            if (task != 0)
+            {
+                while (!aegis::hal::isTaskDone(task))
+                {
+                    audioSystem(registry);
+                    aegis::hal::yieldThread();
+                }
+                aegis::hal::joinTask(task);
+            }
+            else
+            {
+                worker(job.get());
+            }
+
+            // Store loaded sprites in the bounded RAM cache for instant repeat character switches.
+            for (std::size_t i = 0; i < job->paths.size(); ++i)
+            {
+                if (job->results[i].tiles.get() == nullptr)
+                {
+                    continue;
+                }
+                if (gSpriteGroupCache.full())
+                {
+                    gSpriteGroupCache.erase(gSpriteGroupCache.begin());
+                }
+                gSpriteGroupCache.emplace_back(CachedSpriteGroupAsset{job->paths[i], std::move(job->results[i])});
+            }
+        }
+
+        // 2. Atomic hardware swap on the main thread (all data is already in main RAM — no SD I/O here).
+        //    Skip zeroing the palette slot since the new bust palette overwrites it immediately (zero black flash).
+        clearSpriteGroupHardware(screenTarget, widget, widget.items.empty());
 
         int placed = 0;
         bool paletteCopied = false;
@@ -456,6 +568,12 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
             {
                 continue;
             }
+            const CachedSpriteGroupAsset* cached =
+                findCachedGroupSprite(etl::string_view(item.assetPath.data(), item.assetPath.size()));
+            if (!cached || cached->buffers.tiles.get() == nullptr)
+            {
+                continue;
+            }
             const aegis::hal::SpriteDims dims = aegis::hal::resolveSpriteDims(item.width, item.height, 64);
             const aegis::hal::SpriteColorDepth depth = resolveColorDepth(item.colorFormat);
             aegis::hal::SpriteGfxHandle gfx = aegis::hal::allocSpriteGfx(screenTarget, dims, depth);
@@ -463,24 +581,16 @@ void UIWidget::onDraw(entt::registry& registry, UISpriteGroup& widget)
             {
                 continue;
             }
-            GraphicAsset asset = ctx->graphics->loadGraphic(std::string(item.assetPath.data(), item.assetPath.size()));
-            if (asset.tiles == nullptr)
-            {
-                ctx->graphics->unloadGraphic(asset);
-                aegis::hal::freeSpriteGfx(screenTarget, gfx);
-                continue;
-            }
-            aegis::hal::uploadSpriteTiles(gfx, asset.tiles, asset.tilesLen);
-            if (!paletteCopied && asset.pal != nullptr)
+            aegis::hal::uploadSpriteTiles(gfx, cached->buffers.tiles.get(), cached->buffers.tiles.length());
+            if (!paletteCopied && cached->buffers.pal.get() != nullptr)
             {
                 aegis::hal::uploadSpritePalette(screenTarget,
-                                                asset.pal,
-                                                asset.palLen,
+                                                cached->buffers.pal.get(),
+                                                cached->buffers.pal.length(),
                                                 static_cast<uint8_t>(widget.paletteSlot),
                                                 depth == aegis::hal::SpriteColorDepth::COLOR_256);
                 paletteCopied = true;
             }
-            ctx->graphics->unloadGraphic(asset);
 
             widget.gfxSlots[placed] = gfx;
             aegis::hal::SpriteDrawDesc desc{};
