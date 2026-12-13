@@ -23,8 +23,15 @@
 
 #ifdef __NDS__
 #include <nds.h>
-class GraphicsComponent;
-class TextComponent;
+namespace aegis::components
+{
+struct TextLayer;
+}
+
+namespace aegis::resources
+{
+class GraphicLoader;
+}
 #endif
 
 inline constexpr std::size_t maxLoadedUIScreens = 8;
@@ -199,14 +206,14 @@ struct UIContext
     LoadedUIScreen* activeDrawingScreen = nullptr; ///< Screen currently being drawn.
 
 #ifdef __NDS__
-    OamState* oamMainPtr = nullptr;          ///< Main screen OAM state pointer.
-    OamState* oamSubPtr = nullptr;           ///< Sub screen OAM state pointer.
-    GraphicsComponent* graphics = nullptr;   ///< Shared graphics loader component.
-    TextComponent* textMain = nullptr;       ///< Main screen primary text component.
-    TextComponent* textSub = nullptr;        ///< Sub screen primary text component (ui_role 2).
-    TextComponent* textSubAlt = nullptr;     ///< Sub screen alternate text component (ui_role 3).
-    TextComponent* textSubOptions = nullptr; ///< Sub screen options text component (ui_role 4).
-    uint16_t* textSubVideoBuffer = nullptr;  ///< Sub screen 8bpp text bitmap pointer.
+    OamState* oamMainPtr = nullptr;                         ///< Main screen OAM state pointer.
+    OamState* oamSubPtr = nullptr;                          ///< Sub screen OAM state pointer.
+    aegis::resources::GraphicLoader* graphics = nullptr;    ///< Shared RAII graphics loader.
+    aegis::components::TextLayer* textMain = nullptr;       ///< Main screen primary text layer.
+    aegis::components::TextLayer* textSub = nullptr;        ///< Sub screen primary text layer (ui_role 2).
+    aegis::components::TextLayer* textSubAlt = nullptr;     ///< Sub screen alternate text layer (ui_role 3).
+    aegis::components::TextLayer* textSubOptions = nullptr; ///< Sub screen options text layer (ui_role 4).
+    uint16_t* textSubVideoBuffer = nullptr;                 ///< Sub screen 8bpp text bitmap pointer.
 #endif
     static constexpr int maxOamSlots = 128;         ///< Hardware OAM slot count per engine.
     std::array<bool, maxOamSlots> oamUsedMain = {}; ///< Occupied main OAM slots.

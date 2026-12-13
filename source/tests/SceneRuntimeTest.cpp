@@ -5,7 +5,7 @@
 
 #include "Engine.hpp"
 #include "Scene.hpp"
-#include "components_generated.h"
+#include "components/Transform.hpp"
 #include "scenes_generated.h"
 #include "types/Types.hpp"
 #include "ui/UI.hpp"
@@ -262,8 +262,7 @@ TEST(SceneRuntimeTest, FlatBuffersScenePopulatesTypedEntitiesAndContext)
     const auto entityText = Types::CreateTextConfigDirect(fbb, "fonts/default", 12);
     const auto entitySprite = Types::CreateSpriteConfigDirect(fbb, "graphics/portrait", 1, 2);
 
-    const auto entity = Scenes::CreateEntityDirect(
-        fbb, "Hero", nullptr, nullptr, nullptr, 0, entityMove, 0, entitySprite, entityText, 0);
+    const auto entity = Scenes::CreateEntityDirect(fbb, "Hero", 0, entityMove, 0, entitySprite, entityText, 0);
 
     std::vector<flatbuffers::Offset<Scenes::Entity>> entities{entity};
     const auto sceneDefOffset =
@@ -330,37 +329,27 @@ TEST(SceneRuntimeTest, CompiledScenesJsonBinaryParsesBlocksDSEnums)
     unloadScene(registry);
 }
 
-TEST(SceneRuntimeTest, EnTTMutatesFlatBufferComponentsInPlace)
+TEST(SceneRuntimeTest, SceneBlueprintsCoexistWithCppPodComponents)
 {
     flatbuffers::FlatBufferBuilder builder;
-    const Components::Position position{ae::q20_12_t(3).raw_value(), ae::q20_12_t(4).raw_value()};
-    const Components::Velocity velocity{ae::q20_12_t(1).raw_value(), ae::q20_12_t(2).raw_value()};
-    const Components::Input input{1};
     const auto sceneData = Scenes::CreateSceneDataDirect(builder, "test");
-    const auto entity = Scenes::CreateEntity(builder, 0, &position, &velocity, &input);
+    const auto cam = Types::CreateCameraConfig(builder, Types::CameraMode_Follow);
+    const auto entity = Scenes::CreateEntity(builder, 0, cam);
     const auto entities = builder.CreateVector(std::vector{entity});
     const auto sceneOffset = Scenes::CreateSceneDef(builder, 0, sceneData, 0, entities);
     Scenes::FinishSceneDefBuffer(builder, sceneOffset);
 
     auto* scene = Scenes::GetMutableSceneDef(builder.GetBufferPointer());
-    const auto* sceneEntity = scene->entities()->Get(0);
     entt::registry registry;
     loadScene(registry, scene);
 
-    const auto positionView = registry.view<Components::Position*>();
-    ASSERT_EQ(positionView.size(), 1U);
-    const auto loadedEntity = *positionView.begin();
-    auto* loadedPosition = registry.get<Components::Position*>(loadedEntity);
-    auto* loadedVelocity = registry.get<Components::Velocity*>(loadedEntity);
-    auto* loadedInput = registry.get<Components::Input*>(loadedEntity);
-    EXPECT_EQ(loadedPosition, sceneEntity->position());
-    EXPECT_EQ(loadedVelocity, sceneEntity->velocity());
-    EXPECT_EQ(loadedInput, sceneEntity->input());
-
-    const std::int32_t updatedDx = ae::q20_12_t(7).raw_value();
-    loadedVelocity->mutate_dx(updatedDx);
-    EXPECT_EQ(loadedVelocity->dx(), updatedDx);
-    EXPECT_EQ(sceneEntity->velocity()->dx(), updatedDx);
+    const auto camView = registry.view<const Types::CameraConfig*>();
+    ASSERT_EQ(camView.size(), 1U);
+    const auto loadedEntity = *camView.begin();
+    auto& transform = registry.emplace<aegis::components::Transform>(
+        loadedEntity, ae::q20_12_t{3}, ae::q20_12_t{0}, ae::q20_12_t{4}, ae::q20_12_t{0});
+    transform.x = ae::q20_12_t{7};
+    EXPECT_EQ(registry.get<aegis::components::Transform>(loadedEntity).x, ae::q20_12_t{7});
     EXPECT_EQ(registry.ctx().get<const Scenes::SceneData*>(), scene->scene_data());
 
     unloadScene(registry);
@@ -369,9 +358,9 @@ TEST(SceneRuntimeTest, EnTTMutatesFlatBufferComponentsInPlace)
 TEST(SceneRuntimeTest, LoadSceneFailurePreservesActiveScene)
 {
     flatbuffers::FlatBufferBuilder fbb;
-    const Components::Position position{ae::q20_12_t(5).raw_value(), ae::q20_12_t(6).raw_value()};
+    const auto cam = Types::CreateCameraConfig(fbb, Types::CameraMode_Follow);
     const auto sceneData = Scenes::CreateSceneDataDirect(fbb, "ActiveScene");
-    const auto entity = Scenes::CreateEntity(fbb, 0, &position);
+    const auto entity = Scenes::CreateEntity(fbb, 0, cam);
     const auto entities = fbb.CreateVector(std::vector{entity});
     const auto sceneOffset = Scenes::CreateSceneDef(fbb, 99, sceneData, 0, entities);
     Scenes::FinishSceneDefBuffer(fbb, sceneOffset);
@@ -382,14 +371,14 @@ TEST(SceneRuntimeTest, LoadSceneFailurePreservesActiveScene)
     const auto* activeBefore = getActiveSceneDef(registry);
     ASSERT_NE(activeBefore, nullptr);
     EXPECT_EQ(activeBefore->id(), 99);
-    ASSERT_EQ(registry.view<Components::Position*>().size(), 1U);
-    const entt::entity existingEntity = *registry.view<Components::Position*>().begin();
+    ASSERT_EQ(registry.view<const Types::CameraConfig*>().size(), 1U);
+    const entt::entity existingEntity = *registry.view<const Types::CameraConfig*>().begin();
 
     // Missing file
     ScopedTempFile missingFile("aegis_missing_scene");
     EXPECT_FALSE(loadScene(registry, etl::string_view(missingFile.path().data(), missingFile.path().size())));
     EXPECT_EQ(getActiveSceneDef(registry), activeBefore);
-    EXPECT_EQ(registry.view<Components::Position*>().size(), 1U);
+    EXPECT_EQ(registry.view<const Types::CameraConfig*>().size(), 1U);
     EXPECT_TRUE(registry.valid(existingEntity));
 
     // Corrupt bytes
@@ -399,7 +388,7 @@ TEST(SceneRuntimeTest, LoadSceneFailurePreservesActiveScene)
     EXPECT_FALSE(loadScene(registry, etl::string_view(corruptFile.path().data(), corruptFile.path().size())));
     EXPECT_EQ(getActiveSceneDef(registry), activeBefore);
     EXPECT_EQ(getActiveSceneDef(registry)->id(), 99);
-    EXPECT_EQ(registry.view<Components::Position*>().size(), 1U);
+    EXPECT_EQ(registry.view<const Types::CameraConfig*>().size(), 1U);
     EXPECT_TRUE(registry.valid(existingEntity));
 
     // Empty (0-byte) file
@@ -407,7 +396,7 @@ TEST(SceneRuntimeTest, LoadSceneFailurePreservesActiveScene)
     ASSERT_TRUE(emptyFile.writeBytes(nullptr, 0));
     EXPECT_FALSE(loadScene(registry, etl::string_view(emptyFile.path().data(), emptyFile.path().size())));
     EXPECT_EQ(getActiveSceneDef(registry), activeBefore);
-    EXPECT_EQ(registry.view<Components::Position*>().size(), 1U);
+    EXPECT_EQ(registry.view<const Types::CameraConfig*>().size(), 1U);
     EXPECT_TRUE(registry.valid(existingEntity));
 
     unloadScene(registry);
@@ -421,16 +410,16 @@ TEST(SceneRuntimeTest, UnloadSceneClearsQueuedEventsAndPreservesPersistentEntiti
     registry.emplace<PersistentTag>(persistent, 123);
 
     flatbuffers::FlatBufferBuilder fbb;
-    const Components::Position position{ae::q20_12_t(1).raw_value(), ae::q20_12_t(2).raw_value()};
+    const auto cam = Types::CreateCameraConfig(fbb, Types::CameraMode_Follow);
     const auto sceneData = Scenes::CreateSceneDataDirect(fbb, "TransientScene");
-    const auto entity = Scenes::CreateEntity(fbb, 0, &position);
+    const auto entity = Scenes::CreateEntity(fbb, 0, cam);
     const auto entities = fbb.CreateVector(std::vector{entity});
     const auto sceneOffset = Scenes::CreateSceneDef(fbb, 10, sceneData, 0, entities);
     Scenes::FinishSceneDefBuffer(fbb, sceneOffset);
 
     loadScene(registry, Scenes::GetMutableSceneDef(fbb.GetBufferPointer()));
-    ASSERT_EQ(registry.view<Components::Position*>().size(), 1U);
-    const entt::entity sceneEntity = *registry.view<Components::Position*>().begin();
+    ASSERT_EQ(registry.view<const Types::CameraConfig*>().size(), 1U);
+    const entt::entity sceneEntity = *registry.view<const Types::CameraConfig*>().begin();
 
     pushSceneEvent(registry, "dialogue", "dialogue/demo.bin");
     pushSceneEvent(registry, "open_pause");
@@ -439,7 +428,7 @@ TEST(SceneRuntimeTest, UnloadSceneClearsQueuedEventsAndPreservesPersistentEntiti
 
     EXPECT_EQ(getActiveSceneDef(registry), nullptr);
     EXPECT_FALSE(registry.valid(sceneEntity));
-    EXPECT_EQ(registry.view<Components::Position*>().size(), 0U);
+    EXPECT_EQ(registry.view<const Types::CameraConfig*>().size(), 0U);
     EXPECT_TRUE(pollSceneEvents(registry).empty());
 
     ASSERT_TRUE(registry.valid(persistent));

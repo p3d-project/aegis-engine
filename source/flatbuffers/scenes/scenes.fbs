@@ -1,4 +1,3 @@
-include "components/components.fbs";
 include "types/audioTypes.fbs";
 include "types/cameraTypes.fbs";
 include "types/environmentTypes.fbs";
@@ -183,12 +182,9 @@ table TileTriggerDef {
   prompt_color:int32 = -1;
 }
 
-// NOTE: add new components here. By default, all fields are optional
+// Read-only scene entity blueprint (populated into C++ POD ECS components at scene load)
 table Entity {
   name:string;
-  position:Components.Position;
-  velocity:Components.Velocity;
-  input:Components.Input;
   camera:Types.CameraConfig;
   movement:Types.MovementConfig;
   animation:Types.AnimationConfig;

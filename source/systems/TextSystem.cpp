@@ -6,6 +6,7 @@
 
 #include "TextSystem.hpp"
 #include "TextLayout.hpp"
+#include "components/TextLayer.hpp"
 #include "core/Logger.hpp"
 #include <cstdint>
 
@@ -406,6 +407,215 @@ void TextSystem::underlineGap(int startX, int y, int width, uint16_t* videoBuffe
         if (screenX >= 0 && screenX < 256 && y >= 0 && y < 192)
         {
             drawPixel(videoBuffer, screenX, y, color);
+        }
+    }
+}
+
+void textSystemTickLayer(aegis::components::TextLayer& layer)
+{
+    if (layer.appearingText == nullptr)
+    {
+        return;
+    }
+
+    if (layer.appearingText->pageBreak)
+    {
+        return;
+    }
+
+    if (layer.appearingText->cursorPos < static_cast<int>(layer.appearingText->content.size()))
+    {
+        if (layer.appearingText->counter <= 0)
+        {
+            layer.ts.drawNextFromText(layer.appearingText.get());
+            if (!layer.appearingText->pageBreak)
+            {
+                layer.appearingText->cursorPos++;
+            }
+            layer.appearingText->counter = layer.ts.APPEAR_DELAY;
+        }
+        else
+        {
+            layer.appearingText->counter--;
+        }
+    }
+    else
+    {
+        layer.appearingText.reset();
+    }
+}
+
+namespace aegis::text
+{
+
+void configure(aegis::components::TextLayer& layer, const TextConfig& config, bool loadDefaultPalette)
+{
+    layer.active = true;
+    layer.font.reset();
+
+    if (config.videoBuffer != nullptr)
+    {
+        layer.videoBuffer = config.videoBuffer;
+    }
+
+    if (config.fontNamePath != nullptr)
+    {
+        layer.font = aegis::text::loadFont(*config.fontNamePath, config.fontSize);
+        layer.fontSize = config.fontSize;
+        layer.letterSpacing = std::max(1, layer.fontSize / 12);
+        layer.lineSpacing = std::max(1, layer.fontSize / 6);
+        layer.spaceWidth = std::max(1, layer.fontSize / 6);
+    }
+    else if (config.fontPalettePath != nullptr)
+    {
+        aegis::text::loadPalette(*config.fontPalettePath, config.isSub);
+    }
+
+    if (loadDefaultPalette)
+    {
+        if (layer.font == nullptr)
+        {
+            logMessage(LogSeverity::WARNING, "Cannot load a font palette if a font has not been loaded first!");
+        }
+        else
+        {
+            aegis::text::loadDefaultPalette();
+        }
+    }
+}
+
+void reset(aegis::components::TextLayer& layer)
+{
+    layer.active = false;
+    appearTextStop(layer);
+    layer.font.reset();
+}
+
+void update(aegis::components::TextLayer& layer, ae::q20_12_t /*dt*/)
+{
+    textSystemTickLayer(layer);
+}
+
+void drawText(
+    aegis::components::TextLayer& layer, const std::string& text, int x, int y, TextColor color, int xBoundary)
+{
+    if (!layer.font || !layer.videoBuffer)
+    {
+        logMessage(LogSeverity::WARNING, "Called without font or videoBuffer");
+        return;
+    }
+    layer.ts.drawText(text,
+                      layer.font.get(),
+                      layer.videoBuffer,
+                      x,
+                      y,
+                      static_cast<int>(color),
+                      layer.letterSpacing,
+                      layer.lineSpacing,
+                      layer.spaceWidth,
+                      xBoundary);
+}
+
+void appearText(aegis::components::TextLayer& layer,
+                const std::string& text,
+                int x,
+                int y,
+                TextColor color,
+                int maxX,
+                int maxY,
+                bool hyphenate)
+{
+    if (!layer.font || !layer.videoBuffer)
+    {
+        logMessage(LogSeverity::WARNING, "Called without font or videoBuffer");
+        return;
+    }
+    layer.ts.appearText(layer.appearingText,
+                        text,
+                        layer.font.get(),
+                        layer.videoBuffer,
+                        x,
+                        y,
+                        static_cast<int>(color),
+                        layer.letterSpacing,
+                        layer.lineSpacing,
+                        layer.spaceWidth,
+                        maxX,
+                        maxY,
+                        hyphenate);
+}
+
+void appearTextSkip(aegis::components::TextLayer& layer)
+{
+    layer.ts.appearTextSkip(layer.appearingText.get());
+}
+
+bool appearTextPaused(const aegis::components::TextLayer& layer)
+{
+    return layer.ts.appearTextPaused(layer.appearingText.get());
+}
+
+void appearTextNextPage(aegis::components::TextLayer& layer)
+{
+    layer.ts.appearTextNextPage(layer.appearingText.get());
+}
+
+void appearTextStop(aegis::components::TextLayer& layer)
+{
+    layer.appearingText.reset();
+}
+
+bool appearTextDone(const aegis::components::TextLayer& layer)
+{
+    return layer.ts.appearTextDone(layer.appearingText.get());
+}
+
+void drawGlyph(aegis::components::TextLayer& layer,
+               const Glyph& glyph,
+               int x,
+               int y,
+               int color,
+               bool bold,
+               bool italic,
+               bool underline)
+{
+    layer.ts.drawGlyph(glyph, layer.font.get(), layer.videoBuffer, x, y, color, bold, italic, underline);
+}
+
+const Glyph* getGlyph(const aegis::components::TextLayer& layer, char c, bool bold)
+{
+    if (layer.font == nullptr)
+    {
+        return nullptr;
+    }
+    if (bold)
+    {
+        return &layer.font->boldGlyphs[static_cast<unsigned char>(c)];
+    }
+    return &layer.font->glyphs[static_cast<unsigned char>(c)];
+}
+
+void clearArea(aegis::components::TextLayer& layer, int x, int y, int width, int height)
+{
+    layer.ts.clearArea(layer.videoBuffer, x, y, width, height);
+}
+
+void clearScreen(aegis::components::TextLayer& layer)
+{
+    aegis::text::clearScreen(layer.videoBuffer);
+    appearTextStop(layer);
+}
+
+} // namespace aegis::text
+
+void textSystem(entt::registry& registry, ae::q20_12_t dt)
+{
+    for (auto [entity, text] : registry.view<aegis::components::TextLayer>().each())
+    {
+        (void)entity;
+        if (text.active)
+        {
+            aegis::text::update(text, dt);
         }
     }
 }
